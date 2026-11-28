@@ -302,6 +302,7 @@ contextBridge.exposeInMainWorld("delphi", {
     setSetting: (id, key, value) => call("ext:settings:set", { id, key, value }),
     runCommand: (id, args) => call("ext:command", { id, args }),
     runView: (id, args) => call("ext:view", { id, args }),
+    frame: (html) => call("ext:frame", { html }),
     logs: (id) => call("ext:logs", { id }),
     grant: (id, permissions) => call("ext:grant", { id, permissions }),
     vaMode: (value) => call("ext:vaMode", { value }),

@@ -50,6 +50,7 @@ function paletteEntries() {
   if (typeof HOME_VIEWS !== "undefined" && HOME_VIEWS.includes("extensions")) {
     out.push({ kind: "Go to", label: "Extensions", hint: "Add-ons", icon: "plus", run: go({ projectId: null, view: "extensions" }) });
   }
+  if (typeof exPaletteEntries === "function") out.push(...exPaletteEntries(go));
   for (const [tab, label] of [["items", "Memory: browse items"], ["graph", "Memory: graph"], ["processes", "Memory: processes"], ["audit", "Memory: audit log"], ["footprints", "Memory: footprints"], ["admin", "Memory: super-admin"]]) {
     out.push({ kind: "Memory", label, icon: "memory", run: () => { if (typeof mem !== "undefined") mem.tab = tab; return go({ projectId: null, view: "memory" })(); } });
   }

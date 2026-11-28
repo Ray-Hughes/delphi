@@ -123,7 +123,35 @@ class Services {
 
   checkoutWhere(record) {
     const dir = this.storageDir(record.id);
-    return { dir: path.join(dir, "worktrees"), registry: path.join(dir, "checkouts.json"), env: this.host.env };
+    return { dir: path.join(dir, "worktrees"), registry: path.join(dir, "checkouts.json"), env: this.host.env, resolveRepo: (name) => this.projectFolderFor(name) };
+  }
+
+  /** The folder of a Delphi project whose origin remote is owner/name, so an extension can name a repo without knowing paths. */
+  async projectFolderFor(name) {
+    let projects;
+    try { projects = await this.tool("list_projects", {}); } catch { return null; }
+    const list = Array.isArray(projects) ? projects : (projects && projects.projects) || [];
+    const wanted = name.toLowerCase();
+    for (const p of list) {
+      const folder = p && (p.folder || p.path || p.dir);
+      if (!folder || !fs.existsSync(folder)) continue;
+      const url = await new Promise((resolve) => require("child_process").execFile("git", ["remote", "get-url", "origin"], { cwd: folder, windowsHide: true, timeout: 10000 }, (e, out) => resolve(e ? "" : String(out).trim())));
+      if (url.replace(/\.git$/i, "").toLowerCase().endsWith(`/${wanted}`) || url.replace(/\.git$/i, "").toLowerCase().endsWith(`:${wanted}`)) return folder;
+    }
+    return null;
+  }
+
+  /** Throwaway checkouts leave a line in the audit log when it is on: what was made or removed, never file contents. */
+  async checkoutAudited(record, action, run) {
+    const write = this.auditFor(record, { action });
+    try {
+      const out = await run();
+      write({ ok: true, path: out && out.path, sha: out && out.sha, pr: out && out.pr });
+      return out;
+    } catch (error) {
+      write({ ok: false, code: error && error.code });
+      throw error;
+    }
   }
 
   githubAudit(record) {
@@ -207,17 +235,34 @@ class Services {
       case "memory.remember": this.need(record, "memory:write", "save to memory"); this.requireBuiltin("memory", "ctx.memory"); return this.tool("memory_remember", args);
       case "memory.recall": this.need(record, "memory:read", "search memory"); this.requireBuiltin("memory", "ctx.memory"); return this.tool("memory_recall", args);
 
+      // Footprints: record writes, the rest read. Forgetting one is not offered: deleting is a person's decision.
+      case "memory.footprints.record": case "memory.footprints.list": case "memory.footprints.verify": case "memory.footprints.walk": {
+        const verb = method.split(".")[2];
+        this.need(record, verb === "record" || verb === "walk" ? "memory:write" : "memory:read", `${verb} a memory footprint`);
+        this.requireBuiltin("memory", "ctx.memory");
+        const write = this.auditFor(record, { action: `memory.footprint.${verb}` });
+        try {
+          const out = await this.tool(`footprint_${verb}`, args);
+          write({ ok: true, id: args.id || (out && out.id) || null, title: verb === "record" ? String(args.title || "").slice(0, 120) : undefined, steps: Array.isArray(args.steps) ? args.steps.length : undefined, outcome: args.outcome });
+          return out;
+        } catch (error) {
+          write({ ok: false, code: error && error.code, id: args.id || null });
+          throw error;
+        }
+      }
+
       case "worktrees.list":
         this.need(record, "fs:workspace", "list worktrees"); this.requireBuiltin("worktrees", "ctx.worktrees");
         return args.checkouts ? checkout.listCheckouts(this.checkoutWhere(record).registry) : this.tool("workbench_list", args);
       // With a task_id this is a Workbench; with a repo and a pr or ref it is a throwaway detached checkout.
       case "worktrees.create":
         this.need(record, "fs:workspace", "create a worktree"); this.requireBuiltin("worktrees", "ctx.worktrees");
-        return args.task_id != null ? this.tool("workbench_start", args) : checkout.createCheckout(args, this.checkoutWhere(record));
+        if (args.task_id == null && args.taskId != null) args = { ...args, task_id: args.taskId };
+        return args.task_id != null ? this.tool("workbench_start", args) : this.checkoutAudited(record, "worktrees.checkout", () => checkout.createCheckout(args, this.checkoutWhere(record)));
       // Finish, never discard: it refuses anything unsaved or unpushed, so an extension cannot throw work away.
       case "worktrees.remove":
         this.need(record, "fs:workspace", "remove a worktree"); this.requireBuiltin("worktrees", "ctx.worktrees");
-        return args.task_id != null ? this.tool("workbench_finish", args) : checkout.releaseCheckout(args, this.checkoutWhere(record));
+        return args.task_id != null ? this.tool("workbench_finish", args) : this.checkoutAudited(record, "worktrees.release", () => checkout.releaseCheckout(args, this.checkoutWhere(record)));
 
       case "agent.run": {
         this.need(record, "agent:session", "run an agent");

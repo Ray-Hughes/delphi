@@ -26,10 +26,13 @@ export interface Context {
   };
   /** tasks:read to read, tasks:write to change. Arguments are the MCP tools' own. */
   tasks: { list(args?: object): Promise<Json>; get(args: object): Promise<Json>; create(args: object): Promise<Json>; update(args: object): Promise<Json> };
-  /** memory:read / memory:write; the Memory built-in must be on. */
-  memory: { remember(args: object): Promise<Json>; recall(args: object): Promise<Json> };
+  /** memory:read / memory:write; the Memory built-in must be on. footprints.list and verify need memory:read, record and walk memory:write; there is no forget. */
+  memory: {
+    remember(args: object): Promise<Json>; recall(args: object): Promise<Json>;
+    footprints: { record(args: object): Promise<Json>; list(args?: object): Promise<Json>; verify(args?: object): Promise<Json>; walk(args?: object): Promise<Json> };
+  };
   /** fs:workspace; the Worktrees built-in must be on. Without task_id, create makes a throwaway detached checkout of a PR head or ref. */
-  worktrees: { list(args?: object): Promise<Json>; create(args: { repo?: string; pr?: number; ref?: string; expectSha?: string; task_id?: string; [k: string]: Json | undefined }): Promise<Json>; remove(args: object): Promise<Json> };
+  worktrees: { list(args?: object): Promise<Json>; create(args: { repo?: string; pr?: number; ref?: string; sha?: string; expectSha?: string; task_id?: string; taskId?: string; name?: string; [k: string]: Json | undefined }): Promise<Json>; remove(args: object): Promise<Json> };
   /** agent:session. run needs a Copilot or Claude CLI, a command, or an Anthropic key; otherwise NOT_CONFIGURED. Sessions are not built yet. */
   agent: {
     run(args: { prompt: string; system?: string; schema?: object; model?: string; cwd?: string; timeoutMs?: number; runId?: string }): Promise<{ ok: true; text: string; data?: Json; usage: { inputTokens: number; outputTokens: number; costUsd: number | null; source: "reported" | "estimated" }; attempts: number; harness: string; durationMs: number; runId: string }>;

@@ -4,7 +4,7 @@
 // permissions and requirements again, so nothing here is the gate.
 
 const EXT = () => window.delphi.extensions;
-const exs = { tab: "installed", rows: null, library: null, search: "", busy: new Set(), listening: false, root: null };
+const exs = { tab: "installed", rows: null, contrib: null, library: null, search: "", busy: new Set(), listening: false, root: null, frames: new Map(), layer: null, anchor: null, bridging: false };
 
 const EXT_STATUS = {
   active: ["Running", "ok"], enabled: ["On", "ok"], disabled: ["Off", "mute"], blocked: ["Needs another extension", "warn"],
@@ -15,9 +15,70 @@ const EXT_STATUS = {
 function exEnabledCount() {
   if (exs.rows === null && !exs.priming && window.delphi && window.delphi.extensions) {
     exs.priming = true;
-    window.delphi.extensions.list().then((rows) => { exs.rows = rows; sidebarSig = null; renderSidebar(); }).catch(() => { exs.rows = []; });
+    exLoad().then(() => { sidebarSig = null; renderSidebar(); }).catch(() => { exs.rows = exs.rows || []; });
   }
   return (exs.rows || []).filter((r) => r.enabled).length;
+}
+
+/** The list and what the enabled extensions contribute, fetched together so the sidebar never sees one without the other. */
+async function exLoad() {
+  const [rows, contrib] = await Promise.all([EXT().list(), EXT().contributions().catch(() => null)]);
+  exs.rows = rows;
+  exs.contrib = contrib;
+  exSyncNav();
+}
+
+const isExtView = (view) => typeof view === "string" && view.startsWith("ext:");
+
+/** Views of installed extensions that are on. The built-ins' views are screens Delphi already has. */
+function exViewList() {
+  const byId = new Map((exs.rows || []).map((r) => [r.id, r]));
+  return ((exs.contrib && exs.contrib.views) || []).filter((v) => { const r = byId.get(v.extension); return r && r.kind === "installed" && r.enabled; });
+}
+
+const exViewKey = () => exViewList().map((v) => v.id).join(",");
+
+/** Makes each such view a place of its own: a sidebar row, a title, a palette entry. */
+function exSyncNav() {
+  for (let i = HOME_VIEWS.length - 1; i >= 0; i--) if (isExtView(HOME_VIEWS[i])) HOME_VIEWS.splice(i, 1);
+  for (const key of Object.keys(HOME_PAGES)) if (isExtView(key)) delete HOME_PAGES[key];
+  const byId = new Map((exs.rows || []).map((r) => [r.id, r]));
+  for (const v of exViewList()) {
+    HOME_VIEWS.push(`ext:${v.id}`);
+    HOME_PAGES[`ext:${v.id}`] = [v.title || v.id, ""];
+  }
+  const live = new Set(exViewList().map((v) => v.id));
+  for (const [id, entry] of exs.frames) if (!live.has(id)) { entry.frame.remove(); exs.frames.delete(id); }
+}
+
+/** Sidebar rows for the extensions' views, drawn by paintSidebar with its own row builder. */
+function exNavRows(navRow) {
+  return exViewList().map((v) => navRow(`ext:${v.id}`, "puzzle", v.title || v.id, null, () => navigate({ projectId: null, view: `ext:${v.id}`, query: "" })));
+}
+
+/** Palette entries: each view to open, and each command an installed extension contributes. */
+function exPaletteEntries(go) {
+  const out = [];
+  if (!exs.contrib) { exEnabledCount(); return out; }
+  const names = new Map((exs.rows || []).map((r) => [r.id, r.name]));
+  const installed = new Set((exs.rows || []).filter((r) => r.kind === "installed" && r.enabled).map((r) => r.id));
+  for (const v of exViewList()) out.push({ kind: "Extensions", label: v.title || v.id, hint: names.get(v.extension), icon: "puzzle", run: go({ projectId: null, view: `ext:${v.id}` }) });
+  for (const c of exs.contrib.commands || []) {
+    if (!installed.has(c.extension)) continue;
+    out.push({ kind: "Extensions", label: c.title || c.id, hint: names.get(c.extension), icon: "puzzle", run: () => exRunCommand(c.id) });
+  }
+  return out;
+}
+
+/** Runs an extension command. An answer of { navigate: "<view id>" } opens that view. */
+async function exRunCommand(id, args) {
+  const result = await EXT().runCommand(id, args);
+  const target = result && typeof result.navigate === "string" ? result.navigate : null;
+  if (!target) return result;
+  const view = exViewList().find((v) => v.id === target);
+  if (view) await navigate({ projectId: null, view: `ext:${view.id}`, query: "" });
+  else if (/^[a-z]+\.main$/.test(target) && ["memory", "tasks"].includes(target.split(".")[0])) await navigate({ projectId: null, view: target === "memory.main" ? "memory" : "new", query: "" });
+  return result;
 }
 
 function exListen() {
@@ -26,14 +87,16 @@ function exListen() {
   EXT().onEvent((ev) => {
     if (!ev) return;
     if (ev.type === "notice") notify(ev.message || `${ev.name || ev.id}: notice`, { error: ev.change === "auto-disabled" });
-    if ((ev.type === "changed" || ev.type === "notice") && state.view === "extensions" && !state.projectId && exs.root && exs.root.isConnected) exReload();
+    if ((ev.type === "changed" || ev.type === "notice") && !state.projectId) exReload();
   });
 }
 
 async function exReload() {
-  try { exs.rows = await EXT().list(); } catch (error) { notifyError(error); exs.rows = exs.rows || []; }
+  try { await exLoad(); } catch (error) { notifyError(error); exs.rows = exs.rows || []; }
   if (exs.root && exs.root.isConnected) exPaint();
   if (typeof sidebarSig !== "undefined") { sidebarSig = null; renderSidebar(); }
+  // The view being looked at was turned off or removed: leave it rather than show a stale frame.
+  if (isExtView(state.view) && !exViewList().some((v) => `ext:${v.id}` === state.view)) { exHideFrames(); refresh(); }
 }
 
 async function renderExtensionsPage(root) {
@@ -129,14 +192,16 @@ function exCard(r) {
     r.reason && r.status !== "active" && r.status !== "enabled" ? el("div", { className: "ex-reason", textContent: r.reason }) : null,
     perms.length ? el("div", { className: "ex-perms" }, el("span", { className: "mc-hint", textContent: "Can:" }), ...perms) : el("div", { className: "mc-hint", textContent: "Asks for no permissions." }));
   const acts = el("div", { className: "mc-actions" });
+  const views = r.kind === "builtin" ? [] : exViewList().filter((v) => v.extension === r.id);
+  for (const v of views) {
+    const open = el("button", { className: "btn sm primary", type: "button", textContent: views.length > 1 ? `Open ${v.title || v.id}` : "Open" });
+    open.onclick = () => navigate({ projectId: null, view: `ext:${v.id}`, query: "" });
+    acts.append(open);
+  }
   const logs = el("button", { className: "btn sm", type: "button", textContent: "Logs" });
   logs.onclick = () => exLogs(r);
   acts.append(logs);
-  if ((r.settings || []).length) {
-    const s = el("button", { className: "btn sm", type: "button", textContent: "Settings" });
-    s.onclick = () => exSettings(r);
-    acts.append(s);
-  }
+  if ((r.settings || []).length) card.insertBefore(exSettings(r), null);
   if (r.kind !== "builtin") {
     const up = el("button", { className: "btn sm", type: "button", textContent: "Check for update" });
     up.onclick = () => exUpdate(r);
@@ -192,22 +257,24 @@ async function exLogs(r) {
   } catch (error) { pre.textContent = String(error && error.message || error); }
 }
 
-async function exSettings(r) {
-  const d = mcDrawer(`${r.name} settings`, "Declared by the extension");
-  let values = {};
-  try { values = (await EXT().getSettings(r.id)) || {}; } catch (error) { notifyError(error); }
-  const kv = Array.isArray(values) ? Object.fromEntries(values.map((s) => [s.key, s.value])) : values;
+/** The settings an extension declares, as fields in its own card. Each saves as it changes. */
+function exSettings(r) {
+  const box = el("div", { className: "ex-settings" }, el("h4", { textContent: "Settings" }));
   for (const s of r.settings) {
-    const cur = kv[s.key] !== undefined ? kv[s.key] : s.default;
+    const cur = s.value !== undefined && s.value !== null ? s.value : s.default;
+    const id = `exset-${r.id}-${s.key}`;
     const input = s.type === "boolean"
-      ? el("input", { type: "checkbox", checked: !!cur })
-      : el("input", { className: "field", type: s.type === "number" ? "number" : "text", value: cur === undefined ? "" : String(cur) });
+      ? el("input", { type: "checkbox", id, checked: !!cur })
+      : el("input", { className: "field", id, type: s.type === "number" ? "number" : "text", value: cur === undefined || cur === null ? "" : String(cur) });
     input.onchange = async () => {
       const v = s.type === "boolean" ? input.checked : s.type === "number" ? Number(input.value) : input.value;
-      if (await mcSafe(() => EXT().setSetting(r.id, s.key, v)) !== undefined) notify("Saved.");
+      if (s.type === "number" && !Number.isFinite(v)) { input.value = String(cur ?? ""); return; }
+      if (await mcSafe(() => EXT().setSetting(r.id, s.key, v)) !== undefined) { s.value = v; notify("Saved."); }
     };
-    d.body.append(el("label", { className: "ex-set" }, el("span", {}, el("b", { textContent: s.key }), s.description ? el("div", { className: "mc-hint", textContent: s.description }) : null), input));
+    const label = el("label", { className: "ex-set", htmlFor: id }, el("span", {}, el("b", { textContent: s.key }), s.description ? el("div", { className: "mc-hint", textContent: s.description }) : null), input);
+    box.append(label);
   }
+  return box;
 }
 
 // Library -----------------------------------------------------------------------
@@ -298,4 +365,161 @@ async function exReview(source) {
   };
   box.append(el("div", { className: "ask-actions" }, cancel, go));
   go.focus();
+}
+
+// Mounting a view ------------------------------------------------------------------
+// The page an extension's view returns is shown in a sandboxed iframe (ext-frame.js
+// has the document, the policy and the bridge rules). One frame per view is kept
+// in a layer of its own, shown over the content pane and hidden elsewhere, because
+// a frame that is detached and attached again reloads and drops whatever the
+// person was in the middle of.
+
+/** What the frame is painted with: the host's tokens as they are now, and whether that is dark. */
+function exTokens() {
+  const style = getComputedStyle(document.documentElement);
+  const tokens = {};
+  for (const name of FRAME_TOKENS) {
+    const value = style.getPropertyValue(name).trim();
+    if (value) tokens[name] = value;
+  }
+  const probe = el("i", { style: "position:fixed;visibility:hidden;background:var(--bg)" });
+  document.body.append(probe);
+  const rgb = /(\d+)[, ]+(\d+)[, ]+(\d+)/.exec(getComputedStyle(probe).backgroundColor) || [0, 255, 255, 255];
+  probe.remove();
+  const dark = (0.2126 * rgb[1] + 0.7152 * rgb[2] + 0.0722 * rgb[3]) < 128;
+  return { tokens, scheme: dark ? "dark" : "light" };
+}
+
+function exLayer() {
+  if (!exs.layer) {
+    exs.layer = el("div", { className: "ext-layer", hidden: true });
+    document.body.append(exs.layer);
+    window.addEventListener("resize", exPlace);
+    window.addEventListener("message", exOnMessage);
+    new MutationObserver(exRetheme).observe(document.documentElement, { attributes: true });
+    if (window.matchMedia) window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", exRetheme);
+  }
+  return exs.layer;
+}
+
+function exHideFrames() {
+  if (exs.layer) exs.layer.hidden = true;
+  if (exs.anchorObserver) { exs.anchorObserver.disconnect(); exs.anchorObserver = null; }
+  exs.anchor = null;
+}
+
+/** Puts the layer exactly over the content pane, and shows only the frame in view. */
+function exPlace() {
+  const anchor = exs.anchor;
+  if (!exs.layer || !anchor || !anchor.isConnected) return;
+  const r = anchor.getBoundingClientRect();
+  Object.assign(exs.layer.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` });
+}
+
+let exThemeKey = "";
+function exRetheme() {
+  if (!exs.frames.size) return;
+  const { tokens, scheme } = exTokens();
+  const key = JSON.stringify([tokens, scheme]);
+  if (key === exThemeKey) return;
+  exThemeKey = key;
+  for (const { frame } of exs.frames.values()) {
+    if (frame.contentWindow) frame.contentWindow.postMessage({ delphiBridge: 1, type: "theme", css: tokenCss(tokens, scheme), scheme }, "*");
+  }
+}
+
+/** What the host knows about the extension behind a view: the only things its frame may ask for. */
+function exWho(view) {
+  const row = (exs.rows || []).find((r) => r.id === view.extension) || {};
+  const mine = (list) => ((exs.contrib && exs.contrib[list]) || []).filter((x) => x.extension === view.extension).map((x) => x.id);
+  return { extension: view.extension, name: row.name || view.extension, views: mine("views"), commands: mine("commands"), permissions: row.permissions || [] };
+}
+
+async function exCreateFrame(view) {
+  const { tokens, scheme } = exTokens();
+  const out = await EXT().runView(view.id, { action: "ui", theme: scheme });
+  const html = out && (typeof out.html === "string" ? out.html : out.result && out.result.html);
+  if (typeof html !== "string" || !html) throw new Error(`${view.title || view.id} did not return a page. A view that answers { action: "ui" } with { html } can be opened here.`);
+  const frame = el("iframe", { className: "ext-frame", title: view.title || view.id });
+  frame.setAttribute("sandbox", "allow-scripts");
+  frame.setAttribute("referrerpolicy", "no-referrer");
+  // The page is fetched from the host's own scheme, which carries the frame's policy; see main.js.
+  const page = await EXT().frame(buildSrcdoc(html, { tokens, scheme }));
+  frame.src = page.url;
+  exLayer().append(frame);
+  exThemeKey = JSON.stringify([tokens, scheme]);
+  const entry = { viewId: view.id, frame, who: exWho(view) };
+  exs.frames.set(view.id, entry);
+  return entry;
+}
+
+async function renderExtensionView(root) {
+  const viewId = state.view.slice(4);
+  root.className += " ext-view";
+  if (!EXT()) { exHideFrames(); root.append(emptyState("Extensions are not in this build.")); return; }
+  if (!exs.contrib) await exLoad();
+  const view = exViewList().find((v) => v.id === viewId);
+  if (!view) {
+    exHideFrames();
+    const back = el("button", { className: "btn sm", type: "button", textContent: "Open Extensions" });
+    back.onclick = () => navigate({ projectId: null, view: "extensions", query: "" });
+    root.append(el("div", { className: "empty" }, el("strong", { textContent: "That view is not available" }), "Its extension is off or has been removed. ", back));
+    return;
+  }
+  let entry = exs.frames.get(viewId);
+  if (!entry) {
+    root.append(el("div", { className: "ex-skel" }, el("div", { className: "skel" })));
+    try { entry = await exCreateFrame(view); } catch (error) {
+      if (!root.isConnected) return;
+      exHideFrames();
+      root.textContent = "";
+      const retry = el("button", { className: "btn sm", type: "button", textContent: "Try again" });
+      retry.onclick = () => refresh();
+      root.append(el("div", { className: "empty" }, el("strong", { textContent: `${view.title || view.id} could not be opened` }), String(error && error.message || error), " ", retry));
+      return;
+    }
+  }
+  // The render may have moved on while the page was being fetched.
+  if (!root.isConnected || state.view !== `ext:${viewId}`) return;
+  root.textContent = "";
+  const layer = exLayer();
+  for (const other of exs.frames.values()) other.frame.hidden = other.viewId !== viewId;
+  exs.anchor = root;
+  if (exs.anchorObserver) exs.anchorObserver.disconnect();
+  exs.anchorObserver = new ResizeObserver(exPlace);
+  exs.anchorObserver.observe(root);
+  layer.hidden = false;
+  exPlace();
+  exRetheme();
+}
+
+/** A message from a frame. Anything not from a frame this module made is ignored. */
+async function exOnMessage(event) {
+  const m = event.data;
+  if (!m || m.delphiBridge !== 1 || m.type || typeof m.method !== "string") return;
+  const entry = [...exs.frames.values()].find((x) => x.frame.contentWindow === event.source);
+  if (!entry) return;
+  const reply = (body) => { if (entry.frame.contentWindow) entry.frame.contentWindow.postMessage({ delphiBridge: 1, id: m.id, ...body }, "*"); };
+  try {
+    entry.who = exWho({ extension: entry.who.extension });
+    reply({ ok: true, result: (await exBridgeCall(entry, authorize(entry.who, m.method, m.args))) ?? null });
+  } catch (error) {
+    reply({ ok: false, error: { message: String((error && error.message) || error), code: error && error.code } });
+  }
+}
+
+async function exBridgeCall(entry, call) {
+  switch (call.run) {
+    case "runView": return EXT().runView(call.id, call.args);
+    case "runCommand": return exRunCommand(call.id, call.args);
+    case "notify": notify(`${entry.who.name}: ${call.message}`); return true;
+    case "openExternal": window.delphi.openExternal(call.url); return true;
+    case "key":
+      if (call.key === "k") openPalette();
+      else if (call.key === "[") goBack();
+      else if (call.key === "]") goForward();
+      else if (call.key === ",") navigate({ projectId: null, view: "settings", query: "" });
+      return true;
+    default: return null;
+  }
 }

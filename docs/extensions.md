@@ -130,8 +130,8 @@ permissions the user granted, in the host, on every call. The types are in
 | `ctx.storage` | `get(key)`, `set(key, value)`, `delete(key)`, `keys()`, `dir`. Per extension, JSON values, in `<data>/extension-data/<id>/` |
 | `ctx.settings` | `get(key)`, `all()`, `onChange(fn)`. Values the user sets from the manifest's `settings` |
 | `ctx.tasks` | `list(args)`, `get(args)` need `tasks:read`; `create(args)`, `update(args)` need `tasks:write`. Arguments are those of the MCP tools `list_tasks`, `get_task`, `add_task`, `update_task` |
-| `ctx.memory` | `recall(args)` needs `memory:read`; `remember(args)` needs `memory:write`; the Memory built-in must be on |
-| `ctx.worktrees` | `list`, `create`, `remove` need `fs:workspace`; the Worktrees built-in must be on. With a `task_id` they use the Workbench tools (`workbench_list`, `workbench_start`, `workbench_finish`). Without one, `create({ repo, pr })` or `create({ repo, ref })` makes a throwaway detached checkout of a pull request head (`pull/N/head`) under the extension's storage, `expectSha` guards against a head that moved (`STALE_HEAD`), `list({ checkouts: true })` lists them, and `remove({ path })` removes only a checkout the extension made, refusing (`WORKTREE_DIRTY`) when it holds changes or commits |
+| `ctx.memory` | `recall(args)` needs `memory:read`; `remember(args)` needs `memory:write`; the Memory built-in must be on. `footprints.list(args)` and `footprints.verify(args)` need `memory:read`; `footprints.record(args)` and `footprints.walk(args)` need `memory:write` (walking opens a trail, so it writes). Arguments are those of the MCP tools `footprint_list`, `footprint_verify`, `footprint_record`, `footprint_walk`. Each call is audited as `memory.footprint.<verb>`. `footprint_forget` is not offered: an extension cannot delete footprints |
+| `ctx.worktrees` | `list`, `create`, `remove` need `fs:workspace`; the Worktrees built-in must be on. With a `task_id` (or `taskId`) they use the Workbench tools (`workbench_list`, `workbench_start`, `workbench_finish`). Without one, `create` makes a throwaway detached checkout under the extension's storage, tied to no task. `repo` is a folder, or `owner/name` of a project Delphi knows (matched on its `origin` remote; otherwise `NOT_FOUND`). `ref: "pull/N/head"` (or `refs/pull/N/head`, or `pr: N`) fetches the pull request head; a `sha` alone is fetched and checked out. `sha` (or `expectSha`) guards against a head that moved (`STALE_HEAD`). `list({ checkouts: true })` lists them, and `remove({ path })` removes only a checkout the extension made, refusing (`WORKTREE_DIRTY`) when it holds changes or commits. Checkouts and removals are audited |
 | `ctx.agent` | `run({ prompt, system?, schema?, model?, cwd?, timeoutMs?, runId? })` runs one turn without tools and returns `{ text, data?, usage, attempts, harness }`; with a JSON `schema` the reply is validated and retried once (`INVALID_OUTPUT`). `cancel(runId)`, `status()`. Need `agent:session`. `startSession`, `resumeSession`, `stopSession` still throw `NOT_CONFIGURED` (long-lived sessions are not built) |
 | `ctx.github` | `request({ method, path, body, params })` or `request({ route: "GET /repos/{owner}/{repo}", params })` needs `github:read`, or `github:review` for writes; `graphql({ query, variables })` (a mutation needs `github:review`); `paginate(args)`; `pr.get/files/diff/commits/comments/reviews/checks/list({ owner, repo, number })`; `test()`; `config()`. All take an optional `host` and need `net:github` for it |
 | `ctx.ui` | `registerView(id, handler)`, `notify(message, options)`, `openDialog(spec)` |
@@ -305,6 +305,7 @@ names are on `window.delphi.extensions`.
 | `setLibrary(url\|null)` | `ext:setLibrary` | | the address now in use |
 | `getSettings(id)` / `setSetting(id, key, value)` | `ext:settings:get` / `ext:settings:set` | | the extension's settings |
 | `runCommand(id, args)` / `runView(id, args)` | `ext:command` / `ext:view` | | what the extension's handler returned |
+| `frame(html)` | `ext:frame` | | `{ url }` of a `delphi-ext:` page for a view's HTML; used by the app, not by extensions |
 | `logs(id)` | `ext:logs` | | the tail of its log |
 | `grant(id, permissions)` | `ext:grant` | | |
 | `vaMode(value?)` | `ext:vaMode` | | whether VA mode is on (sets it when a boolean is given) |
@@ -313,7 +314,41 @@ names are on `window.delphi.extensions`.
 | `onEvent(fn)` | push `ext-event` | | `{ type: "changed", id?, change?, external? }` (refetch `list`) or `{ type: "notice", ... }` (for example `auto-disabled` with `id`, `name`, `message`, `log`) |
 
 Built-in commands answer `{ navigate: "<view id>" }`; the UI maps view ids to
-screens. Installed extensions' views are served by `runView` (data, not DOM).
+screens. A command of an installed extension may answer the same.
+
+### Mounting an installed extension's view
+
+A view in `contributes.views` of an installed extension that is on gets a row in
+the sidebar under Extensions, an "Open" button on its card, and an entry in the
+Ctrl+K palette (as do its `contributes.commands`). Opening it calls
+`runView(id, { action: "ui", theme: "light" | "dark" })`; the handler answers
+`{ html }`, one self-contained page. The host shows it in a frame with
+`sandbox="allow-scripts"` (no same origin, so no access to the app, its storage or
+`window.delphi`), served from the `delphi-ext:` scheme with a policy that allows
+no network: `default-src 'none'`, inline script and style, `data:` images and
+fonts. The scheme is needed because a `srcdoc` or `data:` frame inherits the
+app's `script-src 'self'` and would run none of the page's scripts. The frame is
+kept while the person is elsewhere in the app, so state in it survives.
+
+The page gets `window.delphi.extensions` over `postMessage`:
+
+| call | allowed when |
+| --- | --- |
+| `runView(id, args)` | `id` is one of the extension's own views |
+| `runCommand(id, args)` | `id` is one of the extension's own commands |
+| `notify(message)` | always (shown as a toast with the extension's name) |
+| `openExternal(url)` | the manifest declares a `net:` permission, and the URL is http(s) |
+
+Nothing else is reachable, so what the view can do is what its handlers can do
+under the permissions granted. The host's design tokens (`--bg`, `--ink`,
+`--accent` and the rest of the list in `ext-frame.js`) are set on `:root` of the
+page, with `color-scheme`, and re-sent when the theme changes, so a page that
+styles itself with them follows Paper and dark. They override a page's own
+`data-theme`. Ctrl/Cmd+K, `[`, `]` and `,` are forwarded so the shortcuts work
+while the frame has focus.
+
+Settings declared in the manifest are fields in the extension's card on the
+Extensions page and save as they change.
 
 ## MCP tools
 
@@ -338,6 +373,6 @@ or call and sends `notifications/tools/list_changed` when it changes.
 `ext_services_test.js` (ctx.github against a local mock server and a real git
 credential helper, ctx.agent against a fake agent binary, checkouts against a
 local git repo, the update rollback check),
-`ext_mcp_test.js` and `ext_e2e_test.js` (all run in plain Node, no network; the
+`ext_mcp_test.js`, `ext_frame_test.js` (the frame document, the bridge allowlist, the renderer wiring) and `ext_e2e_test.js` (all run in plain Node, no network; the
 registry is served from a local http server). The end to end test needs
 `../delphi-pr-review-seed` (or `DELPHI_PR_REVIEW_SEED`) and skips without it.
