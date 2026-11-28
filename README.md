@@ -36,7 +36,7 @@ learns is still there for the next session.
 
 <br>
 
-[**Why**](#why) · [**Install**](#install) · [**Use**](#use) · [**Sheets**](#sheets) · [**Workbenches**](#workbenches) · [**Agents**](#connecting-an-ai-agent) · [**Graph**](#the-knowledge-graph) · [**Memory bank**](#the-memory-bank) · [**Safety**](#safety-guard) · [**Data**](#your-data)
+[**Why**](#why) · [**Install**](#install) · [**Use**](#use) · [**Sheets**](#sheets) · [**Workbenches**](#workbenches) · [**Agents**](#connecting-an-ai-agent) · [**Graph**](#the-knowledge-graph) · [**Memory bank**](#the-memory-bank) · [**Extensions**](#extensions) · [**Safety**](#safety-guard) · [**Data**](#your-data)
 
 </div>
 
@@ -114,9 +114,9 @@ Three ways in, and they all reach the same window:
 - **The keyboard.** **Ctrl+T** shows and hides it from anywhere.
 - **The menu bar icon** on macOS, or the **system tray icon** on Windows.
 
-To change the shortcut, open **Settings**, click the recorder and press the
-combination you want. It registers immediately and tells you if another
-application already owns it.
+To change the shortcut, open **Settings**, go to **Keyboard shortcuts**, click the
+recorder and press the combination you want. It registers immediately and tells
+you if another application already owns it.
 
 By default Delphi is an ordinary window. Turn on **panel mode** in Settings, or
 in **View**, and it floats above your work and vanishes when you click away.
@@ -177,6 +177,8 @@ choose Delphi. **Windows**: press <kbd>Win</kbd>+<kbd>R</kbd>, run
 | High priority | Start the task with `!` |
 | Link a ticket | Include a reference like `ABC-1234`; it is picked up automatically |
 | Search everything | Type in the top box, or press <kbd>Cmd</kbd>+<kbd>F</kbd> |
+| Jump anywhere, or run an action | The command palette, <kbd>Ctrl</kbd>+<kbd>K</kbd> (<kbd>Cmd</kbd>+<kbd>K</kbd> on a Mac) |
+| Go to a page | Press <kbd>g</kbd>, then <kbd>t</kbd>, <kbd>i</kbd>, <kbd>r</kbd>, <kbd>a</kbd>, <kbd>m</kbd> or <kbd>s</kbd>. <kbd>?</kbd> lists every key |
 | Change status | Hover a task and click **status** to cycle todo, doing, blocked, done |
 | Move between projects | Hover a task and use the **move to** menu |
 | Store a finding | The **Memory** tab, per project |
@@ -186,9 +188,46 @@ choose Delphi. **Windows**: press <kbd>Win</kbd>+<kbd>R</kbd>, run
 | Run Claude Code, Codex or Copilot | The **Chat** tab, then the agent's tab |
 | Read a note as prose | **Memory** tab, switch **Formatted** and **Raw markdown** |
 | Filter the task list | Click any count on a project's **Overview** |
-| Light or dark | **Settings**, then **Appearance**. System follows the Mac |
+| Light or dark | **Settings**, then **General and appearance**. System follows the Mac |
 | Undo a mistake | The **History** tab. Every change is reversible |
 | Dismiss | <kbd>Esc</kbd>, or click away |
+
+### The app
+
+The sidebar has seven pages, then your projects, then the **Customizations** rail.
+Each page is a place of its own with its own header, not a tab of another:
+
+| Page | Chord | What it is |
+| --- | --- | --- |
+| **Today** | <kbd>g</kbd> <kbd>t</kbd> | What is due, what needs you, what changed, and what your agents are doing |
+| **Needs you** | <kbd>g</kbd> <kbd>i</kbd> | What waits on you across all projects: agents paused until you answer, finished runs to review, and proposals about where an item belongs. Its badge counts them |
+| **Runs** | <kbd>g</kbd> <kbd>r</kbd> | Agents working for you, across every project. Each run has its own Workbench and live Sheet |
+| **All work** | <kbd>g</kbd> <kbd>a</kbd> | Every open task across projects |
+| **Memory** | <kbd>g</kbd> <kbd>m</kbd> | The notes you keep and the memory bank agents write to (see [The memory console](#the-memory-console)) |
+| **Extensions** | | What is installed and on, the library, and what each extension may do (see [Extensions](#extensions)) |
+| **Settings** | <kbd>g</kbd> <kbd>s</kbd> | Preferences, agents, data and safety |
+
+A project opens on its **Overview**, with tabs for Chat, Tasks, Queue, Pads,
+Memory, Links and History. The chords work when you are not typing in a field.
+The titlebar has back and forward arrows, also <kbd>Ctrl</kbd>+<kbd>[</kbd> and
+<kbd>Ctrl</kbd>+<kbd>]</kbd> (<kbd>Cmd</kbd> on a Mac).
+
+**The command palette** (<kbd>Ctrl</kbd>+<kbd>K</kbd>, <kbd>Cmd</kbd>+<kbd>K</kbd>
+on a Mac, or the key badge in the search box) fuzzy matches pages, projects and
+their tabs, open tasks, the Memory console's tabs, Settings sections, and actions:
+new project, back and forward, the shortcut sheet, and theme, density and accent.
+What it cannot match it offers to ask the Oracle.
+
+**Customizations** is the folded section at the foot of the sidebar. It counts
+what Delphi has been given to work with, each a doorway to where it is set up:
+Agents, Extensions, Memory, Workbenches and Projects.
+
+**Settings** is one full width page. A list of sections on the left follows your
+scroll, and each section holds its own cards: General and appearance, AI and
+agents, Memory bank, Projects and workbenches, Terminal, Notifications and
+reminders, Safety guard, Data and backups, Keyboard shortcuts, Extensions, and
+Advanced and about. <kbd>Ctrl</kbd>+<kbd>,</kbd> opens it, and the palette jumps
+straight to any section.
 
 ### Other agents, as tabs
 
@@ -207,7 +246,7 @@ working on and named after the tab it is running as. So Codex can read the plan
 Claude wrote, file what it found, and every write it makes says Codex made it.
 The **Activity** tab becomes a log of which agent did what.
 
-They are configured in **Settings**, then **Agents**, where the command line for
+They are configured in **Settings**, then **AI and agents**, where the command line for
 each is an editable row. These CLIs move fast, so when one renames a flag the fix
 is an edit there rather than waiting for a new version of Delphi. The same screen
 is how you add one that is not built in.
@@ -443,9 +482,86 @@ calls, and no model needed.
 - **Multimodal**: text, code, text based PDFs, images and audio.
 - **MCP tools and the `delphi mem` command**, set up with `delphi setup` and checked
   with `delphi doctor`. Nothing needs administrator rights.
+- **Footprints and `project_activate`**: a footprint is a route an agent took through
+  finished work, with anchors that wear as the code moves. `project_activate` (or
+  `delphi activate <project>`) is the first call on a task: one brief of the open
+  tasks, decisions, memories and verified footprints inside a token budget.
 
 Setup for Copilot and Claude, the profiles, the CLI reference and the limits are in
 [docs/memory-bank.md](docs/memory-bank.md).
+
+#### Footprints
+
+A footprint holds a title, a goal, ordered steps and anchors (file hashes, the git
+commit, a lockfile, a task status) fingerprinted when it was recorded. Its
+`worn_score` runs 0 to 1 from how often it has been walked and how well, how long
+ago, and how many anchors have drifted, and its status is `new`, `worn`, `faded` or
+`overgrown`. `footprint_verify` answers `walk`, `re-walk with checks` or
+`new trek` before an agent follows one; `footprint_walk` records the outcome. Shell:
+`delphi mem footprint record|list|verify|walk|forget`. `memory_forget` and
+`footprint_forget` need `approved_by_user`.
+
+```bash
+delphi activate delphi              # the project brief, as text
+delphi activate delphi --detail full --budget 1500
+```
+
+#### The memory console
+
+**Memory** in the sidebar opens a console over the bank (once it exists), with seven
+tabs:
+
+| Tab | What it does |
+| --- | --- |
+| **Overview** | Counts, profile, policy and health |
+| **Items** | Search and filter memories; a drawer shows anchors, provenance, feedback, edges and version history, and lets you verify, improve, pin, set confidence or expiry, and act in bulk |
+| **Graph** | The memories and how they connect |
+| **Processes** | The curation queue, consolidation, the session cache, the staleness sweep, and reverting tuned weights |
+| **Audit** | Verify the hash chain and export it. Never shows content |
+| **Footprints** | Each footprint's path, wear and status, with **Is it safe?**, **Record a walk** and **Forget** |
+| **Super-admin** | Profile and redaction changes, bundle export and import, integrity check, vacuum, and a danger zone |
+
+The window writes as the actor `window`. Forgetting needs your confirmation, and
+changing the profile or redaction level means typing the phrase the dialog shows.
+
+---
+
+## Extensions
+
+Delphi's features are extensions. Eight ship inside the app and more can be
+installed from a library or a local file. Each describes itself with a
+`delphi-extension.json` manifest and is switched on and off the same way, from the
+**Extensions** page or the command line.
+
+| Built-in | Default | Owns |
+| --- | --- | --- |
+| Tasks | on, core | projects, tasks, notes, Sheets, scratchpads, the Oracle, flags |
+| Memory | off | the `memory_*`, `cache_*` and `curation_*` tools; `delphi mem`, `audit`, `bundle` |
+| Worktree Manager | off | the `workbench_*` tools and the Workbench commands |
+| Agent Connection (Copilot) | off | handoffs, `second_opinion`, `list_agents` |
+| GitHub Connection | off | the GitHub host setting |
+| Overnight Planner | off | the `queue_*` tools |
+| Audit Log | off, forced on in VA mode | `recent_activity` and the extension audit log |
+| Text Layer | off | reserved |
+
+An install that already has a database is treated as an upgrade, so everything that
+was working stays on. Turning a built-in off removes its tools from the MCP server
+and its views from the app.
+
+```bash
+delphi ext list                       # what is installed and what is on
+delphi ext search [text]              # browse the library
+delphi ext install <id|./file.tgz>    # shows permissions and the SHA-256, then asks
+delphi ext enable <id>   |  delphi ext disable <id>
+delphi ext update [id]   |  delphi ext rollback <id>  |  delphi ext remove <id>
+```
+
+The installer checks the package's SHA-256, unpacks it without running `npm`, shows
+the permissions it asks for and requires your confirmation. An update keeps the old
+version and rolls back if the new one does not start. There is no sandbox beyond the
+process boundary and the permission checks, so install what you trust. There is no
+telemetry. The manifest, the `ctx` API, permissions, VA mode and the app's IPC are
+documented in [docs/extensions.md](docs/extensions.md).
 
 ---
 
@@ -525,6 +641,10 @@ tasks and findings as it goes rather than waiting to be asked.
 
 ### Available tools
 
+`tools/list` offers 66 tools with every built-in extension on (`delphi doctor` prints
+the same number). A disabled built-in's tools drop out of the list, and an installed
+extension's tools are added to it.
+
 | Tool | Purpose |
 | --- | --- |
 | `list_projects` | Projects with open task counts |
@@ -559,7 +679,9 @@ tasks and findings as it goes rather than waiting to be asked.
 | `workbench_start` | Give a task its own folder and branch, or return the one it has |
 | `workbench_finish` | Put a Workbench away once its work is committed and pushed |
 | `workbench_list` | The live Workbenches, with their status |
-| `memory_context` | Call first on a task: a short brief of what the memory bank knows |
+| `memory_context` | A short brief of what the memory bank knows, for a task |
+| `project_activate` | Call first on a task: one brief of a project's open tasks, decisions, memories, verified footprints, locks and a suggested next step. Also `delphi activate <project>` |
+| `footprint_record` / `footprint_list` / `footprint_verify` / `footprint_walk` / `footprint_forget` | Record a route through finished work, list them, check one is still safe, record walking it, and delete one (needs `approved_by_user`) |
 | `memory_remember` / `memory_recall` | Store a memory, and search them by keyword, vector, graph or hybrid |
 | `memory_improve` / `memory_forget` | Correct a memory by superseding it, and remove one for good (needs `approved_by_user`) |
 | `memory_verify` / `memory_feedback` / `memory_consolidate` | Re-check anchors, rate what recall returned, and housekeeping with no model |
@@ -730,6 +852,11 @@ reverse any change rather than only the most recent one.
 | `main.js` | Window, tray, menu, global shortcut, IPC |
 | `preload.js` | The only bridge the interface has to the data |
 | `app.js` | The interface |
+| `shell-ui.js` | The command palette, shortcut sheet and key chords |
+| `memory-ui.js` | The Memory console |
+| `extensions-ui.js` | The Extensions page |
+| `memory/` | The memory bank: store, recall, footprints, activation, audit, bundles, console |
+| `src/extensions/` | The extension host, installer and the built-ins |
 | `embeddings.js` | Local vectors: Ollama when present, lexical when not |
 | `agent/mcp_server.js` | MCP server for AI agents |
 | `agent/schema_later.js` | Columns added since a database was made, applied by the app and the server alike |

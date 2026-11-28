@@ -8,6 +8,13 @@ For how to work on delphi itself, see `CLAUDE.md`.
 
 ## Tools
 
+`tools/list` offers 66 tools with every built-in extension on, as `delphi doctor` reports.
+A built-in that is switched off (see Extensions below) takes its tools out of the list, and
+a tool an installed extension adds is appended to it. Older names such as `lock_acquire`,
+`oracle_entities`, `sheet_promote` and `workbench_status` still answer a call but are no
+longer listed: use `lock`, `sheet_update` with `promote`, and `workbench_list` for the
+first, third and fourth.
+
 | Tool | What it does |
 | --- | --- |
 | `list_projects` | Every project with open task counts. Call first to find a `project_id` |
@@ -26,16 +33,12 @@ For how to work on delphi itself, see `CLAUDE.md`.
 | `handoff_status` | What has been handed to and from you, and the replies |
 | `run_status` | One job: its state, who asked and approved it, its Workbench, tokens, and the reply |
 | `run_list` | Jobs, newest first, by project, state, or only yours (`mine`). No tool approves one |
-| `lock_acquire` | Take a lease on a file, a branch, a migration, so two agents do not collide |
-| `lock_release` | Give one back |
-| `lock_status` | What is held in a project, and by whom |
-| `lock` | The three above in one tool: `action` is `take` (the default), `release` or `status` |
+| `lock` | Take a lease on a file, a branch, a migration, so two agents do not collide. `action` is `take` (the default), `release` or `status` |
 | `timer_set` | Ask to be given a turn later, instead of waiting in a loop |
 | `whoami` | Which database you are on, who your writes are attributed to, and whether an app is dispatching |
 | `search` | Tasks and notes by words, best first, one line each |
 | `get_note` | Notes in full by id, after `search`, `oracle_ask` or `oracle_context` |
 | `oracle_context` | Everything connected to a ticket, service, repo, file or concept |
-| `oracle_entities` | What the graph knows about, most referenced first |
 | `oracle_ask` | Meaning and connections together. The main way to ask what we know |
 | `recent_activity` | What changed lately and which agent changed it |
 | `flag_item` | Say an item may be in the wrong project, where it belongs and why. Changes nothing |
@@ -51,14 +54,12 @@ For how to work on delphi itself, see `CLAUDE.md`.
 | `sheet_read` | A task's Sheet: the tail, the ledger, or all of it. Pass the cursor back to poll |
 | `sheet_get` | One entry by its id, with its task id |
 | `sheet_append` | Write on a task's Sheet: `say` a finding, `note` something done, record a `run` |
-| `sheet_update` | Finish a run entry with its result, or edit an entry |
-| `sheet_promote` | Put an entry in the task's ledger, or take it out |
+| `sheet_update` | Finish a run entry with its result, or edit an entry, or put it in the ledger (`promote`) |
 | `sheet_file` | Turn an entry into a project note, so other tasks find it too |
 | `sheet_ask` | Ask a question with two to four answers, when someone has to choose |
 | `sheet_decide` | Answer one. The decision goes into the ledger by itself |
 | `sheet_resolve` | Find a task from an id, legacy id or ref, and the folder its commands run in |
 | `workbench_start` | Give a task its own folder and branch, and get the path to work in |
-| `workbench_status` | Whether a Workbench has unsaved changes, unshared commits, or is behind |
 | `workbench_finish` | Put a Workbench away once its work is committed and pushed |
 | `workbench_list` | The live Workbenches, with their status in words |
 | `memory_remember` | Store a durable fact, decision or convention (text, optional anchors to a file, commit, lockfile, task status). Secrets are redacted; protected data is refused |
@@ -103,6 +104,26 @@ registration separately, runs a test remember and recall, and repairs; add `--ch
 to only report.
 
 There is no tool to discard a Workbench, on purpose. See Safety.
+
+### Extensions
+
+Delphi's features are extensions. Eight ship inside the app (`tasks`, `memory`,
+`worktrees`, `agent`, `github`, `planner`, `audit`, `text-layer`), and more can be
+installed from a library or a local `.tgz`. Only `tasks` is core and cannot be turned
+off; on a new install the rest start off. Turning one off removes its tools from
+`tools/list` and a call to one is refused with how to turn it on
+(`delphi ext enable <id>`). `delphi ext list|search|install|enable|disable|update|rollback|remove|library`
+manages them, and an installed extension's tools are added to the list and run in its
+own process. The manifest, the `ctx` API, permissions and the installer are in
+`docs/extensions.md`.
+
+### Footprints
+
+A footprint is a recorded route through finished work, with anchors that go stale as the
+code moves. Call `footprint_verify` before following one, `footprint_walk` after, and
+`footprint_record` when you finish a multi-step job worth repeating. Shell:
+`delphi mem footprint record|list|verify|walk|forget`. The Memory page of the app has a
+Footprints tab. See `docs/memory-bank.md`.
 
 ### Memory is brief unless you ask
 
@@ -177,9 +198,11 @@ You have a project tracker available through the delphi MCP tools. Use it withou
 being asked. Keeping it current is part of the work, not an extra step that waits for
 an instruction.
 
-At the start of a session, call `list_projects`, then `list_tasks` for whichever
-project the work belongs to, so you know what is already open and do not raise
-something that is already tracked.
+At the start of a session, call `project_activate` with the project's name or a task id.
+It returns the open tasks, the decisions and gotchas, the memories worth knowing and the
+footprints already checked, in one brief. If the work belongs to no project you know,
+call `list_projects`, then `list_tasks` for whichever fits, so you know what is already
+open and do not raise something that is already tracked.
 
 Before searching a repository for background, call `oracle_context` with the thing you
 are about to investigate: a ticket, a service, a file, a concept. It returns the notes

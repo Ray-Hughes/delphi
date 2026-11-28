@@ -96,7 +96,7 @@ Record, walk and forget write audit rows (ids and counts, never text).
 reads the tracker and the bank once and returns a brief inside a token budget
 (default 900). Run `node tools/memory_footprints_bench.js` to time it on 10k memories.
 
-`memory_forget` over MCP needs `approved_by_user: true`.
+`memory_forget` over MCP needs `approved_by_user: true`, and so does `footprint_forget`.
 
 Ranking weights tuned from feedback are written to `tuning.json` in the bundle (the
 previous weights are kept; `revert_tune` restores them). `delphi.toml` is never
@@ -139,8 +139,8 @@ When the bank exists, the Memory item in the sidebar opens a console over it
 anchors, provenance, feedback, edges and version history; verify, improve, pin,
 confidence and expiry edits, bulk actions), Graph, Processes (curation queue,
 consolidation, cache, staleness sweep, tuning revert), Audit (chain verify,
-export, no content), Footprints (shows "coming soon" until `memory/footprints.js`
-exists) and Super-admin.
+export, no content), Footprints (each path with its wear and status; Is it safe?,
+Record a walk and Forget) and Super-admin.
 
 The window acts as the actor `window`. Forgetting needs `approved_by_user`
 from a confirm dialog, and profile and redaction changes pass the exact phrases
