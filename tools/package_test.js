@@ -347,7 +347,7 @@ function checkAsar(asarPath, label) {
   const listed = new Set(asar.listPackage(asarPath).map((p) => p.replace(/\\/g, "/").replace(/^\//, "")));
   const isFile = (rel) => {
     if (!listed.has(rel)) return false;
-    try { return asar.statFile(asarPath, rel).files === undefined; } catch { return false; }
+    try { return asar.statFile(asarPath, rel.split("/").join(path.sep)).files === undefined; } catch { return false; }
   };
   const resolveIn = (from, spec) => {
     const base = path.posix.normalize(path.posix.join(path.posix.dirname(from), spec));
@@ -361,7 +361,7 @@ function checkAsar(asarPath, label) {
     const rel = queue.shift();
     if (seen.has(rel) || !isFile(rel)) continue;
     seen.add(rel);
-    const text = asar.extractFile(asarPath, rel).toString("utf8")
+    const text = asar.extractFile(asarPath, rel.split("/").join(path.sep)).toString("utf8")
       .replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:"'`\\])\/\/.*$/gm, "$1");
     for (const [, spec] of text.matchAll(REQUIRE)) {
       const target = resolveIn(rel, spec);
