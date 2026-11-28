@@ -26,6 +26,8 @@ const { makeConsolidator } = require("./consolidate");
 const { extractFile } = require("./extract");
 const { buildContext } = require("./context");
 const { makeAudit } = require("./audit");
+const { makeFootprints } = require("./footprints");
+const { buildActivation } = require("./activate");
 
 const FORBIDDEN_ARGS = ["profile", "redaction", "redaction_level", "config", "network"];
 
@@ -75,8 +77,20 @@ function openMemoryBank(dir, options = {}) {
   // Whatever expired while no server was running goes now, not on someone's next read.
   cache.sweep();
 
+  // Footprints share the anchor checker, so a file five routes and ten memories
+  // depend on is read once.
+  const footprints = makeFootprints({
+    store, getConfig: () => watch.get(), checker, now, actor, audit,
+    prepareAnchors: (list, cfg) => prepareAnchors(list, cfg),
+    refuse: (verdict) => new MemoryRefusal(verdict), resolvers,
+  });
+  const guarded = (via, fn) => async (args = {}) => {
+    refuseSettings(args);
+    try { return await fn(args); } catch (error) { logRefusal(error, via); throw error; }
+  };
+
   const consolidator = makeConsolidator({
-    store, getConfig: () => watch.get(), life, jobs, now,
+    store, getConfig: () => watch.get(), life, jobs, now, footprints,
     currentEmbedder: (cfg) => currentEmbedder(cfg),
     trackModel: (e) => trackModel(e),
   });
@@ -376,6 +390,24 @@ function openMemoryBank(dir, options = {}) {
       }
     },
     curationStatus: () => curation.status(),
+    footprintRecord: guarded("footprint_record", (args) => footprints.record(args)),
+    footprintList: (args = {}) => { refuseSettings(args); return footprints.list(args); },
+    footprintVerify: guarded("footprint_verify", (args) => {
+      if (!args.id) throw new Error("id is required");
+      return footprints.verify(args.id);
+    }),
+    footprintWalk: guarded("footprint_walk", (args) => {
+      if (!args.id) throw new Error("id is required");
+      return footprints.walk(args.id, args);
+    }),
+    footprintForget: (args = {}) => { refuseSettings(args); return footprints.forget(args.id, args); },
+    footprints,
+    async activate(args = {}) {
+      refuseSettings(args);
+      const out = await buildActivation({ store, cfg: watch.get(), assess: life.assess, footprints, tracker: resolvers.tracker || null, now, args, resolvers });
+      if (watch.get().audit.recall) audit.append({ action: "activate", project_id: out.project_id, detail: { tokens: out.tokens } });
+      return out;
+    },
     consolidate: async (args = {}) => {
       refuseSettings(args);
       const out = await consolidator.consolidate({ dry_run: args.dry_run, revert_tune: args.revert_tune, force: args.force });

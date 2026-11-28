@@ -71,11 +71,30 @@ All output is JSON.
 | `delphi mem cache-put\|cache-get\|cache-clear` | Session cache with TTL |
 | `delphi mem curation-next\|curation-submit\|curation-status` | Curation queue |
 | `delphi mem consolidate` | Merge duplicates, decay the unused, re-check anchors, tune weights |
+| `delphi mem footprint record\|list\|verify\|walk\|forget` | Footprints (see below); `record` takes `--step kind:target` repeatedly; `forget` needs `--yes` |
+| `delphi activate <project>` | The fast project brief, printed as text (`--detail full` for JSON, `--budget <tokens>`) |
 | `delphi mem profile`, `delphi mem redaction` | Change profile or level (CLI only) |
 | `delphi setup status\|questions\|apply` | Configure |
 | `delphi doctor` | Check and repair |
 | `delphi audit verify\|show\|export\|rollup` | Audit log |
 | `delphi bundle export\|import` | Sharing |
+
+## Footprints and activation
+
+A footprint is a path taken before: a title, goal, ordered steps and anchors (file
+hashes, the git commit, a lockfile, a task status) fingerprinted when it was recorded.
+Paths wear. `worn_score` runs 0 to 1 and combines walk count and success rate, recency
+decay (half-life 60 days, set `[footprints] half_life_days` in `delphi.toml`) and anchor
+drift (each changed anchor costs 40 percent). Status is `new`, `worn`, `faded` or
+`overgrown`. `footprint_verify` re-checks the anchors and answers `walk`,
+`re-walk with checks` or `new trek`. `footprint_walk` records an outcome and only
+re-baselines the fingerprints when told to. `memory_consolidate` sweeps wear; it never
+deletes. Text is redacted like memories, and the VA profile refuses protected data.
+Record, walk and forget write audit rows (ids and counts, never text).
+
+`project_activate` (or `delphi activate <project>`) is the first call on any task. It
+reads the tracker and the bank once and returns a brief inside a token budget
+(default 900). Run `node tools/memory_footprints_bench.js` to time it on 10k memories.
 
 `memory_forget` over MCP needs `approved_by_user: true`.
 

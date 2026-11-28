@@ -149,9 +149,86 @@ const VERBS = [
     properties: {},
   },
   {
+    verb: "activate", tool: "project_activate", positional: ["name"],
+    description:
+      "Call this first on any task. Opens a project and answers in well under a second with one compact brief: the project, its open tasks (doing and blocked first), recent decisions and gotchas, " +
+      "the memories worth knowing (stale ones flagged), the footprints that apply each already verified (safe, or why a new trek is needed), pending curation jobs, locks and workbenches in play, last activity, and a suggested next step. " +
+      "Name the project by id, key or name, or give a task id. Text within a token budget by default; detail: full adds the same facts as JSON.",
+    properties: {
+      project_id: str("The Delphi project id."),
+      name: str("The project's key, id or name. Partial names match."),
+      task_id: str("A Delphi task id: its project is opened and the brief centres on it."),
+      detail: { type: "string", enum: ["brief", "full"], description: "brief (default) is text inside the budget; full adds the structured data." },
+      budget: num("Token budget for the brief. Default 900, at most 4000."),
+      limit: num("Most memories to list. Default 6."),
+    },
+  },
+  {
+    verb: "footprint-record", tool: "footprint_record", positional: ["title"],
+    description:
+      "After finishing multi-step work, record the route as a footprint so the next session can walk it instead of rediscovering it: a title, the goal, the ordered steps, and how it went. " +
+      "Files it read or edited, the checkout and the task are anchored automatically, so verify can tell later whether the ground moved. Recording a title already on the map walks it again with the new steps.",
+    properties: {
+      title: str("What the route does, as you would look it up."),
+      goal: str("What it was for."),
+      project_id: str("The Delphi project it belongs to."),
+      task_id: str("The Delphi task it served. Its project is filled in when known."),
+      steps: {
+        type: "array", description: "The route in order.",
+        items: {
+          type: "object", required: ["kind"],
+          properties: {
+            kind: { type: "string", enum: ["read_file", "edit_file", "run_command", "query", "decision", "tool_call"], description: "What the step did." },
+            target: str("The file, command, query or tool."),
+            note: str("A short note on why or how."),
+            expected: str("What you expected to see when it worked."),
+          },
+        },
+      },
+      outcome: { type: "string", enum: ["success", "partial", "failed"], description: "How the route went. Default success." },
+      notes: str("A note on this walk."),
+      anchors: { type: "array", items: ANCHOR, description: "What the route depends on. Omit to anchor the files in the steps, the checkout and the task." },
+    },
+    required: ["title", "steps"],
+  },
+  {
+    verb: "footprint-list", tool: "footprint_list", positional: [],
+    description: "The footprints known for a project, most worn first: steps, anchors, worn_score (0 to 1), status (new, worn, faded, overgrown) and when each was last walked. Cheap; it reads what the last verify found. Verify before you walk one.",
+    properties: {
+      project_id: str("Only this project."),
+      task_id: str("Only this task."),
+      status: { type: "string", enum: ["new", "worn", "faded", "overgrown"], description: "Only footprints in this state." },
+      limit: num("Most to return."),
+    },
+  },
+  {
+    verb: "footprint-verify", tool: "footprint_verify", positional: ["id"],
+    description: "Is this path still safe? Re-reads every anchor and answers safe, the reasons it is not, the anchors that drifted, and a suggestion: walk, re-walk with checks, or new trek. Do this before reusing a footprint.",
+    properties: { id: str("The footprint.") },
+    required: ["id"],
+  },
+  {
+    verb: "footprint-walk", tool: "footprint_walk", positional: ["id", "outcome"],
+    description:
+      "Record that you walked a footprint and how it went. Wear is updated. rebaseline: true accepts the anchors as they are now, which you set only after checking that what changed does not break the route; it is refused on a failed walk.",
+    properties: {
+      id: str("The footprint."),
+      outcome: { type: "string", enum: ["success", "partial", "failed"], description: "How the walk went." },
+      notes: str("What happened, or what had to change."),
+      rebaseline: bool("Accept the changed anchors as the new ground. Only after checking them."),
+    },
+    required: ["id", "outcome"],
+  },
+  {
+    verb: "footprint-forget", tool: "footprint_forget", positional: ["id"],
+    description: "Remove a footprint for good: its steps, anchors and walk history. Deleting is a person's decision: this needs approved_by_user: true, which you may only set after the person has said to forget it.",
+    properties: { id: str("The footprint."), approved_by_user: bool("Set true only after the person told you to delete this.") },
+    required: ["id"],
+  },
+  {
     verb: "consolidate", tool: "memory_consolidate", positional: [],
     description:
-      "Housekeeping, no model needed: fold duplicate memories, decay the unused, re-check every anchor, queue curation for what needs judgment, and tune ranking weights from feedback (bounded, kept in delphi.toml with the previous values). Safe to run any time.",
+      "Housekeeping, no model needed: fold duplicate memories, decay the unused, re-check every anchor, update every footprint's wear and drift, queue curation for what needs judgment, and tune ranking weights from feedback (bounded, kept in delphi.toml with the previous values). Safe to run any time.",
     properties: {
       dry_run: { type: "boolean", description: "Report what would change and change nothing." },
       revert_tune: { type: "boolean", description: "Restore the ranking weights from before the last tune." },

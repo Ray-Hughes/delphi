@@ -284,6 +284,30 @@ contextBridge.exposeInMainWorld("delphi", {
     walk: (id, outcome) => call("memory:fp:walk", id, outcome),
     forget: (id) => call("memory:fp:forget", id),
   },
+  // Extensions. Every call resolves to the data or throws with the message.
+  // See docs/extensions.md for the shapes.
+  extensions: {
+    list: () => call("ext:list"),
+    contributions: () => call("ext:contributions"),
+    toggle: (id, enabled, options = {}) => call("ext:toggle", { id, enabled, ...options }),
+    library: (search) => call("ext:library", { search }),
+    plan: (source) => call("ext:plan", source),
+    install: (token, confirmed, options = {}) => call("ext:install", { token, confirmed, ...options }),
+    cancel: (token) => call("ext:cancel", { token }),
+    update: (id, confirmed) => call("ext:update", { id, confirmed }),
+    rollback: (id) => call("ext:rollback", { id }),
+    remove: (id, options = {}) => call("ext:remove", { id, ...options }),
+    setLibrary: (url) => call("ext:setLibrary", { url }),
+    getSettings: (id) => call("ext:settings:get", { id }),
+    setSetting: (id, key, value) => call("ext:settings:set", { id, key, value }),
+    runCommand: (id, args) => call("ext:command", { id, args }),
+    runView: (id, args) => call("ext:view", { id, args }),
+    logs: (id) => call("ext:logs", { id }),
+    grant: (id, permissions) => call("ext:grant", { id, permissions }),
+    vaMode: (value) => call("ext:vaMode", { value }),
+    // { type: "changed", id? } or { type: "notice", id, message }
+    onEvent: (fn) => ipcRenderer.on("ext-event", (_e, payload) => fn(payload)),
+  },
   settings: {
     get: () => call("settings:get"),
     set: (fields) => call("settings:set", fields),

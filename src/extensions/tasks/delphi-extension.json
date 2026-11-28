@@ -1,0 +1,39 @@
+{
+  "id": "tasks",
+  "name": "Tasks",
+  "version": "1.0.0",
+  "description": "Projects, tasks, notes, Sheets and scratchpads. Core: always on.",
+  "author": "ray-hughes",
+  "delphi": ">=1.8.0",
+  "main": "main.js",
+  "builtin": true,
+  "requires": [],
+  "permissions": ["tasks:read", "tasks:write"],
+  "contributes": {
+    "views": [{ "id": "tasks.board", "title": "Tasks", "icon": "check-square" }],
+    "commands": [{ "id": "tasks.open", "title": "Open Tasks" }],
+    "cli": [
+      { "name": "cat", "description": "Print a task's Sheet" },
+      { "name": "say", "description": "Add a remark to a task's Sheet" },
+      { "name": "note", "description": "Add a note" },
+      { "name": "ask", "description": "Ask a question on a Sheet" },
+      { "name": "decide", "description": "Answer a question" },
+      { "name": "promote", "description": "Put an entry in the ledger" },
+      { "name": "file", "description": "File a Sheet entry" },
+      { "name": "out", "description": "Show a run's output" },
+      { "name": "open", "description": "Open a Sheet in the terminal" },
+      { "name": "chat", "description": "Talk to an agent about a task" },
+      { "name": "import", "description": "Import tasks" },
+      { "name": "flags", "description": "List flagged items" },
+      { "name": "done", "description": "Mark a task done" }
+    ],
+    "mcpTools": [
+      "whoami", "list_projects", "add_project", "add_task", "get_task", "list_tasks", "update_task",
+      "add_note", "get_note", "add_comment", "search", "oracle_ask", "oracle_context", "flag_item",
+      "list_flags", "propose_move", "lock", "timer_set", "sheet_append", "sheet_ask", "sheet_decide",
+      "sheet_file", "sheet_get", "sheet_read", "sheet_resolve", "sheet_update", "list_scratchpads",
+      "read_scratchpad", "write_scratchpad", "patch_scratchpad", "append_scratchpad"
+    ],
+    "settings": []
+  }
+}

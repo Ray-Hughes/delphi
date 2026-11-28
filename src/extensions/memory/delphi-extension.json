@@ -1,0 +1,27 @@
+{
+  "id": "memory",
+  "name": "Memory",
+  "version": "1.0.0",
+  "description": "The memory bank: remember, recall, verify and consolidate what agents learn.",
+  "author": "ray-hughes",
+  "delphi": ">=1.8.0",
+  "main": "main.js",
+  "builtin": true,
+  "requires": [],
+  "permissions": ["memory:read", "memory:write"],
+  "contributes": {
+    "views": [{ "id": "memory.main", "title": "Memory", "icon": "brain" }],
+    "commands": [{ "id": "memory.open", "title": "Open Memory" }],
+    "cli": [
+      { "name": "mem", "description": "The memory bank" },
+      { "name": "audit", "description": "The memory bank's audit log" },
+      { "name": "bundle", "description": "Share a project's memories" }
+    ],
+    "mcpTools": [
+      "memory_remember", "memory_recall", "memory_improve", "memory_forget", "memory_verify",
+      "memory_feedback", "cache_put", "cache_get", "cache_clear", "memory_context", "curation_next",
+      "curation_submit", "curation_status", "memory_consolidate"
+    ],
+    "settings": []
+  }
+}

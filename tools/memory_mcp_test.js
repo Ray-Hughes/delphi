@@ -47,7 +47,7 @@ async function fails(client, tool, args) {
     await copilot.start();
 
     console.log("tool list and CLI verbs");
-    const listed = (await claude.request("tools/list", {})).tools.filter((t) => t.name.startsWith("memory_") || /^(cache|curation)_/.test(t.name));
+    const listed = (await claude.request("tools/list", {})).tools.filter((t) => t.name.startsWith("memory_") || t.name.startsWith("footprint_") || t.name === "project_activate" || /^(cache|curation)_/.test(t.name));
     check("MCP exposes every Core API tool", listed.map((t) => t.name).sort(), api.VERBS.map((v) => v.tool).sort());
     check("each schema has the shared properties", listed.map((t) => [t.name, Object.keys(t.inputSchema.properties).sort()]).sort(), api.VERBS.map((v) => [v.tool, Object.keys(v.properties).sort()]).sort());
     let out = "";

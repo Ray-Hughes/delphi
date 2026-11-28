@@ -142,6 +142,8 @@ function main() {
     for (const name of SCRUB) delete env[name];
     env.DELPHI_DATA_DIR = path.join(tmp, "data");
     env.DELPHI_DB = path.join(tmp, "data", "delphi.db");
+    // Existing tests were written when every feature was always on.
+    env.DELPHI_EXT_DEFAULTS = "legacy";
     fs.mkdirSync(env.DELPHI_DATA_DIR);
 
     const how = plan(file, env);

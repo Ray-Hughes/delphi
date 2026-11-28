@@ -34,7 +34,7 @@ function jaccard(a, b) {
   return shared / (a.size + b.size - shared || 1);
 }
 
-function makeConsolidator({ store, getConfig, life, jobs, now = Date.now, currentEmbedder, trackModel }) {
+function makeConsolidator({ store, getConfig, life, jobs, now = Date.now, currentEmbedder, trackModel, footprints = null }) {
   const iso = () => new Date(now()).toISOString();
   const activeItems = () => store.db.prepare("SELECT * FROM memory_items WHERE status = 'active' ORDER BY created_at, id").all();
 
@@ -276,6 +276,8 @@ function makeConsolidator({ store, getConfig, life, jobs, now = Date.now, curren
       coUsed(t, report, dry);
     });
     await stalenessSweep(report, dry);
+    // Footprints decay too: their wear and drift are brought up to date here.
+    if (footprints) report.footprints = await footprints.sweep({ dry });
     store.transaction(() => episodeChains(cfg, report, dry));
     if (!dry) {
       await reembed(cfg, report);
