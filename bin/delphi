@@ -1356,6 +1356,14 @@ async function main(argv) {
       return 1;
     }
   }
+  // Extensions: `delphi ext ...` takes its own arguments. For every other
+  // command the state is seeded before a server can create the database, and a
+  // command that belongs to an extension that is off says how to turn it on.
+  const extensions = require("../src/extensions/cli");
+  if (command === "ext") return extensions.runExt(args, { dbPath: locate.resolve().dbPath });
+  const extHost = extensions.openHost({ dbPath: locate.resolve().dbPath }).host;
+  const off = extensions.gate(command, extHost);
+  if (off) { process.stderr.write(off); return 1; }
   // Takes its own arguments (the memory tools' names, not the Sheet's flags), so
   // it is handled before parseArgs gets to them.
   if (command === "setup") {
@@ -1424,6 +1432,8 @@ async function main(argv) {
   }
   const handler = Object.hasOwn(COMMANDS, command) ? COMMANDS[command] : null;
   if (!handler) {
+    const ran = await extensions.runExtensionCommand(command, args, extHost);
+    if (ran !== null) return ran;
     process.stderr.write(`delphi: no command '${command}'.\n\n${usage()}`);
     return 1;
   }

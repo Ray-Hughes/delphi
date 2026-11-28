@@ -14,7 +14,6 @@
     "commands": [{ "id": "memory.open", "title": "Open Memory" }],
     "cli": [
       { "name": "mem", "description": "The memory bank" },
-      { "name": "setup", "description": "Set up the memory bank and each IDE's registration" },
       { "name": "audit", "description": "The memory bank's audit log" },
       { "name": "bundle", "description": "Share a project's memories" }
     ],

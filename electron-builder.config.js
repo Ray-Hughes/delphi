@@ -75,7 +75,9 @@ module.exports = {
     "items/",
     // The memory bank's bundle store, shared with the server like items/.
     "memory/",
-    // Templates and specs `delphi setup` reads to write each IDE's registration.
+    // The extension host and the built-in extensions' manifests. Outside the
+    // archive too (tools/after-pack.js), for the server and the command line.
+    "src/extensions/", and specs `delphi setup` reads to write each IDE's registration.
     "connectors/",
     "schema.sql",
     "oracle.sql",
