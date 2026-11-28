@@ -1255,6 +1255,7 @@ function render() {
   // Hidden rather than disabled when there is nowhere to go: a button that is
   // always present but usually dead trains people to stop looking at it.
   $("back").hidden = state.history.length === 0;
+  paintHistoryButtons();
 
   renderMetrics();
   renderTabs();
@@ -13037,7 +13038,7 @@ function renderSidebar() {
     state.projects, state.pinned, state.hidden, state.sessionsAllFor, state.archivedOpenFor, (state.archivedSessions || []).map((x) => [x.id, x.title]), state.harnesses.map((h) => h.label), !!state.restOpen, state.projectId, state.view, state.query, sidebarPlace(),
     state.runs.map((r) => [r.project_id, r.state]), needsYouTotal(),
     [...late], [...touched], (state.sessions || []).map((x) => [x.id, x.title, x.run_state, x.harness, sessionAgo(sessionLastActive(x))]), state.sessionId, state.pane,
-    state.workspaces, state.workspaceId, exEnabledCount(),
+    state.workspaces, state.workspaceId, exEnabledCount(), state.custOpen,
   ]);
   if (sig === sidebarSig && $("projects").childNodes.length) return;
   if (pointerDown && $("projects").childNodes.length) { afterPointer.add(renderSidebar); return; }
@@ -13185,7 +13186,46 @@ function paintSidebar() {
   const gear = el("button", { className: "btn gear", type: "button", title: state.projectId ? "Settings for this project" : "Settings" }, homeIcon("gear"));
   gear.setAttribute("aria-label", gear.title);
   gear.onclick = () => navigate(state.projectId ? { view: "project" } : { projectId: null, view: "settings", query: "" });
-  foot.append(add, gear);
+  foot.append(customizations(), add, gear);
+}
+
+/**
+ * The bottom of the rail: what the app has been given to work with, counted,
+ * each a doorway to where it is set up. Folded by default so it stays out of
+ * the way of the project list.
+ */
+function customizations() {
+  const open = state.custOpen === undefined ? (state.custOpen = localStorage.getItem("delphi.sidebar.custOpen") === "1") : state.custOpen;
+  const memoryItems = state.projects.reduce((n, p) => n + (p.note_count || 0), 0);
+  const items = [
+    ["Agents", enabledAgents().length, "ai", "runs"],
+    ["Extensions", exEnabledCount(), null, "puzzle", "extensions"],
+    ["Memory", memoryItems, null, "memory", "memory"],
+    ["Workbenches", (state.workspaces || []).length, "projects", "folder"],
+    ["Projects", state.projects.length, "projects", "list"],
+  ];
+  const box = el("div", { className: "cust" });
+  const head = el("button", { className: "cust-head", type: "button", "aria-expanded": String(open) },
+    el("span", { className: "cust-caret", textContent: open ? "\u25BE" : "\u25B8" }), el("span", { textContent: "Customizations" }));
+  head.onclick = () => {
+    state.custOpen = !open;
+    try { localStorage.setItem("delphi.sidebar.custOpen", state.custOpen ? "1" : "0"); } catch {}
+    sidebarSig = null;
+    renderSidebar();
+  };
+  box.append(head);
+  if (open) {
+    for (const [label, n, section, icon, view] of items) {
+      const row = el("button", { className: "cust-row", type: "button" }, el("span", { className: "ico" }, homeIcon(icon)), el("span", { className: "cust-name", textContent: label }), el("span", { className: "count", textContent: String(n) }));
+      row.onclick = () => {
+        $("search").value = "";
+        navigate({ projectId: null, view: view || "settings", query: "" });
+        if (!view) setTimeout(() => { const s = document.getElementById(`sx-${section}`); if (s) s.scrollIntoView(); }, 250);
+      };
+      box.append(row);
+    }
+  }
+  return box;
 }
 
 // ---------------------------------------------------------------------------

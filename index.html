@@ -3803,6 +3803,25 @@
   .mc-wear { height: 5px; background: var(--raised); border-radius: 9px; }
   .mc-wear i { display: block; height: 100%; border-radius: 9px; background: linear-gradient(90deg, var(--good), var(--accent)); }
 
+  .sidebar-foot.home { flex-wrap: wrap; }
+  .cust { flex: 0 0 100%; margin: -4px -4px 4px; }
+  .cust-head { width: 100%; display: flex; align-items: center; gap: 6px; border: 0; background: transparent; color: var(--ink-dim); font: inherit; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; padding: 6px 8px; cursor: pointer; border-radius: var(--r-sm); }
+  .cust-head:hover { color: var(--ink); background: var(--raised); }
+  .cust-row { width: 100%; display: flex; align-items: center; gap: 8px; border: 0; background: transparent; color: var(--ink); font: inherit; font-size: 12.5px; padding: 5px 8px; border-radius: var(--r-sm); cursor: pointer; }
+  .cust-row:hover { background: var(--raised); }
+  .cust-row .ico { display: grid; place-items: center; width: 16px; height: 16px; }
+  .cust-caret { width: 10px; }
+  .cust-row .ico svg { width: 14px; height: 14px; color: var(--ink-dim); }
+  .cust-name { flex: 1; text-align: left; }
+  .cust-row .count { font-size: 11px; color: var(--ink-faint); }
+  .tb-nav { display: flex; gap: 2px; margin-right: var(--s3); }
+  .tb-nav-btn { width: 26px; height: 26px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--ink-dim); display: grid; place-items: center; cursor: pointer; -webkit-app-region: no-drag; }
+  .tb-nav-btn svg { width: 15px; height: 15px; }
+  .tb-nav-btn:hover:not(:disabled) { background: var(--raised); color: var(--ink); }
+  .tb-nav-btn:disabled { opacity: .3; cursor: default; }
+  .search { position: relative; }
+  .search-key { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); font: 11px/1 var(--mono); color: var(--ink-faint); background: var(--raised); border: 1px solid var(--line); border-radius: 5px; padding: 3px 6px; cursor: pointer; }
+  .search-key:hover { color: var(--ink); }
   /* Shell layer: palette, shortcut sheet, key caps ------------------------- */
   .kbds { display: inline-flex; gap: 3px; align-items: center; }
   kbd {
@@ -3883,7 +3902,11 @@
     <!-- The name sits with the window chrome now. The mark went to the rail,
          where it is the way back to everything rather than decoration. -->
     <span class="wordmark">Delphi<span class="sub">Oracle</span></span>
-    <div class="search"><input id="search" type="search" placeholder="Ask the Oracle, or search" aria-label="Ask the Oracle" /></div>
+    <div class="tb-nav" role="group" aria-label="History">
+      <button class="tb-nav-btn" id="tb-back" type="button" title="Back" aria-label="Back" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>
+      <button class="tb-nav-btn" id="tb-fwd" type="button" title="Forward" aria-label="Forward" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+    </div>
+    <div class="search"><input id="search" type="search" placeholder="Ask the Oracle, or search" aria-label="Ask the Oracle" /><button class="search-key" id="search-key" type="button" title="Command palette" aria-label="Open the command palette"></button></div>
     <div class="spacer"></div>
     <!-- Who is working and what is waiting, on every view. Painted by
          paintTitleLive() from the same list the Runs page reads. -->

@@ -29,7 +29,7 @@ function fuzzy(query, text) {
     score += 1 + run * 2 + (wordStart ? 4 : 0) - Math.min(found - at, 6) * 0.2;
     at = found + 1;
   }
-  return score + (t.startsWith(q) ? 12 : 0) + (t.includes(q) ? 6 : 0) - t.length * 0.02;
+  return score + (t.startsWith(q) ? 12 : 0) + (t.includes(q) ? 6 : 0) - t.length * 0.15;
 }
 
 const PALETTE_PAGES = [
@@ -185,12 +185,22 @@ function openShortcuts() {
 const CHORDS = { t: "today", i: "inbox", r: "runs", a: "new", m: "memory", s: "settings" };
 let chordAt = 0;
 
+/** Keeps the titlebar arrows honest after every navigation. */
+function paintHistoryButtons() {
+  $("tb-back").disabled = !state.history.length;
+  $("tb-fwd").disabled = !(state.future || []).length;
+}
+
 function typing(target) {
   if (!target || !target.tagName) return false;
   return /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName) || target.isContentEditable;
 }
 
 function installShellKeys() {
+  $("tb-back").onclick = () => goBack();
+  $("tb-fwd").onclick = () => goForward();
+  $("search-key").textContent = `${MOD}${IS_MAC ? "" : " "}K`;
+  $("search-key").onclick = () => openPalette();
   document.addEventListener("keydown", (e) => {
     const mod = e.metaKey || e.ctrlKey;
     if (mod && !e.altKey && e.key.toLowerCase() === "k") {
