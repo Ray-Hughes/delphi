@@ -36,7 +36,7 @@ learns is still there for the next session.
 
 <br>
 
-[**Why**](#why) · [**Install**](#install) · [**Use**](#use) · [**Sheets**](#sheets) · [**Workbenches**](#workbenches) · [**Agents**](#connecting-an-ai-agent) · [**Graph**](#the-knowledge-graph) · [**Safety**](#safety-guard) · [**Data**](#your-data)
+[**Why**](#why) · [**Install**](#install) · [**Use**](#use) · [**Sheets**](#sheets) · [**Workbenches**](#workbenches) · [**Agents**](#connecting-an-ai-agent) · [**Graph**](#the-knowledge-graph) · [**Memory bank**](#the-memory-bank) · [**Safety**](#safety-guard) · [**Data**](#your-data)
 
 </div>
 
@@ -419,8 +419,33 @@ Each note has a kind, which is the difference between a useful store and a pile 
 Pin the ones you reread. Notes are written as markdown and render as prose by default.
 Switch to **Raw markdown** to edit the source, or double click a rendered note.
 
-Agents also share a durable, local memory bank (recall, staleness checks, audit,
-sharing). It is described in [docs/memory-bank.md](docs/memory-bank.md).
+Agents also share a durable memory bank, separate from these notes. See
+[The memory bank](#the-memory-bank).
+
+### The memory bank
+
+A local memory that Claude, Copilot in VS Code and Copilot in Visual Studio share
+through the MCP server. It is a bundle of SQLite files on your machine: no network
+calls, and no model needed.
+
+- **Four verbs**: `remember`, `recall`, `improve` and `forget`, with `verify`,
+  `feedback`, a session cache, `context` and `consolidate` beside them.
+- **Recall** by keyword, vector, graph or hybrid, and the answer says which mode ran.
+- **Staleness**: a memory anchored to a file, commit, lockfile or task is flagged
+  stale, with the reason, when that changes. Improving a memory supersedes it; the old
+  one is never overwritten.
+- **Redaction** by level, and a VA protected profile that refuses SSNs, claim and file
+  numbers, ICNs, EDIPIs and dates of birth and keeps the audit log on.
+- **A curation queue**: judgment calls become jobs your own Copilot or Claude does, so
+  Delphi adds no AI of its own.
+- **An audit log** (a hash chain that never holds content), and **bundle export and
+  import** to share a project's memories.
+- **Multimodal**: text, code, text based PDFs, images and audio.
+- **MCP tools and the `delphi mem` command**, set up with `delphi setup` and checked
+  with `delphi doctor`. Nothing needs administrator rights.
+
+Setup for Copilot and Claude, the profiles, the CLI reference and the limits are in
+[docs/memory-bank.md](docs/memory-bank.md).
 
 ---
 
@@ -509,10 +534,14 @@ tasks and findings as it goes rather than waiting to be asked.
 | `update_task` | Change status, priority or detail. Moves only a task you filed in the last day |
 | `add_note` | Store a decision, gotcha or reference |
 | `whoami` | Which database this is, who you write as, and whether an app is dispatching |
+| `get_task` / `add_comment` | A task with its ledger, and a comment on it |
+| `queue_status` / `queue_next` / `queue_extend` / `queue_complete` / `queue_release` | Take work from the queue and finish or hand it back |
+| `list_scratchpads` / `read_scratchpad` / `write_scratchpad` / `append_scratchpad` / `patch_scratchpad` | Working documents |
+| `list_agents` / `handoff_send` / `handoff_status` / `second_opinion` | Hand work to another agent, or ask one read only |
+| `timer_set` | Wake the agent later |
 | `search` | Search tasks and notes, one line each unless `detail: "full"` |
 | `get_note` | Notes in full by id |
 | `oracle_context` | Everything connected to a ticket, service, repo, file or concept |
-| `oracle_entities` | What the graph knows about, most referenced first |
 | `oracle_ask` | Meaning and connections together. The main way to ask what we know |
 | `recent_activity` | What changed, and which agent changed it |
 | `flag_item` | Flag an item that may be in the wrong project. Changes nothing |
@@ -523,15 +552,19 @@ tasks and findings as it goes rather than waiting to be asked.
 | `sheet_read` | A task's Sheet: the tail, the ledger, or all of it, with a cursor for polling |
 | `sheet_get` | One entry by its id |
 | `sheet_append` | Write on a Sheet: something said, a note, or a command and its result |
-| `sheet_update` | Finish a run entry, or edit an entry |
-| `sheet_promote` | Put an entry in the ledger, or take it out |
+| `sheet_update` | Finish a run entry, or edit an entry or put it in the ledger |
 | `sheet_file` | Turn an entry into a project note |
 | `sheet_ask` / `sheet_decide` | Ask a question with two to four answers, and answer it |
 | `sheet_resolve` | Find a task from an id or ref, and where its commands should run |
 | `workbench_start` | Give a task its own folder and branch, or return the one it has |
-| `workbench_status` | Unsaved, unshared or behind, in words |
 | `workbench_finish` | Put a Workbench away once its work is committed and pushed |
 | `workbench_list` | The live Workbenches, with their status |
+| `memory_context` | Call first on a task: a short brief of what the memory bank knows |
+| `memory_remember` / `memory_recall` | Store a memory, and search them by keyword, vector, graph or hybrid |
+| `memory_improve` / `memory_forget` | Correct a memory by superseding it, and remove one for good (needs `approved_by_user`) |
+| `memory_verify` / `memory_feedback` / `memory_consolidate` | Re-check anchors, rate what recall returned, and housekeeping with no model |
+| `cache_put` / `cache_get` / `cache_clear` | A session cache with a TTL |
+| `curation_next` / `curation_submit` / `curation_status` | Do the judgment jobs the memory bank queues |
 
 ### On delegation
 
@@ -731,8 +764,8 @@ running a query, so the rules about what a valid entry is cannot drift between t
 
 Working today: projects, tasks, memory notes with markdown rendering, links, search,
 project dashboards with linked repositories, local vector search over project material,
-history with undo, light and dark themes, the MCP server and the safety guard, Sheets in the
-app and the terminal, the `delphi` command, and Workbenches. Signed
+history with undo, light, dark and system themes (and Windows High Contrast), the MCP server and the safety guard, Sheets in the
+app and the terminal, the `delphi` command, Workbenches, and the local memory bank. Signed
 installers for macOS and Windows are the next thing, rather than a certificate being
 in place already.
 

@@ -387,6 +387,7 @@
     <h4>Using it</h4>
     <a href="#using">Projects and tasks</a>
     <a href="#memory">Memory notes</a>
+    <a href="#memory-bank">The memory bank</a>
     <a href="#search">Search and the Oracle</a>
     <a href="#sheets">Sheets and Workbenches</a>
 
@@ -409,7 +410,8 @@
       <p class="lede">
         Projects hold tasks, memory notes and links. Claude Code and GitHub Copilot
         read and write the same store over MCP, so what one of them works out is
-        still there for the next session.
+        still there for the next session. A local <a href="#memory-bank">memory
+        bank</a> gives them a durable memory of their own.
       </p>
       <p class="aside">The app is Delphi. The thing you ask is the Oracle.</p>
 
@@ -463,6 +465,12 @@
         Local search is sharper with <a href="https://ollama.com">Ollama</a>
         running, and falls back to a lexical search rather than disappearing when
         it is not.
+      </p>
+      <p>
+        On Windows the installer installs for your user by default, so it needs no
+        administrator rights.
+        The window follows the system theme or a light or dark choice in Settings,
+        and honours Windows High Contrast.
       </p>
     </section>
 
@@ -604,6 +612,49 @@
           Raw markdown to edit the source, or double click a rendered note.
         </figcaption>
       </figure>
+    </section>
+
+    <section id="memory-bank">
+      <h2>The memory bank</h2>
+      <p>
+        Beside the notes, agents share a durable memory of their own. It is local
+        only: a bundle of SQLite files on your machine, with no network calls and
+        no model needed. Claude, Copilot in VS Code and Copilot in Visual Studio
+        read and write the same bundle through the MCP server, so what one learns
+        the next can recall.
+      </p>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>What</th><th>How it works</th></tr></thead>
+          <tbody>
+            <tr><td>Four verbs</td><td><code>remember</code>, <code>recall</code>, <code>improve</code> and <code>forget</code>, plus verify, feedback, cache, context and consolidate</td></tr>
+            <tr><td>Recall</td><td>Keyword, vector, graph or hybrid. The answer says which mode actually ran</td></tr>
+            <tr><td>Staleness</td><td>A memory can be anchored to a file, commit, lockfile or task, and is flagged stale, with the reason, when that changes</td></tr>
+            <tr><td>Corrections</td><td>Improving a memory supersedes it. The old one is never edited and never returned again</td></tr>
+            <tr><td>Redaction</td><td>Secrets and hostnames are redacted by level. The VA protected profile also refuses SSNs, claim and file numbers, ICNs, EDIPIs and dates of birth, and turns the audit log on</td></tr>
+            <tr><td>Curation queue</td><td>Judgment calls (entities, summaries, duplicates, stale checks, describing media) become jobs your own Copilot or Claude does. Delphi adds no AI of its own</td></tr>
+            <tr><td>Audit log</td><td>A hash chain of actions that never holds content. <code>delphi audit verify</code> names the first broken row</td></tr>
+            <tr><td>Sharing</td><td><code>delphi bundle export</code> and <code>import</code> move a project's memories as one checksummed file</td></tr>
+            <tr><td>Media</td><td>Text, code (symbols are indexed), text based PDFs, images and audio. An agent describes or transcribes the last two through curation</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <h3>Set it up</h3>
+      <p>
+        Nothing needs administrator rights: install Delphi for your user, and setup
+        writes only to your user profile and the bundle folder. In Copilot in VS
+        Code or Visual Studio, tell the agent <strong>find Delphi and set it
+        up</strong>. It runs these, and they are safe to repeat:
+      </p>
+      <pre><code>delphi setup questions --json
+delphi setup apply answers.json
+delphi doctor</code></pre>
+      <p>
+        For Claude, add <code>--agent claude</code> to the apply step. The same
+        tools are on the command line as <code>delphi mem</code>. Doctor checks the
+        bundle and each registration, and makes a test remember and recall.
+      </p>
+      <p><a href="https://github.com/Ray-Hughes/delphi/blob/main/docs/memory-bank.md">The memory bank in full: profiles, curation, the CLI, sharing and limits</a></p>
     </section>
 
     <section id="search">
@@ -765,19 +816,20 @@ Windows    powershell -ExecutionPolicy Bypass -File install\mcp.ps1</code></pre>
 
     <section id="tools">
       <h2>What agents can do</h2>
-      <p>The server offers 43 tools. Grouped by what they are for:</p>
+      <p>The server offers 60 tools. Grouped by what they are for:</p>
       <div class="tablewrap">
         <table>
           <thead><tr><th>For</th><th>Tools</th></tr></thead>
           <tbody>
             <tr><td>Projects and tasks</td><td>list_projects, add_project, list_tasks, add_task, update_task, get_task, add_comment</td></tr>
             <tr><td>Taking work</td><td>queue_status, queue_next, queue_extend, queue_complete, queue_release</td></tr>
-            <tr><td>Sheets</td><td>sheet_read, sheet_get, sheet_append, sheet_update, sheet_promote, sheet_file, sheet_ask, sheet_decide, sheet_resolve</td></tr>
-            <tr><td>Workbenches</td><td>workbench_start, workbench_status, workbench_finish, workbench_list</td></tr>
-            <tr><td>Memory</td><td>add_note, search, oracle_context, oracle_entities, oracle_ask</td></tr>
+            <tr><td>Sheets</td><td>sheet_read, sheet_get, sheet_append, sheet_update, sheet_file, sheet_ask, sheet_decide, sheet_resolve</td></tr>
+            <tr><td>Workbenches</td><td>workbench_start, workbench_finish, workbench_list</td></tr>
+            <tr><td>Notes and the Oracle</td><td>add_note, get_note, search, oracle_context, oracle_ask, flag_item, propose_move, list_flags</td></tr>
+            <tr><td>Memory bank</td><td>memory_context, memory_remember, memory_recall, memory_improve, memory_forget, memory_verify, memory_feedback, memory_consolidate, cache_put, cache_get, cache_clear, curation_next, curation_submit, curation_status</td></tr>
             <tr><td>Working documents</td><td>list_scratchpads, read_scratchpad, write_scratchpad, append_scratchpad, patch_scratchpad</td></tr>
-            <tr><td>Other agents</td><td>list_agents, handoff_send, handoff_status, lock_acquire, lock_release, lock_status, timer_set</td></tr>
-            <tr><td>History</td><td>recent_activity</td></tr>
+            <tr><td>Other agents</td><td>list_agents, handoff_send, handoff_status, second_opinion, run_status, run_list, lock, timer_set</td></tr>
+            <tr><td>History and identity</td><td>recent_activity, whoami</td></tr>
           </tbody>
         </table>
       </div>
