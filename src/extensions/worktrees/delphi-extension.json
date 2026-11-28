@@ -1,0 +1,33 @@
+{
+  "id": "worktrees",
+  "name": "Worktree Manager",
+  "version": "1.0.0",
+  "description": "A Workbench per task: its own git worktree and branch, with the never-lose-work rules.",
+  "author": "ray-hughes",
+  "delphi": ">=1.8.0",
+  "main": "main.js",
+  "builtin": true,
+  "requires": [],
+  "permissions": ["fs:workspace"],
+  "contributes": {
+    "views": [{ "id": "worktrees.main", "title": "Workbenches", "icon": "git-branch" }],
+    "commands": [{ "id": "worktrees.open", "title": "Open Workbenches" }],
+    "cli": [
+      { "name": "work", "description": "Start or open a task's Workbench" },
+      { "name": "benches", "description": "List live Workbenches" },
+      { "name": "status", "description": "How a Workbench is doing" },
+      { "name": "update", "description": "Bring a Workbench up to date with its base" },
+      { "name": "park", "description": "Set a Workbench aside" },
+      { "name": "finish", "description": "Put a finished Workbench away" },
+      { "name": "discard", "description": "Throw a Workbench away, keeping a copy" }
+    ],
+    "mcpTools": [
+      "workbench_start", "workbench_status", "workbench_finish", "workbench_list", "workbench_park",
+      "workbench_resume", "workbench_update", "workbench_commit", "workbench_push", "workbench_pr",
+      "workbench_finish_plan", "workbench_finished", "workbench_busy", "workbench_closing",
+      "workbench_discarded", "workbench_recreate", "workbench_forget", "workbench_housekeep",
+      "workbench_advanced"
+    ],
+    "settings": []
+  }
+}

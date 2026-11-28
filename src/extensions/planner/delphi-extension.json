@@ -1,0 +1,19 @@
+{
+  "id": "planner",
+  "name": "Overnight Planner",
+  "version": "1.0.0",
+  "description": "The work queue agents pull from: claim, extend, complete and release tasks.",
+  "author": "ray-hughes",
+  "delphi": ">=1.8.0",
+  "main": "main.js",
+  "builtin": true,
+  "requires": [],
+  "permissions": ["tasks:read", "tasks:write"],
+  "contributes": {
+    "views": [{ "id": "planner.main", "title": "Overnight planner", "icon": "moon" }],
+    "commands": [{ "id": "planner.open", "title": "Open the planner" }],
+    "cli": [],
+    "mcpTools": ["queue_next", "queue_extend", "queue_complete", "queue_release", "queue_status"],
+    "settings": []
+  }
+}

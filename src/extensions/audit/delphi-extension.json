@@ -1,0 +1,19 @@
+{
+  "id": "audit",
+  "name": "Audit Log",
+  "version": "1.0.0",
+  "description": "Recent activity and the extension audit log. Always on in VA mode.",
+  "author": "ray-hughes",
+  "delphi": ">=1.8.0",
+  "main": "main.js",
+  "builtin": true,
+  "requires": [],
+  "permissions": [],
+  "contributes": {
+    "views": [{ "id": "audit.main", "title": "Audit log", "icon": "shield" }],
+    "commands": [{ "id": "audit.open", "title": "Open the audit log" }],
+    "cli": [],
+    "mcpTools": ["recent_activity"],
+    "settings": []
+  }
+}

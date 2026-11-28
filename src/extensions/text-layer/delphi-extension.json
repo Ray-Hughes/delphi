@@ -1,0 +1,19 @@
+{
+  "id": "text-layer",
+  "name": "Text Layer",
+  "version": "1.0.0",
+  "description": "Reserved for the text layer over tasks. Nothing is wired to it yet.",
+  "author": "ray-hughes",
+  "delphi": ">=1.8.0",
+  "main": "main.js",
+  "builtin": true,
+  "requires": [],
+  "permissions": [],
+  "contributes": {
+    "views": [],
+    "commands": [],
+    "cli": [],
+    "mcpTools": [],
+    "settings": []
+  }
+}
