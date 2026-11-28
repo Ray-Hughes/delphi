@@ -41,7 +41,8 @@ const peer = new Peer({
         info,
         mode,
         settings,
-        call: (name, args) => peer.request("ctx", { method: name, args }),
+        // An agent turn takes minutes; every other call is expected back in seconds.
+        call: (name, args) => peer.request("ctx", { method: name, args }, name === "agent.run" ? { timeoutMs: 32 * 60 * 1000 } : undefined),
         register: (kind, id, spec) => peer.request("register", { kind, id, spec }),
       });
       module_ = await load(path.resolve(info.dir, main));

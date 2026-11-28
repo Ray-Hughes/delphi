@@ -15,7 +15,8 @@
     "cli": [],
     "mcpTools": [],
     "settings": [
-      { "key": "host", "type": "string", "default": "github.com", "description": "github.com or a GitHub Enterprise host" }
+      { "key": "host", "type": "string", "default": "github.com", "description": "The default host: github.com or a GitHub Enterprise host such as va.ghe.com" },
+      { "key": "hosts", "type": "string", "default": "", "description": "More hosts extensions may use, separated by commas or spaces" }
     ]
   }
 }

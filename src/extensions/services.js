@@ -10,18 +10,22 @@
  *
  * What does the work is injected: `backend.callTool(name, args)` runs a Delphi
  * MCP tool (tasks, memory and worktrees reuse the server's own rules and audit
- * trail instead of a second implementation), and `backend.agent` and
- * `backend.github` are providers the real Copilot SDK and Octokit will plug
- * into. Until one is set, those two answer "not configured".
+ * trail instead of a second implementation). ctx.github is github-client.js and
+ * ctx.agent's `run` is agent-runtime.js, both built here on first use;
+ * `backend.github`, `backend.agent` (the session verbs) and
+ * `backend.agentFallback` replace or extend them, which is how the tests and
+ * the app plug in. A service with nothing to run on answers NOT_CONFIGURED and
+ * says how to fix it.
  */
 
 const fs = require("fs");
 const path = require("path");
 const { PermissionError } = require("./permissions");
-
-class ExtensionError extends Error {
-  constructor(message, code) { super(message); this.name = "ExtensionError"; this.code = code; }
-}
+const { ExtensionError } = require("./errors");
+const { GitHubClient, normalizeHost, DEFAULT_HOST } = require("./github-client");
+const { AgentRuntime } = require("./agent-runtime");
+const checkout = require("./checkout");
+const state = require("./state");
 
 const MAX_BODY = 10 * 1024 * 1024;
 const LOOPBACK = new Set(["localhost", "127.0.0.1", "::1", "[::1]"]);
@@ -33,6 +37,55 @@ class Services {
    */
   constructor(host) {
     this.host = host;
+    this._github = null;
+    this._agent = null;
+  }
+
+  /** The GitHub client: a provider the host was given, or the real one reading its hosts from settings. */
+  github() {
+    const given = this.host.backend && this.host.backend.github;
+    if (given) return given;
+    if (!this._github) {
+      this._github = new GitHubClient({
+        env: this.host.env,
+        fetchImpl: this.host.fetchImpl,
+        config: () => {
+          let host = DEFAULT_HOST;
+          try { host = normalizeHost(this.host.githubHost()); } catch { /* a bad setting falls back to github.com */ }
+          return { host, hosts: this.host.githubHosts() };
+        },
+      });
+    }
+    return this._github;
+  }
+
+  agentRuntime() {
+    const given = this.host.backend && this.host.backend.agentRuntime;
+    if (given) return given;
+    if (!this._agent) {
+      this._agent = new AgentRuntime({
+        env: this.host.env,
+        settings: () => this.host.settingsOf("agent"),
+        fallback: this.host.backend && this.host.backend.agentFallback,
+      });
+    }
+    return this._agent;
+  }
+
+  /** Writes one audit line for a call an extension made (when the audit extension is on, which VA mode forces). */
+  auditFor(record, defaults = {}) {
+    return (entry) => {
+      if (!this.host.auditEnabled()) return false;
+      return state.appendAudit(this.host.dirs, { actor: `extension:${record.id}`, extension: record.id, ...defaults, ...entry });
+    };
+  }
+
+  /** The host a GitHub call goes to, which the extension must hold net: permission for. */
+  githubTarget(record, requested) {
+    const host = this.github().hostFor ? this.github().hostFor(requested) : normalizeHost(requested || this.host.githubHost());
+    const name = host.replace(/:\d+$/, "");
+    if (!this.allowedHosts(record).has(name)) throw new PermissionError(record.id, `net:${name === DEFAULT_HOST ? "github" : name}`, `reach ${name} (declare and be granted net:github)`);
+    return host;
   }
 
   need(record, permission, what) {
@@ -68,6 +121,16 @@ class Services {
     fs.renameSync(tmp, file);
   }
 
+  checkoutWhere(record) {
+    const dir = this.storageDir(record.id);
+    return { dir: path.join(dir, "worktrees"), registry: path.join(dir, "checkouts.json"), env: this.host.env };
+  }
+
+  githubAudit(record) {
+    const write = this.auditFor(record);
+    return (entry) => write({ action: entry.graphql ? "github.graphql" : "github.request", ...entry });
+  }
+
   /** The hosts an extension may reach: its granted net: permissions, with net:github resolved. */
   allowedHosts(record) {
     const hosts = new Set();
@@ -75,9 +138,11 @@ class Services {
       if (!p.startsWith("net:")) continue;
       const name = p.slice(4);
       if (name === "github") {
-        const gh = String(this.host.githubHost()).toLowerCase();
-        hosts.add(gh);
-        hosts.add(gh === "github.com" ? "api.github.com" : gh);
+        for (const entry of this.host.githubHosts()) {
+          const gh = entry.replace(/:\d+$/, "");
+          hosts.add(gh);
+          if (gh === DEFAULT_HOST) hosts.add("api.github.com");
+        }
       } else hosts.add(name);
     }
     return hosts;
@@ -142,11 +207,29 @@ class Services {
       case "memory.remember": this.need(record, "memory:write", "save to memory"); this.requireBuiltin("memory", "ctx.memory"); return this.tool("memory_remember", args);
       case "memory.recall": this.need(record, "memory:read", "search memory"); this.requireBuiltin("memory", "ctx.memory"); return this.tool("memory_recall", args);
 
-      case "worktrees.list": this.need(record, "fs:workspace", "list worktrees"); this.requireBuiltin("worktrees", "ctx.worktrees"); return this.tool("workbench_list", args);
-      case "worktrees.create": this.need(record, "fs:workspace", "create a worktree"); this.requireBuiltin("worktrees", "ctx.worktrees"); return this.tool("workbench_start", args);
+      case "worktrees.list":
+        this.need(record, "fs:workspace", "list worktrees"); this.requireBuiltin("worktrees", "ctx.worktrees");
+        return args.checkouts ? checkout.listCheckouts(this.checkoutWhere(record).registry) : this.tool("workbench_list", args);
+      // With a task_id this is a Workbench; with a repo and a pr or ref it is a throwaway detached checkout.
+      case "worktrees.create":
+        this.need(record, "fs:workspace", "create a worktree"); this.requireBuiltin("worktrees", "ctx.worktrees");
+        return args.task_id != null ? this.tool("workbench_start", args) : checkout.createCheckout(args, this.checkoutWhere(record));
       // Finish, never discard: it refuses anything unsaved or unpushed, so an extension cannot throw work away.
-      case "worktrees.remove": this.need(record, "fs:workspace", "remove a worktree"); this.requireBuiltin("worktrees", "ctx.worktrees"); return this.tool("workbench_finish", args);
+      case "worktrees.remove":
+        this.need(record, "fs:workspace", "remove a worktree"); this.requireBuiltin("worktrees", "ctx.worktrees");
+        return args.task_id != null ? this.tool("workbench_finish", args) : checkout.releaseCheckout(args, this.checkoutWhere(record));
 
+      case "agent.run": {
+        this.need(record, "agent:session", "run an agent");
+        this.requireBuiltin("agent", "ctx.agent");
+        return this.agentRuntime().run(args, { audit: this.auditFor(record, { action: "agent.run" }) });
+      }
+      case "agent.cancel":
+        this.need(record, "agent:session", "stop an agent run"); this.requireBuiltin("agent", "ctx.agent");
+        return { cancelled: this.agentRuntime().cancel(args.runId) };
+      case "agent.status":
+        this.need(record, "agent:session", "see which agent is available"); this.requireBuiltin("agent", "ctx.agent");
+        return this.agentRuntime().detect();
       case "agent.startSession":
       case "agent.resumeSession":
       case "agent.stopSession": {
@@ -155,7 +238,7 @@ class Services {
         const provider = this.host.backend && this.host.backend.agent;
         const verb = method.split(".")[1];
         if (!provider || typeof provider[verb] !== "function") {
-          throw new ExtensionError("The agent connection is not configured: no Copilot session provider is installed in this build of Delphi yet.", "NOT_CONFIGURED");
+          throw new ExtensionError("Long-lived agent sessions are not available yet. Use ctx.agent.run for one turn with structured output.", "NOT_CONFIGURED");
         }
         return provider[verb](args, { extension: record.id });
       }
@@ -163,18 +246,35 @@ class Services {
       case "github.config":
         this.need(record, "github:read", "read the GitHub configuration");
         this.requireBuiltin("github", "ctx.github");
-        return { host: this.host.githubHost(), configured: Boolean(this.host.backend && this.host.backend.github) };
+        return this.github().status();
+      case "github.test": {
+        this.need(record, "github:read", "test the GitHub connection");
+        this.requireBuiltin("github", "ctx.github");
+        return this.github().test({ host: this.githubTarget(record, args.host) }, { audit: this.githubAudit(record) });
+      }
       case "github.request": {
         const route = String(args.route || "");
-        const verb = (route.split(/\s+/)[0] || "GET").toUpperCase();
-        this.need(record, verb === "GET" || verb === "HEAD" ? "github:read" : "github:review", `call GitHub (${route})`);
+        const verb = (args.route ? route.split(/\s+/)[0] || "GET" : String(args.method || "GET")).toUpperCase();
+        this.need(record, verb === "GET" || verb === "HEAD" ? "github:read" : "github:review", `call GitHub (${args.route || `${verb} ${args.path || ""}`})`);
         this.requireBuiltin("github", "ctx.github");
-        const provider = this.host.backend && this.host.backend.github;
-        if (!provider || typeof provider.request !== "function") {
-          throw new ExtensionError(`The GitHub connection is not configured: no authenticated client for ${this.host.githubHost()} is set up in this build of Delphi yet.`, "NOT_CONFIGURED");
-        }
-        return provider.request(route, args.params || {}, { host: this.host.githubHost(), extension: record.id });
+        return this.github().request({ ...args, host: this.githubTarget(record, args.host) }, { audit: this.githubAudit(record) });
       }
+      case "github.graphql": {
+        // A document that mentions a mutation anywhere is treated as one: failing closed costs a permission, failing open posts as the person.
+        const writes = /\bmutation\b/i.test(String(args.query || "").replace(/#[^\n]*/g, ""));
+        this.need(record, writes ? "github:review" : "github:read", writes ? "run a GitHub mutation" : "query GitHub");
+        this.requireBuiltin("github", "ctx.github");
+        return this.github().graphql({ ...args, host: this.githubTarget(record, args.host) }, { audit: this.githubAudit(record) });
+      }
+      case "github.paginate":
+        this.need(record, "github:read", "read from GitHub");
+        this.requireBuiltin("github", "ctx.github");
+        return this.github().paginate({ ...args, host: this.githubTarget(record, args.host) }, { audit: this.githubAudit(record) });
+      case "github.pr.get": case "github.pr.files": case "github.pr.diff": case "github.pr.commits":
+      case "github.pr.comments": case "github.pr.reviews": case "github.pr.checks": case "github.pr.list":
+        this.need(record, "github:read", "read a pull request");
+        this.requireBuiltin("github", "ctx.github");
+        return this.github().pr(method.slice("github.pr.".length), { ...args, host: this.githubTarget(record, args.host) }, { audit: this.githubAudit(record) });
 
       case "ui.notify":
         this.host.emit("notify", { extension: record.id, message: String(args.message || ""), level: args.level || "info" });

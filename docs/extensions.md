@@ -131,9 +131,9 @@ permissions the user granted, in the host, on every call. The types are in
 | `ctx.settings` | `get(key)`, `all()`, `onChange(fn)`. Values the user sets from the manifest's `settings` |
 | `ctx.tasks` | `list(args)`, `get(args)` need `tasks:read`; `create(args)`, `update(args)` need `tasks:write`. Arguments are those of the MCP tools `list_tasks`, `get_task`, `add_task`, `update_task` |
 | `ctx.memory` | `recall(args)` needs `memory:read`; `remember(args)` needs `memory:write`; the Memory built-in must be on |
-| `ctx.worktrees` | `list`, `create`, `remove` need `fs:workspace`; the Worktrees built-in must be on. Backed by `workbench_list`, `workbench_start`, `workbench_finish` |
-| `ctx.agent` | `startSession`, `resumeSession`, `stopSession`; need `agent:session`. **Stub:** until a Copilot session provider is configured they throw `NOT_CONFIGURED` |
-| `ctx.github` | `request({ method, path, body })` needs `github:read`, or `github:review` for writes; `config()` returns `{ host }`. **Stub:** `request` throws `NOT_CONFIGURED` until an authenticated client is provided |
+| `ctx.worktrees` | `list`, `create`, `remove` need `fs:workspace`; the Worktrees built-in must be on. With a `task_id` they use the Workbench tools (`workbench_list`, `workbench_start`, `workbench_finish`). Without one, `create({ repo, pr })` or `create({ repo, ref })` makes a throwaway detached checkout of a pull request head (`pull/N/head`) under the extension's storage, `expectSha` guards against a head that moved (`STALE_HEAD`), `list({ checkouts: true })` lists them, and `remove({ path })` removes only a checkout the extension made, refusing (`WORKTREE_DIRTY`) when it holds changes or commits |
+| `ctx.agent` | `run({ prompt, system?, schema?, model?, cwd?, timeoutMs?, runId? })` runs one turn without tools and returns `{ text, data?, usage, attempts, harness }`; with a JSON `schema` the reply is validated and retried once (`INVALID_OUTPUT`). `cancel(runId)`, `status()`. Need `agent:session`. `startSession`, `resumeSession`, `stopSession` still throw `NOT_CONFIGURED` (long-lived sessions are not built) |
+| `ctx.github` | `request({ method, path, body, params })` or `request({ route: "GET /repos/{owner}/{repo}", params })` needs `github:read`, or `github:review` for writes; `graphql({ query, variables })` (a mutation needs `github:review`); `paginate(args)`; `pr.get/files/diff/commits/comments/reviews/checks/list({ owner, repo, number })`; `test()`; `config()`. All take an optional `host` and need `net:github` for it |
 | `ctx.ui` | `registerView(id, handler)`, `notify(message, options)`, `openDialog(spec)` |
 | `ctx.commands` | `register(id, handler)`, `execute(id, args)` |
 | `ctx.cli` | `register(name, handler(args))`; a returned string or JSON is printed |
@@ -143,11 +143,49 @@ permissions the user granted, in the host, on every call. The types are in
 
 Errors thrown by the host carry a `code`: `PERMISSION_DENIED`,
 `DEPENDENCY_DISABLED` (the built-in behind the service is off), `NOT_CONFIGURED`,
-`NOT_DECLARED`, `NOT_FOUND`.
+`NOT_DECLARED`, `NOT_FOUND`. GitHub calls add `UNAUTHORIZED`, `FORBIDDEN`,
+`RATE_LIMITED` (with `resetAt`), `BAD_HOST`, `GRAPHQL_ERROR` and `GITHUB_ERROR`;
+agent runs add `INVALID_OUTPUT`, `TIMEOUT`, `CANCELLED`, `AGENT_FAILED` and
+`PROMPT_TOO_LARGE`; checkouts add `STALE_HEAD`, `WORKTREE_DIRTY` and `GIT_FAILED`.
 
 `ctx.network.fetch`: https only (loopback may use http), allowlist checked on
-every redirect hop, 10 MB cap. `net:github` stands for the GitHub host set in
-the github built-in plus `api.github.com`.
+every redirect hop, 10 MB cap. `net:github` stands for every GitHub host in
+Settings, Integrations (the default host and the `hosts` list) plus
+`api.github.com`.
+
+### GitHub client
+
+Hosts: `github.com` uses `https://api.github.com` and `/graphql`; any other host
+(for example `va.ghe.com`) uses `https://HOST/api/v3` and `/api/graphql`. The
+default is the `host` setting of the github built-in, more are in its `hosts`
+setting (comma separated), and a call to a host outside that list is `BAD_HOST`.
+
+Tokens are never stored by Delphi. For each call the token is, in order:
+`GH_TOKEN` or `GITHUB_TOKEN` (the default host only, so it is never sent
+elsewhere), `GH_ENTERPRISE_TOKEN` or `GITHUB_ENTERPRISE_TOKEN` (other hosts),
+then `git credential fill` for the host (Git Credential Manager, `gh auth
+setup-git`). It is cached in memory for five minutes. Tokens are redacted from
+errors and the audit log. Every call is audited (host, method, path without the
+query, status, time, rate limit left) whenever the Audit built-in is on, which
+VA mode forces.
+
+A rate limit that resets within a minute is waited out and retried; a longer one
+throws `RATE_LIMITED`. A stale git credential is re-read once, a gateway error on
+a GET is retried once, and redirects to another origin are not followed.
+
+### Agent
+
+`ctx.agent.run` uses the first of these that is installed (the `harness` setting
+of the agent built-in narrows it): the GitHub Copilot CLI (`copilot`,
+non-interactive), Claude Code (`claude -p`), a `command` named in Settings, or
+an Anthropic API key saved in Settings, AI. The turn runs without tools. The
+argument lists are the rows of `harness.js`. The Copilot SDK
+(`@github/copilot-sdk`) is detected and reported by `status()` but not driven.
+If nothing is available the call throws `NOT_CONFIGURED` with how to fix it.
+Timeouts (default 5 minutes, at most 30) and `cancel` stop the whole process
+tree. Token counts are the CLI's when it reports them and a character estimate
+otherwise (`usage.source`); the cost is included when the CLI reports one. The
+audit entry holds counts and cost, never the prompt or the answer.
 
 ## Permissions
 
@@ -270,6 +308,8 @@ names are on `window.delphi.extensions`.
 | `logs(id)` | `ext:logs` | | the tail of its log |
 | `grant(id, permissions)` | `ext:grant` | | |
 | `vaMode(value?)` | `ext:vaMode` | | whether VA mode is on (sets it when a boolean is given) |
+| `githubStatus()` / `githubTest(host?)` | `ext:github:status` / `ext:github:test` | | the hosts and token sources; `{ ok, login, tokenSource, rate }` or `{ ok: false, message }`. Settings, Integrations |
+| `agentStatus()` | `ext:agent:status` | | which agent would run, and the fix when none |
 | `onEvent(fn)` | push `ext-event` | | `{ type: "changed", id?, change?, external? }` (refetch `list`) or `{ type: "notice", ... }` (for example `auto-disabled` with `id`, `name`, `message`, `log`) |
 
 Built-in commands answer `{ navigate: "<view id>" }`; the UI maps view ids to
@@ -295,6 +335,9 @@ or call and sends `notifications/tools/list_changed` when it changes.
 ## Tests
 
 `tools/ext_manifest_test.js`, `ext_host_test.js`, `ext_installer_test.js`,
+`ext_services_test.js` (ctx.github against a local mock server and a real git
+credential helper, ctx.agent against a fake agent binary, checkouts against a
+local git repo, the update rollback check),
 `ext_mcp_test.js` and `ext_e2e_test.js` (all run in plain Node, no network; the
 registry is served from a local http server). The end to end test needs
 `../delphi-pr-review-seed` (or `DELPHI_PR_REVIEW_SEED`) and skips without it.

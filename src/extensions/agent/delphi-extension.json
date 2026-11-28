@@ -15,7 +15,9 @@
     "cli": [],
     "mcpTools": ["handoff_send", "handoff_status", "second_opinion", "list_agents"],
     "settings": [
-      { "key": "harness", "type": "string", "default": "copilot", "description": "Which agent starts sessions for extensions" }
+      { "key": "harness", "type": "string", "default": "auto", "description": "Which agent runs turns for extensions: auto, copilot, claude, custom or anthropic" },
+      { "key": "command", "type": "string", "default": "", "description": "Path of the agent command, for the chosen agent or a custom one" },
+      { "key": "model", "type": "string", "default": "", "description": "Model to ask for, when the agent takes one" }
     ]
   }
 }

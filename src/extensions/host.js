@@ -26,7 +26,9 @@ const state = require("./state");
 const permissions = require("./permissions");
 const { Peer } = require("./rpc");
 const { buildCtx } = require("./ctx");
-const { Services, ExtensionError } = require("./services");
+const { Services } = require("./services");
+const { ExtensionError } = require("./errors");
+const { parseHosts } = require("./github-client");
 
 const BUILTIN_DIR = __dirname;
 const CHILD = path.join(__dirname, "child.js");
@@ -160,6 +162,13 @@ class ExtensionHost extends EventEmitter {
   }
 
   githubHost() { return String(this.settingsOf("github").host || "github.com"); }
+
+  /** Every GitHub host extensions may use: the default first, then the `hosts` setting. Bad entries are skipped. */
+  githubHosts() {
+    const out = [];
+    for (const h of parseHosts(`${this.githubHost()} ${this.settingsOf("github").hosts || ""}`)) if (!out.includes(h)) out.push(h);
+    return out.length ? out : ["github.com"];
+  }
 
   /** A record's permission test. Built-ins hold what they declare; installed ones what was granted. */
   allowedFor(rec) {

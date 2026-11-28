@@ -305,6 +305,9 @@ contextBridge.exposeInMainWorld("delphi", {
     logs: (id) => call("ext:logs", { id }),
     grant: (id, permissions) => call("ext:grant", { id, permissions }),
     vaMode: (value) => call("ext:vaMode", { value }),
+    githubStatus: () => call("ext:github:status"),
+    githubTest: (host) => call("ext:github:test", { host }),
+    agentStatus: () => call("ext:agent:status"),
     // { type: "changed", id? } or { type: "notice", id, message }
     onEvent: (fn) => ipcRenderer.on("ext-event", (_e, payload) => fn(payload)),
   },

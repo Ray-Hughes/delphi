@@ -53,8 +53,11 @@ function buildCtx({ info, call, register, mode, settings: initialSettings = {} }
     tasks: group("tasks", ["list", "get", "create", "update"]),
     memory: group("memory", ["remember", "recall"]),
     worktrees: group("worktrees", ["list", "create", "remove"]),
-    agent: group("agent", ["startSession", "resumeSession", "stopSession"]),
-    github: group("github", ["request", "config"]),
+    agent: group("agent", ["run", "cancel", "status", "startSession", "resumeSession", "stopSession"]),
+    github: {
+      ...group("github", ["request", "config", "test", "graphql", "paginate"]),
+      pr: group("github.pr", ["get", "files", "diff", "commits", "comments", "reviews", "checks", "list"]),
+    },
     ui: {
       // spec: { title? } , handler: (args) => result, called when the UI opens the view's backend
       registerView: (id, handler) => addView(id, {}, typeof handler === "function" ? handler : () => ({})),

@@ -1067,6 +1067,23 @@ const extensions = require("./src/extensions/ipc").register({
   send: (channel, payload) => { if (win && !win.isDestroyed()) win.webContents.send(channel, payload); },
   dbPath: paths.DB_PATH,
   appVersion: app.getVersion(),
+  // An Anthropic API key, when one is saved, is how ctx.agent runs on a machine with no agent command.
+  backend: {
+    agentFallback: {
+      detect: async () => [{ id: "anthropic", ready: Boolean(readApiKey()), detail: readApiKey() ? "key saved" : "no key saved" }],
+      send: async ({ prompt, system, model }) => {
+        let text = "", error = null;
+        const usage = { input: 0, output: 0 };
+        await ai.send({ provider: "anthropic", apiKey: readApiKey(), model, system, messages: [{ role: "user", content: prompt }] }, (e) => {
+          if (e.type === "text") text += e.text;
+          else if (e.type === "usage") { usage.input = Math.max(usage.input, e.input || 0); usage.output = Math.max(usage.output, e.output || 0); }
+          else if (e.type === "error") error = e.message;
+        });
+        if (error && !text) throw new Error(error);
+        return { text, usage };
+      },
+    },
+  },
   // Reaches the MCP server's tools for ctx.tasks, ctx.memory and ctx.worktrees.
   callTool: async (name, args) => {
     if (!extensionServer) {
