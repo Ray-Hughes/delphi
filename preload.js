@@ -294,6 +294,10 @@ contextBridge.exposeInMainWorld("delphi", {
     // checkoutDbIgnored (a path or null), checkoutNoticeDue }. See
     // app:dataInfo in main.js.
     dataInfo: () => call("app:dataInfo"),
+    about: () => call("app:about"),
+    checkUpdate: () => call("app:checkUpdate"),
+    openLogs: () => call("app:openLogs"),
+    doctor: () => call("app:doctor"),
   },
   hide: () => ipcRenderer.send("hide"),
   openExternal: (url) => ipcRenderer.send("open-external", url),

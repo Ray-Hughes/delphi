@@ -940,3 +940,38 @@ async function paintAdmin(pane, repaint) {
 }
 
 const TAB_PAINT = { overview: paintOverview, items: paintItems, graph: paintGraph, processes: paintProcesses, audit: paintAudit, footprints: paintFootprints, admin: paintAdmin };
+
+/**
+ * The Memory bank section of the Settings page. Read-only on purpose: changing
+ * the profile or the redaction level needs the typed phrase, and that dialog
+ * lives on the console's Super-admin tab, so there is one place it can happen.
+ */
+async function renderMemorySettings(box) {
+  const open = (tab) => { mem.tab = tab; goTo({ view: "memory" }); };
+  let status = null;
+  try { status = await MC().status(); } catch (error) { box.append(el("p", { className: "err-msg", textContent: String(error.message || error) })); return; }
+  if (!status.active) {
+    box.append(el("p", { className: "hint", textContent: "No memory bank exists yet. Create it from the Memory page; nothing is stored until you do." }));
+    const go = el("button", { className: "btn sm primary", type: "button", textContent: "Open Memory" });
+    go.onclick = () => open("overview");
+    box.append(el("div", { className: "mc-actions" }, go));
+    return;
+  }
+  const o = await MC().overview();
+  box.append(mcKv([
+    ["Profile", mcChip(o.profile === "va_protected" ? "VA protected" : "Standard", o.profile === "va_protected" ? "ok" : "")],
+    ["Search", o.search_mode],
+    ["Curation", `${o.curation.mode}`],
+    ["Consolidation", `${o.curation.consolidation}${o.last_consolidate ? `, last run ${mcAgo(o.last_consolidate)}` : ""}`],
+    ["Decay", `half-life ${o.decay.half_life_days} days, stale below ${o.decay.stale_below}`],
+    ["Redaction", `${o.redaction}${o.redaction_locked ? " (locked by the profile)" : ""}`],
+    ["Audit log", `${o.audit_enabled ? "on" : "off"}, kept ${o.audit_retention_days ? `${o.audit_retention_days} days` : "indefinitely"}`],
+    ["Bundle", el("code", { className: "wrap", textContent: o.bundle.dir })],
+  ]));
+  box.append(el("p", { className: "hint", textContent: "Schedules, decay and retention are read from delphi.toml in the bundle folder. The profile and redaction level change only with a typed confirmation." }));
+  const admin = el("button", { className: "btn sm", type: "button", textContent: "Profile and redaction..." });
+  admin.onclick = () => open("admin");
+  const console_ = el("button", { className: "btn sm primary", type: "button", textContent: "Open Memory console" });
+  console_.onclick = () => open("overview");
+  box.append(el("div", { className: "mc-actions" }, console_, admin));
+}

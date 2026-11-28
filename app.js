@@ -386,6 +386,21 @@ function applyMotion(on) {
   else document.documentElement.setAttribute("data-motion", "off");
 }
 
+/**
+ * Density, accent and text size. Each is a root attribute the stylesheet keys
+ * on, and the default removes it, so an untouched install carries no markers.
+ */
+function applyLook(settings) {
+  const root = document.documentElement;
+  const set = (attr, value, fallback) => {
+    if (!value || value === fallback) root.removeAttribute(attr);
+    else root.setAttribute(attr, value);
+  };
+  set("data-density", settings.density, "comfortable");
+  set("data-accent", settings.accent, "orange");
+  set("data-font", settings.fontSize, "medium");
+}
+
 // ---------------------------------------------------------------------------
 // Markdown
 // ---------------------------------------------------------------------------
@@ -6775,6 +6790,184 @@ const partLabel = (p) =>
   ({ Control: "control", Alt: "option", Shift: "shift", Command: "command", Space: "space" }[p] || p);
 
 async function renderSettings(root) {
+  // The sections below are the page's original ones, built unchanged into a
+  // detached bucket and then filed under categories, so no setting or behaviour
+  // moves with the layout.
+  const bucket = el("div");
+  await renderSettingsSections(bucket);
+  const settings = await window.delphi.settings.get();
+  const byTitle = new Map();
+  for (const node of [...bucket.children]) {
+    const h = node.querySelector(":scope > h3");
+    if (h) byTitle.set(h.textContent, node);
+  }
+  const take = (...titles) => titles.map((t) => { const n = byTitle.get(t); byTitle.delete(t); return n; }).filter(Boolean);
+
+  const card = (title, desc, ...kids) => {
+    const box = el("div", { className: "setting" }, el("h3", { textContent: title }));
+    if (desc) box.append(el("p", { textContent: desc }));
+    for (const k of kids) if (k) box.append(k);
+    return box;
+  };
+  const choiceRow = (label, key, options, apply) => {
+    const wrap = el("div", { className: "sx-choice" }, el("span", { className: "sx-label", textContent: label }));
+    const seg = el("div", { className: "seg", role: "group" });
+    seg.setAttribute("aria-label", label);
+    const current = () => settings[key] || options[0][0];
+    for (const [value, text] of options) {
+      const b = el("button", { type: "button", textContent: text });
+      b.setAttribute("aria-pressed", String(current() === value));
+      b.onclick = async () => {
+        settings[key] = value;
+        apply(value);
+        for (const x of seg.children) x.setAttribute("aria-pressed", String(x === b));
+        try { await window.delphi.settings.set({ [key]: value }); } catch (error) { notifyError(error); }
+      };
+      seg.append(b);
+    }
+    wrap.append(seg);
+    return wrap;
+  };
+
+  const look = card("Density, accent and text size",
+    "How tight the lists are, the colour of selected things and buttons, and the base size of text. Saved with the rest of your settings and applied at once.",
+    choiceRow("Density", "density", [["comfortable", "Comfortable"], ["compact", "Compact"]], () => applyLook(settings)),
+    choiceRow("Accent", "accent", [["orange", "Orange"], ["blue", "Blue"], ["green", "Green"], ["violet", "Violet"], ["rose", "Rose"]], () => applyLook(settings)),
+    choiceRow("Text size", "fontSize", [["small", "Small"], ["medium", "Medium"], ["large", "Large"]], () => applyLook(settings)));
+
+  const memBox = card("Memory bank", "What agents remember between sessions: how it is protected, searched and kept tidy.");
+  const termBox = card("Terminal",
+    "Terminal tabs run your own login shell in the project's folder, in a dark palette in both themes so program output keeps its colours.",
+    el("p", { className: "hint", style: "margin:0", textContent: "There is nothing to configure here yet. Which agent a tab starts is set under AI and agents, and what a project may do unattended is set in that project." }));
+
+  const guardBox = card("Safety guard",
+    "Delphi checks an agent's commands before they run, so an irreversible one (a force push, a deleted folder) is stopped rather than undone afterwards. Whether an agent may work without that guard is decided per project.");
+  const guardList = el("div", { className: "list-box" });
+  guardBox.append(guardList);
+  window.delphi.projects.list().then((rows) => {
+    const live = rows.filter((p) => p.status !== "archived");
+    if (!live.length) { guardList.replaceWith(el("p", { className: "hint", style: "margin:0", textContent: "No projects yet." })); return; }
+    for (const p of live) {
+      const open = Number(p.allow_unguarded) === 1;
+      const go = el("button", { className: "btn sm", type: "button", textContent: "Project settings" });
+      go.onclick = () => goTo({ projectId: p.id, view: "project", query: "" });
+      guardList.append(el("div", { className: "list-row" },
+        el("span", { className: "dot", style: `background:${safeColour(p.colour)}` }),
+        el("div", { className: "grow" }, el("div", { textContent: p.name }),
+          el("span", { className: "hint", textContent: open ? "Agents may work without the guard" : "Guard required" })),
+        go));
+    }
+  }).catch((error) => guardList.replaceWith(el("p", { className: "err-msg", textContent: String(error.message || error) })));
+
+  const extBox = card("Extensions",
+    "Add-ons that contribute pages, tools and panels to Delphi. They are managed on their own screen.");
+  const extGo = el("button", { className: "btn sm primary", type: "button", textContent: "Open Extensions" });
+  extGo.onclick = () => {
+    if (HOME_VIEWS.includes("extensions")) goTo({ view: "extensions" });
+    else notify("The Extensions screen is not in this build yet.");
+  };
+  extBox.append(el("div", { className: "mc-actions" }, extGo));
+
+  const about = card("About Delphi", "Version, updates, logs and a read-only health check of this install.");
+  const aboutDl = el("dl", { className: "kv" });
+  about.append(aboutDl);
+  const aboutMsg = el("span", { className: "hint" });
+  const updateBtn = el("button", { className: "btn sm", type: "button", textContent: "Check for updates" });
+  const logsBtn = el("button", { className: "btn sm", type: "button", textContent: "Open logs folder" });
+  const doctorBtn = el("button", { className: "btn sm", type: "button", textContent: "Run doctor" });
+  const doctorOut = el("pre", { className: "sx-doctor", hidden: true });
+  about.append(el("div", { className: "mc-actions" }, updateBtn, logsBtn, doctorBtn, aboutMsg), doctorOut);
+  const paintAbout = (info) => {
+    aboutDl.textContent = "";
+    for (const [k, v] of [["Version", info.version], ["Electron", info.electron], ["Node", info.node], ["Platform", info.platform], ["Data folder", info.dataDir], ["Logs", info.logsDir]]) {
+      aboutDl.append(el("dt", { textContent: k }), el("dd", {}, el("span", { className: "mono", textContent: String(v) })));
+    }
+    if (info.update) aboutMsg.textContent = `${info.update.tag} is available.`;
+  };
+  window.delphi.app.about().then(paintAbout).catch((error) => { aboutMsg.textContent = String(error.message || error); });
+  updateBtn.onclick = async () => {
+    updateBtn.disabled = true; aboutMsg.textContent = "Checking...";
+    try {
+      const r = await window.delphi.app.checkUpdate();
+      aboutMsg.textContent = r.available ? `${r.update.tag} is available.` : "You are on the latest release.";
+      if (r.available) {
+        const get = el("button", { className: "btn sm", type: "button", textContent: "Download" });
+        get.onclick = () => window.delphi.openExternal(r.update.url);
+        aboutMsg.append(" ", get);
+      }
+    } catch (error) { aboutMsg.textContent = String(error.message || error); }
+    updateBtn.disabled = false;
+  };
+  logsBtn.onclick = () => window.delphi.app.openLogs().catch(notifyError);
+  doctorBtn.onclick = async () => {
+    doctorBtn.disabled = true; doctorOut.hidden = false; doctorOut.textContent = "Running...";
+    try {
+      const r = await window.delphi.app.doctor();
+      doctorOut.textContent = r.output.trim() || (r.ok ? "Nothing to report." : `doctor exited with ${r.code}`);
+    } catch (error) { doctorOut.textContent = String(error.message || error); }
+    doctorBtn.disabled = false;
+  };
+
+  const categories = [
+    { id: "general", title: "General and appearance", desc: "Theme, colour, density and motion, and how the window behaves.", icon: "gear",
+      cards: [...take("Appearance"), look, ...take("Animation", "Window behaviour")] },
+    { id: "ai", title: "AI and agents", desc: "Which agent the chat talks to, the other agents you can run, and how they work with shared notes.", icon: "runs",
+      cards: take("AI", "Agents", "Agent scratchpad", "Second opinion") },
+    { id: "memory", title: "Memory bank", desc: "Protection, search and upkeep of what agents remember.", icon: "memory", cards: [memBox] },
+    { id: "projects", title: "Projects and workbenches", desc: "Where agent work happens, and projects you have put away.", icon: "folder",
+      cards: take("Workbenches", "Archived projects") },
+    { id: "terminal", title: "Terminal", desc: "Shell tabs inside a project.", icon: "list", cards: [termBox] },
+    { id: "notifications", title: "Notifications and reminders", desc: "When reminders fire and how far ahead you are told.", icon: "inbox", cards: take("Reminders") },
+    { id: "safety", title: "Safety guard", desc: "What agents may do without asking.", icon: "stop", cards: [guardBox] },
+    { id: "data", title: "Data and backups", desc: "Where everything is stored, and your markdown vault.", icon: "list", cards: take("Where your data lives", "Markdown vault") },
+    { id: "shortcuts", title: "Keyboard shortcuts", desc: "Global keys and mouse buttons.", icon: "sun", cards: take("Show and hide shortcut", "Using a mouse button") },
+    { id: "extensions", title: "Extensions", desc: "Add-ons.", icon: "plus", cards: [extBox] },
+    { id: "about", title: "Advanced and about", desc: "Version, updates, logs and diagnostics.", icon: "open", cards: [about] },
+  ];
+  // Anything a future section adds lands here instead of vanishing.
+  if (byTitle.size) categories[categories.length - 1].cards.unshift(...byTitle.values());
+
+  const page = el("div", { className: "sx" });
+  const nav = el("nav", { className: "sx-nav", "aria-label": "Settings sections" });
+  const body = el("div", { className: "sx-body" });
+  const links = new Map();
+  for (const c of categories) {
+    const link = el("a", { className: "sx-link", href: `#sx-${c.id}` }, homeIcon(c.icon), el("span", { textContent: c.title }));
+    link.onclick = (e) => {
+      e.preventDefault();
+      document.getElementById(`sx-${c.id}`).scrollIntoView({ behavior: motionOff() ? "auto" : "smooth", block: "start" });
+    };
+    nav.append(link);
+    links.set(c.id, link);
+    const sec = el("section", { className: "sx-sec", id: `sx-${c.id}` },
+      el("header", { className: "sx-head" }, el("h2", { textContent: c.title }), el("p", { textContent: c.desc })),
+      el("div", { className: "sx-cards" + (c.cards.length === 1 ? " solo" : "") }, ...c.cards));
+    body.append(sec);
+    if (c.id === "memory") renderMemorySettings(memBox);
+  }
+  page.append(nav, body);
+  root.append(page);
+
+  // Scroll-spy: the section nearest the top of the pane is the one being read.
+  const mark = (id) => { for (const [k, l] of links) l.setAttribute("aria-current", String(k === id)); };
+  mark(categories[0].id);
+  const seen = new Set();
+  const io = new IntersectionObserver((entries) => {
+    for (const e of entries) { if (e.isIntersecting) seen.add(e.target.id); else seen.delete(e.target.id); }
+    const first = categories.find((c) => seen.has(`sx-${c.id}`));
+    if (first) mark(first.id);
+  }, { rootMargin: "-10% 0px -65% 0px" });
+  body.querySelectorAll(".sx-sec").forEach((s) => io.observe(s));
+  // The last sections are short enough that the pane bottoms out before they
+  // reach the observer's band, so the end of the scroll selects the last one.
+  const pane = document.getElementById("content");
+  if (pane) pane.onscroll = () => {
+    if (!page.isConnected) { pane.onscroll = null; return; }
+    if (pane.scrollTop + pane.clientHeight >= pane.scrollHeight - 4) mark(categories[categories.length - 1].id);
+  };
+}
+
+async function renderSettingsSections(root) {
   const settings = await window.delphi.settings.get();
 
   // --- AI ------------------------------------------------------------------
@@ -14669,6 +14862,7 @@ async function boot() {
     migratePins(settings).then(() => { state.pinned = readPins(state.settings); renderSidebar(); });
     applyTheme(settings.theme);
     applyMotion(settings.animations !== false);
+    applyLook(settings);
     if (["formatted", "raw"].includes(settings.noteView)) state.noteView = settings.noteView;
   } catch {
     applyTheme("system");

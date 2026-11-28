@@ -93,6 +93,10 @@ let settings = {
   // Follow the system unless told otherwise, which is how the window behaved
   // before the setting existed.
   theme: "system",
+  // How the window is dressed, beyond light and dark. Validated in settings:set.
+  density: "comfortable",
+  accent: "orange",
+  fontSize: "medium",
   // Memory notes are markdown written by agents and read by people, so reading
   // is the default and the source is a switch away.
   noteView: "formatted",
@@ -2172,6 +2176,34 @@ handle("memory:bundleImport", async () => {
 });
 app.on("will-quit", () => { if (memoryConsole) memoryConsole.close(); });
 
+handle("app:about", () => ({
+  version: app.getVersion(),
+  electron: process.versions.electron,
+  node: process.versions.node,
+  platform: `${process.platform} ${process.arch}`,
+  dataDir: path.dirname(db.DB_PATH),
+  logsDir: app.getPath("logs"),
+  update: latestSeen ? { tag: latestSeen.tag_name, url: latestSeen.html_url } : null,
+}));
+handle("app:checkUpdate", async () => {
+  const available = await checkForUpdate({ quiet: true });
+  return { available: !!available, update: latestSeen ? { tag: latestSeen.tag_name, url: latestSeen.html_url } : null };
+});
+handle("app:openLogs", async () => {
+  const dir = app.getPath("logs");
+  fs.mkdirSync(dir, { recursive: true });
+  const failed = await shell.openPath(dir);
+  if (failed) throw new Error(failed);
+  return dir;
+});
+// --check keeps it read-only: doctor must report on the install, not repair it.
+handle("app:doctor", () => new Promise((resolve) => {
+  const bin = app.isPackaged ? path.join(process.resourcesPath, "bin", "delphi") : path.join(__dirname, "bin", "delphi");
+  require("child_process").execFile(process.execPath, [bin, "doctor", "--check"], {
+    env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" }, timeout: 30000, windowsHide: true, maxBuffer: 1 << 20,
+  }, (error, stdout, stderr) => resolve({ ok: !error, code: error && error.code, output: String(stdout || "") + String(stderr || "") }));
+}));
+
 handle("settings:get", () => ({ ...settings, workbenchBranchPrefixDefault: require("./workbench/naming").defaultPrefix() }));
 handle("settings:set", (fields) => {
   if (fields.panelMode !== undefined) {
@@ -2190,6 +2222,9 @@ handle("settings:set", (fields) => {
   const choices = {
     theme: ["system", "light", "dark"],
     noteView: ["formatted", "raw"],
+    density: ["comfortable", "compact"],
+    accent: ["orange", "blue", "green", "violet", "rose"],
+    fontSize: ["small", "medium", "large"],
   };
   for (const [key, allowed] of Object.entries(choices)) {
     if (fields[key] !== undefined) {
