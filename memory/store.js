@@ -176,6 +176,10 @@ function openMemoryStore(dir, options = {}) {
   // OR IGNORE so a second open never rewrites what the first recorded.
   const seed = db.prepare("INSERT OR IGNORE INTO meta (key, value) VALUES (?, ?)");
   seed.run("schema_version", String(schema.SCHEMA_VERSION));
+  // The statements above already created whatever a newer version added.
+  if (Number(db.prepare("SELECT value FROM meta WHERE key = 'schema_version'").get().value) < schema.SCHEMA_VERSION) {
+    db.prepare("UPDATE meta SET value = ? WHERE key = 'schema_version'").run(String(schema.SCHEMA_VERSION));
+  }
   seed.run("bundle_id", crypto.randomUUID());
   seed.run("created_at", isoNow());
 

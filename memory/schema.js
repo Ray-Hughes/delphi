@@ -14,7 +14,9 @@
 // already exists, so one would reject a value on a new bundle and accept it on an
 // old one. memory/store.js validates them where every bundle behaves the same.
 
-const SCHEMA_VERSION = 1;
+// 2 added the footprint tables. Every statement is IF NOT EXISTS, so an older
+// bundle gets them on its next open and store.js records the new version.
+const SCHEMA_VERSION = 2;
 
 const TYPES = ["fact", "decision", "convention", "code_note", "summary", "episode"];
 const MODALITIES = ["text", "image", "audio", "pdf", "code"];
@@ -22,6 +24,9 @@ const STATUSES = ["active", "stale", "superseded", "deleted"];
 const SENSITIVITIES = ["normal", "private"];
 const ANCHOR_KINDS = ["file_hash", "git_commit", "lockfile", "task_status", "url_etag"];
 const SIGNALS = ["used", "ignored", "wrong", "helpful"];
+const STEP_KINDS = ["read_file", "edit_file", "run_command", "query", "decision", "tool_call"];
+const FOOTPRINT_OUTCOMES = ["success", "partial", "failed"];
+const FOOTPRINT_STATUSES = ["new", "worn", "faded", "overgrown"];
 const JOB_KINDS = ["extract_entities", "summarize_session", "merge_duplicates", "verify_stale", "consolidate", "describe_image", "transcribe_audio", "extract_pdf_text"];
 
 const STATEMENTS = [
@@ -150,6 +155,58 @@ const STATEMENTS = [
     dirty   INTEGER NOT NULL DEFAULT 0              -- 1 when the model changed and it needs re-embedding
   )`,
 
+  // Footprints: a recorded route through work (memory/footprints.js). Everything
+  // hangs off the footprint by cascade, so a forget leaves no step, anchor or walk.
+  // worn_score, status and drift_json are what the last verify or sweep computed;
+  // list reads them without touching the disk.
+  `CREATE TABLE IF NOT EXISTS memory_footprints (
+    id             TEXT PRIMARY KEY,                -- ULID
+    title          TEXT NOT NULL,
+    goal           TEXT,
+    project_id     TEXT,
+    task_id        TEXT,
+    agent          TEXT,
+    outcome        TEXT NOT NULL,                   -- the outcome of the last walk: success | partial | failed
+    walk_count     INTEGER NOT NULL DEFAULT 1,      -- recording the route is its first walk
+    success_count  INTEGER NOT NULL DEFAULT 0,
+    partial_count  INTEGER NOT NULL DEFAULT 0,
+    failed_count   INTEGER NOT NULL DEFAULT 0,
+    created_at     TEXT NOT NULL,
+    last_walked_at TEXT NOT NULL,
+    worn_score     REAL NOT NULL DEFAULT 0,
+    status         TEXT NOT NULL DEFAULT 'new',     -- new | worn | faded | overgrown
+    drift_json     TEXT,                            -- [{kind, target, reason}] from the last check
+    checked_at     TEXT
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_memory_footprints_project ON memory_footprints(project_id)`,
+  `CREATE INDEX IF NOT EXISTS idx_memory_footprints_task ON memory_footprints(task_id)`,
+  `CREATE TABLE IF NOT EXISTS memory_footprint_steps (
+    footprint_id TEXT NOT NULL REFERENCES memory_footprints(id) ON DELETE CASCADE,
+    seq          INTEGER NOT NULL,
+    kind         TEXT NOT NULL,                     -- read_file | edit_file | run_command | query | decision | tool_call
+    target       TEXT,
+    note         TEXT,
+    expected     TEXT,
+    PRIMARY KEY (footprint_id, seq)
+  )`,
+  `CREATE TABLE IF NOT EXISTS memory_footprint_anchors (   -- memory_anchors, for a route
+    footprint_id TEXT NOT NULL REFERENCES memory_footprints(id) ON DELETE CASCADE,
+    kind         TEXT,
+    target       TEXT,
+    fingerprint  TEXT
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_memory_footprint_anchors_fp ON memory_footprint_anchors(footprint_id)`,
+  `CREATE TABLE IF NOT EXISTS memory_footprint_walks (
+    id           TEXT PRIMARY KEY,
+    footprint_id TEXT NOT NULL REFERENCES memory_footprints(id) ON DELETE CASCADE,
+    at           TEXT NOT NULL,
+    agent        TEXT,
+    outcome      TEXT NOT NULL,
+    notes        TEXT,
+    rebaselined  INTEGER NOT NULL DEFAULT 0
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_memory_footprint_walks_fp ON memory_footprint_walks(footprint_id)`,
+
   // The FTS row and the edges are not reachable by a foreign key, so deleting an
   // item removes them here and every route that deletes an item gets it for free.
   `CREATE TRIGGER IF NOT EXISTS memory_items_fts_insert AFTER INSERT ON memory_items BEGIN
@@ -179,4 +236,5 @@ const STATEMENTS = [
 module.exports = {
   SCHEMA_VERSION, STATEMENTS,
   TYPES, MODALITIES, STATUSES, SENSITIVITIES, ANCHOR_KINDS, SIGNALS, JOB_KINDS,
+    STEP_KINDS, FOOTPRINT_OUTCOMES, FOOTPRINT_STATUSES,
 };
