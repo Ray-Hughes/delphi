@@ -14450,11 +14450,14 @@ document.addEventListener("keydown", (e) => {
 // Frameless panel mode has no traffic lights, so the title bar does not need to
 // leave room for them. Which side needs the room at all is a platform question:
 // macOS puts its traffic lights on the left of our bar, Windows puts the system
-// control overlay on the right of it.
+// control overlay on the right of it. The class is win-controls and never plain
+// "overlay": that is the dialog backdrop's class, and on the body it made the
+// whole window a fixed, centred, padded grid, which is how 1.7.5 shipped a
+// Windows layout floating in the middle of an empty window.
 window.delphi.onMode(({ panelMode, platform, overlay }) => {
   document.body.classList.toggle("panel", panelMode);
   document.body.classList.toggle("mac", platform === "darwin");
-  document.body.classList.toggle("overlay", overlay === true);
+  document.body.classList.toggle("win-controls", overlay === true);
 });
 
 // ---------------------------------------------------------------------------
