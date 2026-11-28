@@ -32,7 +32,7 @@ const VERBS = [
       "Anchor it to a file, commit, lockfile or task and it is flagged stale when that changes. Returns the item id and the entities found.",
     properties: {
       content: str("The text to remember. Give this or file."),
-      file: str("Path of a text file to remember instead (under 1 MB)."),
+      file: str("Path of a file to remember instead: text, code (symbols are indexed), PDF (text is extracted), image or audio (kept as a blob; an agent describes or transcribes it through curation jobs)."),
       type: { type: "string", enum: TYPES, description: "What kind of memory this is. Default fact." },
       project_id: str("The Delphi project it belongs to."),
       task_id: str("The Delphi task it is about. Its project is filled in when known."),

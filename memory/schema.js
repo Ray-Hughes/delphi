@@ -22,7 +22,7 @@ const STATUSES = ["active", "stale", "superseded", "deleted"];
 const SENSITIVITIES = ["normal", "private"];
 const ANCHOR_KINDS = ["file_hash", "git_commit", "lockfile", "task_status", "url_etag"];
 const SIGNALS = ["used", "ignored", "wrong", "helpful"];
-const JOB_KINDS = ["extract_entities", "summarize_session", "merge_duplicates", "verify_stale", "consolidate"];
+const JOB_KINDS = ["extract_entities", "summarize_session", "merge_duplicates", "verify_stale", "consolidate", "describe_image", "transcribe_audio", "extract_pdf_text"];
 
 const STATEMENTS = [
   `CREATE TABLE IF NOT EXISTS memory_items (

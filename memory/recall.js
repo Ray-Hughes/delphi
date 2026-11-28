@@ -188,6 +188,7 @@ async function recall(store, cfg, embedder, args, now = Date.now, assess = null)
       project_id: item.project_id, task_id: item.task_id, agent: item.agent,
       confidence: item.confidence, created_at: item.created_at, verified_at: item.verified_at, valid_until: item.valid_until,
       blob_sha: item.blob_sha,
+      blob_path: item.blob_sha && store.hasBlob(item.blob_sha) ? store.blobPath(item.blob_sha) : null,
       scores: { semantic: sem === null ? null : round(sem), keyword: round(kw), recency: round(recency), confidence: round(conf), feedback: round(fbScore) },
     });
   }

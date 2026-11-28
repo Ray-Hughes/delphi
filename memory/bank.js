@@ -21,20 +21,11 @@ const { recall } = require("./recall");
 const { createChecker } = require("./anchors");
 const { makeLifecycle } = require("./lifecycle");
 const { makeCuration, makeCache } = require("./curation");
+const { makeJobs } = require("./jobs");
+const { extractFile } = require("./extract");
 const { buildContext } = require("./context");
 
 const FORBIDDEN_ARGS = ["profile", "redaction", "redaction_level", "config", "network"];
-const MAX_FILE_BYTES = 1024 * 1024;
-const CODE_FILE = /\.(js|jsx|ts|tsx|mjs|cjs|py|cs|java|go|rs|rb|php|c|h|cpp|hpp|sql|sh|ps1)$/i;
-
-const ENTITY_JOB_SCHEMA = JSON.stringify({
-  type: "object",
-  required: ["entities"],
-  properties: {
-    entities: { type: "array", items: { type: "object", required: ["name", "kind"], properties: { name: { type: "string" }, kind: { type: "string" } } } },
-    relations: { type: "array", items: { type: "object", required: ["src", "dst", "rel"], properties: { src: { type: "string" }, dst: { type: "string" }, rel: { type: "string" } } } },
-  },
-});
 
 class MemoryRefusal extends Error {
   constructor(verdict) {
@@ -70,7 +61,8 @@ function openMemoryBank(dir, options = {}) {
   const actor = () => options.actor || process.env.DELPHI_ACTOR || "agent";
   const checker = createChecker({ root: options.root || process.cwd(), resolvers, now });
   const life = makeLifecycle({ store, getConfig: () => watch.get(), checker, now, actor });
-  const curation = makeCuration({ store, getConfig: () => watch.get(), now, actor });
+  const jobs = makeJobs({ store, now, actor });
+  const curation = makeCuration({ store, getConfig: () => watch.get(), now, actor, jobs });
   const cache = makeCache({ store, getConfig: () => watch.get(), now, sessionId: options.sessionId || (() => null) });
   // Whatever expired while no server was running goes now, not on someone's next read.
   cache.sweep();
@@ -130,22 +122,36 @@ function openMemoryBank(dir, options = {}) {
     let modality = internal.modality || "text";
     let source = internal.source || "remember";
     let sourceRef = null;
+    // What a file gave us: its text, the original to keep as a blob, and any job an agent must finish.
+    let file = null;
     if (content === undefined && args.file) {
-      const file = path.resolve(args.file);
-      const st = fs.statSync(file);
-      if (!st.isFile() || st.size > MAX_FILE_BYTES) throw new Error("file must be a regular file under 1 MB");
-      content = fs.readFileSync(file, "utf8");
-      if (content.includes("\u0000")) throw new Error("only text files can be remembered until multimodal support lands");
-      if (CODE_FILE.test(file)) modality = "code";
+      const abs = path.resolve(args.file);
+      const rel = checker.portable(abs);
+      file = extractFile(abs, { label: path.isAbsolute(rel) ? path.basename(abs) : rel });
+      file.label = path.isAbsolute(rel) ? path.basename(abs) : rel;
+      content = file.text;
+      modality = file.modality;
       source = "file";
-      sourceRef = file;
+      sourceRef = abs;
+      if (file.anchor && !(args.anchors || []).length) args = { ...args, anchors: [{ kind: "file_hash", target: abs }] };
     }
-    if (typeof content !== "string" || !content.trim()) throw new Error("content (or a text file) is required");
+    if (typeof content !== "string" || !content.trim()) throw new Error("content (or a file) is required");
 
+    // The text is checked before the blob is written, so a refused file leaves nothing in blobs/.
     const verdict = redact(content, cfg);
     if (verdict.blocked) throw new MemoryRefusal(verdict.blocked);
     const pieces = chunk(verdict.text);
+    const blobSha = file && file.bytes ? store.putBlob(file.bytes) : null;
+    try {
+      return await rememberPieces(args, internal, { cfg, pieces, verdict, modality, source, sourceRef, file, blobSha });
+    } finally {
+      // Whatever did not end up pointed at by an item (a failed write, a deduped repeat) goes.
+      if (blobSha) store.pruneBlob(blobSha);
+    }
+  }
 
+  async function rememberPieces(args, internal, { cfg, pieces, verdict, modality, source, sourceRef, file, blobSha }) {
+    const type = args.type || "fact";
     const embedder = currentEmbedder(cfg);
     let vectors = null;
     if (embedder) {
@@ -170,7 +176,8 @@ function openMemoryBank(dir, options = {}) {
       if (embedder && vectors) trackModel(embedder);
       const results = [];
       const entities = [];
-      let jobs = 0;
+      let queued = 0;
+      let queuedFileJob = false;
       let previous = null;
       pieces.forEach((piece, i) => {
         const vec = vectors ? vectors[i] : null;
@@ -185,6 +192,10 @@ function openMemoryBank(dir, options = {}) {
         if (!existing && !supersedes) {
           existing = store.db.prepare("SELECT * FROM memory_items WHERE status = 'active' AND project_id IS ? AND content = ? LIMIT 1").get(projectId, piece) || null;
         }
+        // The same image again is the same memory, even after its description replaced the placeholder.
+        if (!existing && !supersedes && blobSha && file && file.job) {
+          existing = store.db.prepare("SELECT * FROM memory_items WHERE status = 'active' AND project_id IS ? AND blob_sha = ? LIMIT 1").get(projectId, blobSha) || null;
+        }
         if (existing) {
           store.db.prepare("UPDATE memory_items SET verified_at = ?, confidence = ? WHERE id = ?")
             .run(t, Math.min(1, (existing.confidence ?? 0.7) + 0.05), existing.id);
@@ -194,7 +205,7 @@ function openMemoryBank(dir, options = {}) {
           return;
         }
         const id = store.insertItem({
-          type, modality, content: piece, project_id: projectId, task_id: taskId, agent: actor(),
+          type, modality, content: piece, blob_sha: blobSha, project_id: projectId, task_id: taskId, agent: actor(),
           confidence: args.confidence, created_at: t, valid_until: validUntil, status: "active",
           sensitivity: args.sensitivity,
         });
@@ -204,14 +215,24 @@ function openMemoryBank(dir, options = {}) {
         if (projectId) edge(id, `project:${projectId}`, "in_project", t);
         if (taskId) edge(id, `task:${taskId}`, "about_task", t);
         if (previous) edge(previous, id, "next", t);
-        for (const entity of extractEntities(piece)) {
+        const found = extractEntities(piece);
+        if (file && file.label) {
+          found.push({ kind: "file", name: file.label });
+          for (const s of file.symbols || []) if (piece.includes(s.name)) found.push({ kind: "symbol", name: `${s.name} (${file.label})` });
+        }
+        for (const entity of found) {
           linkEntity(store, id, projectId, entity, t);
           if (!entities.some((e) => e.kind === entity.kind && e.name === entity.name)) entities.push(entity);
         }
-        if (cfg.curation.queue_entity_extraction) {
-          store.db.prepare("INSERT INTO curation_jobs (id, kind, input, output_schema, status, created_at) VALUES (?, 'extract_entities', ?, ?, 'pending', ?)")
-            .run(ulid(), JSON.stringify({ item_id: id, content: piece }), ENTITY_JOB_SCHEMA, t);
-          jobs++;
+        const placeholder = !!(file && file.job);
+        if (cfg.curation.queue_entity_extraction && !placeholder) {
+          jobs.queue("extract_entities", { item_id: id, content: piece });
+          queued++;
+        }
+        if (placeholder && !queuedFileJob) {
+          queuedFileJob = true;
+          jobs.queue(file.job.kind, { ...file.job.input, item_id: id, blob_sha: blobSha });
+          queued++;
         }
         results.push({ id, deduped: false });
         previous = id;
@@ -227,7 +248,7 @@ function openMemoryBank(dir, options = {}) {
         entities,
         redactions: verdict.redactions,
         embedded: !!vectors,
-        curation_jobs_queued: jobs,
+        curation_jobs_queued: queued,
         anchors: anchors.length,
       };
     });

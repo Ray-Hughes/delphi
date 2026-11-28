@@ -9,29 +9,49 @@
 // searched, and still go through redaction, because "just a cache" is how a token
 // ends up on disk.
 
-const { ulid } = require("./store");
 const { redact } = require("./redact");
-const { linkEntity, entityId } = require("./entities");
+const { entityId } = require("./entities");
+const { makeJobs } = require("./jobs");
 
 const CLAIM_TIMEOUT_MS = 30 * 60 * 1000;
-const MAX_NAME = 200;
-const REL = /^[a-z][a-z_]{0,29}$/;
 
-class SchemaError extends Error {}
+class SchemaError extends Error {
+  constructor(message) { super(message); this.code = "invalid_result"; }
+}
 
-/** A small JSON Schema subset: type, required, properties, items. Enough for the job shapes. */
+/**
+ * A small JSON Schema subset: type, required, properties, items, enum, minLength,
+ * maxLength, minItems, maxItems, minimum, maximum, additionalProperties: false.
+ * Enough for the job shapes, and every message names the field at fault.
+ */
 function validate(schema, value, at = "result") {
   if (!schema || !schema.type) return;
   const kind = Array.isArray(value) ? "array" : value === null ? "null" : typeof value;
   const ok = schema.type === "integer" ? Number.isInteger(value) : kind === schema.type;
   if (!ok) throw new SchemaError(`${at} must be ${schema.type}, not ${kind}`);
+  if (schema.enum && !schema.enum.includes(value)) throw new SchemaError(`${at} must be one of ${schema.enum.join(", ")}, not ${JSON.stringify(value)}`);
+  if (schema.type === "string") {
+    if (schema.minLength !== undefined && value.trim().length < schema.minLength) throw new SchemaError(`${at} must not be empty`);
+    if (schema.maxLength !== undefined && value.length > schema.maxLength) throw new SchemaError(`${at} is too long (${value.length} characters, at most ${schema.maxLength})`);
+  }
+  if ((schema.type === "number" || schema.type === "integer")) {
+    if (schema.minimum !== undefined && value < schema.minimum) throw new SchemaError(`${at} must be at least ${schema.minimum}`);
+    if (schema.maximum !== undefined && value > schema.maximum) throw new SchemaError(`${at} must be at most ${schema.maximum}`);
+  }
   if (schema.type === "object") {
     for (const key of schema.required || []) if (!(key in value)) throw new SchemaError(`${at}.${key} is required`);
+    const known = Object.keys(schema.properties || {});
+    if (schema.additionalProperties === false) {
+      for (const key of Object.keys(value)) if (!known.includes(key)) throw new SchemaError(`${at}.${key} is not allowed (allowed: ${known.join(", ")})`);
+    }
     for (const [key, sub] of Object.entries(schema.properties || {})) if (key in value) validate(sub, value[key], `${at}.${key}`);
   }
-  if (schema.type === "array" && schema.items) value.forEach((v, i) => validate(schema.items, v, `${at}[${i}]`));
+  if (schema.type === "array") {
+    if (schema.minItems !== undefined && value.length < schema.minItems) throw new SchemaError(`${at} needs at least ${schema.minItems} item${schema.minItems === 1 ? "" : "s"}`);
+    if (schema.maxItems !== undefined && value.length > schema.maxItems) throw new SchemaError(`${at} has ${value.length} items, at most ${schema.maxItems}`);
+    if (schema.items) value.forEach((v, i) => validate(schema.items, v, `${at}[${i}]`));
+  }
 }
-
 function redactLeaves(value, cfg, blocked) {
   if (typeof value === "string") {
     const r = redact(value, cfg);
@@ -45,7 +65,7 @@ function redactLeaves(value, cfg, blocked) {
   return value;
 }
 
-function makeCuration({ store, getConfig, now = Date.now, actor }) {
+function makeCuration({ store, getConfig, now = Date.now, actor, jobs }) {
   const iso = () => new Date(now()).toISOString();
 
   function next(args = {}) {
@@ -66,28 +86,6 @@ function makeCuration({ store, getConfig, now = Date.now, actor }) {
     });
   }
 
-  function applyEntities(job, result, cfg) {
-    const input = JSON.parse(job.input);
-    const item = store.getItem(input.item_id);
-    if (!item) return { applied: 0, note: "the memory was forgotten; nothing to attach" };
-    let applied = 0;
-    const names = new Map();
-    for (const e of result.entities || []) {
-      const name = String(e.name).trim().slice(0, MAX_NAME);
-      const kind = String(e.kind).trim().slice(0, 40).toLowerCase();
-      if (!name || !kind) continue;
-      names.set(name.toLowerCase(), linkEntity(store, item.id, item.project_id, { kind, name }, iso()));
-      applied++;
-    }
-    for (const r of result.relations || []) {
-      const src = names.get(String(r.src).toLowerCase());
-      const dst = names.get(String(r.dst).toLowerCase());
-      if (!src || !dst || !REL.test(String(r.rel))) continue;
-      store.db.prepare("INSERT INTO memory_edges (src, dst, rel, created_at) VALUES (?, ?, ?, ?)").run(src, dst, String(r.rel), iso());
-    }
-    return { applied };
-  }
-
   function submit(args = {}) {
     const job = store.db.prepare("SELECT * FROM curation_jobs WHERE id = ?").get(String(args.job_id || ""));
     if (!job) throw new Error(`no curation job ${args.job_id}`);
@@ -98,19 +96,25 @@ function makeCuration({ store, getConfig, now = Date.now, actor }) {
       try { result = JSON.parse(result); } catch { throw new Error("result must be JSON"); }
     }
     validate(JSON.parse(job.output_schema), result);
+    const input = JSON.parse(job.input);
+    // Fits the schema but not the bank (an id the job never offered): rejected, claim kept.
+    jobs.check(job, input, result);
 
     const cfg = getConfig();
     const blocked = [];
     const clean = redactLeaves(result, cfg, blocked);
     if (blocked.length) {
-      store.db.prepare("UPDATE curation_jobs SET status = 'failed', done_at = ?, result = NULL WHERE id = ?").run(iso(), job.id);
+      store.transaction(() => {
+        store.db.prepare("UPDATE curation_jobs SET status = 'failed', done_at = ?, result = NULL WHERE id = ?").run(iso(), job.id);
+        jobs.refused(job, input);
+      });
       const err = new Error(blocked[0].message);
       err.code = "refused";
       err.rule = blocked[0].rule;
       throw err;
     }
     return store.transaction(() => {
-      const effect = job.kind === "extract_entities" ? applyEntities(job, clean, cfg) : { applied: 0 };
+      const effect = jobs.apply(job, input, clean);
       store.db.prepare("UPDATE curation_jobs SET status = 'done', done_at = ?, result = ? WHERE id = ?").run(iso(), JSON.stringify(clean), job.id);
       return { ok: true, job_id: job.id, kind: job.kind, ...effect };
     });

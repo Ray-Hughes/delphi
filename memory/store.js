@@ -266,14 +266,27 @@ function openMemoryStore(dir, options = {}) {
       db.prepare("DELETE FROM memory_items WHERE id = ?").run(id);
       return { removed: true, blobSha: row.blob_sha };
     });
-    let blobRemoved = false;
-    if (outcome.blobSha) {
-      const stillUsed = db.prepare("SELECT 1 FROM memory_items WHERE blob_sha = ? LIMIT 1").get(outcome.blobSha);
-      if (!stillUsed) {
-        try { fs.unlinkSync(blobPath(outcome.blobSha)); blobRemoved = true; } catch {}
+    return { removed: outcome.removed, blobRemoved: outcome.blobSha ? pruneBlob(outcome.blobSha) : false };
+  }
+
+  /** Deletes the blob unless an item still points at it. True when a file was removed. */
+  function pruneBlob(sha) {
+    if (db.prepare("SELECT 1 FROM memory_items WHERE blob_sha = ? LIMIT 1").get(sha)) return false;
+    try { fs.unlinkSync(blobPath(sha)); return true; } catch { return false; }
+  }
+
+  /** Removes blob files nothing points at, and half-written ones. Returns how many. */
+  function sweepBlobs() {
+    const used = new Set(db.prepare("SELECT DISTINCT blob_sha FROM memory_items WHERE blob_sha IS NOT NULL").all().map((r) => r.blob_sha));
+    let removed = 0;
+    for (const sub of fs.readdirSync(blobsDir, { withFileTypes: true })) {
+      if (!sub.isDirectory()) continue;
+      for (const name of fs.readdirSync(path.join(blobsDir, sub.name))) {
+        if (/^[0-9a-f]{64}$/.test(name) && used.has(name)) continue;
+        try { fs.unlinkSync(path.join(blobsDir, sub.name, name)); removed++; } catch {}
       }
     }
-    return { removed: outcome.removed, blobRemoved };
+    return removed;
   }
 
   /**
@@ -334,7 +347,7 @@ function openMemoryStore(dir, options = {}) {
     vectors: new TableVectorIndex(db),
     metaGet, metaSet, transaction,
     insertItem, getItem, addAnchor, addProvenance, addFeedback, deleteItem,
-    putBlob, hasBlob, readBlob, blobPath,
+    putBlob, hasBlob, readBlob, blobPath, pruneBlob, sweepBlobs,
     importLegacy,
     close() { db.close(); },
   };
