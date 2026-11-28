@@ -764,7 +764,9 @@ async function paintAudit(pane, repaint) {
 
 // Footprints ------------------------------------------------------------------
 
-const FP_STATUS_TONE = { active: "ok", overgrown: "warn", retired: "mute" };
+const FP_STATUS_TONE = { new: "", worn: "ok", faded: "warn", overgrown: "bad" };
+
+const fpStepText = (s, i) => (typeof s === "string" ? s : [s.kind, s.target, s.note].filter(Boolean).join(" ") || `Step ${i + 1}`);
 
 /** A path of footprints: crisp and warm when well worn, thin and grassed over when not. */
 function mcPath(fp) {
@@ -781,7 +783,7 @@ function mcPath(fp) {
     const p = pt(i);
     const g = mcSvg("g", { transform: `translate(${p.x.toFixed(1)},${p.y.toFixed(1)}) rotate(${i % 2 ? -14 : 14})`, class: "print", opacity: (0.3 + worn * 0.7).toFixed(2) });
     g.append(mcSvg("ellipse", { rx: 5, ry: 7, cx: 0, cy: 1 }), mcSvg("circle", { r: 1.6, cx: -3.2, cy: -7.5 }), mcSvg("circle", { r: 1.6, cx: 0, cy: -9 }), mcSvg("circle", { r: 1.6, cx: 3.2, cy: -7.5 }));
-    const title = mcSvg("title"); title.textContent = steps[i].title || steps[i].text || `Step ${i + 1}`;
+    const title = mcSvg("title"); title.textContent = fpStepText(steps[i], i);
     g.append(title);
     svg.append(g);
     // Grass grows over a path that has not been walked.
@@ -813,14 +815,14 @@ async function paintFootprints(pane, repaint) {
   for (const fp of list) {
     const worn = Math.max(0, Math.min(1, Number(fp.worn_score ?? 0)));
     const card = el("article", { className: "mc-fp" + (worn < 0.35 ? " overgrown" : "") });
-    card.append(el("header", {}, el("h3", { textContent: fp.title || fp.id }), mcChip(fp.status || "active", FP_STATUS_TONE[fp.status] || "")),
+    card.append(el("header", {}, el("h3", { textContent: fp.title || fp.id }), mcChip(fp.status || "new", FP_STATUS_TONE[fp.status] || "")),
       mcPath(fp),
       el("div", { className: "mc-wear", title: `${Math.round(worn * 100)}% worn` }, el("i", { style: `width:${Math.round(worn * 100)}%` })),
       el("div", { className: "mc-hint", textContent: `${(fp.steps || []).length} steps, ${(fp.anchors || []).length} anchors, ${worn < 0.35 ? "overgrown" : worn < 0.7 ? "fading" : "well worn"}. Last walked ${fp.last_walked_at ? mcAgo(fp.last_walked_at) : "never"}${fp.project_id ? `, ${mcProject(fp.project_id)}` : ""}.` }));
     const out = el("div", { className: "mc-verdict", hidden: true });
     const acts = el("div", { className: "mc-actions" });
     const verify = el("button", { className: "btn sm", type: "button", textContent: "Is it safe?" });
-    verify.onclick = async () => { const r = await mcSafe(() => MC().footprints.verify(fp.id)); if (!r) return; out.hidden = false; out.className = "mc-verdict " + (r.safe ? "ok" : "bad"); out.textContent = r.safe ? "Safe to follow." : `Not safe: ${(r.reasons || []).join("; ")}`; };
+    verify.onclick = async () => { const r = await mcSafe(() => MC().footprints.verify(fp.id)); if (!r) return; out.hidden = false; out.className = "mc-verdict " + (r.safe ? "ok" : "bad"); out.textContent = r.safe ? "Safe to follow." : `Not safe: ${(r.reasons || []).join("; ")}${r.suggestion ? `. Suggested: ${r.suggestion}.` : ""}`; };
     const walk = el("button", { className: "btn sm", type: "button", textContent: "Record a walk" });
     walk.onclick = async () => {
       const outcome = await mcOutcome();
@@ -830,10 +832,13 @@ async function paintFootprints(pane, repaint) {
     const forget = el("button", { className: "btn sm danger", type: "button", textContent: "Forget" });
     forget.onclick = async () => { if (!await mcConfirm({ title: "Forget this footprint?", message: "The path is removed. The memories it was made from are not touched.", confirm: "Forget", danger: true })) return; if (await mcSafe(() => MC().footprints.forget(fp.id)) !== undefined) repaint(); };
     const view = el("button", { className: "btn sm", type: "button", textContent: "Steps" });
-    view.onclick = () => {
-      const d = mcDrawer(fp.title || fp.id, fp.id);
-      d.body.append(el("ol", { className: "mc-history" }, (fp.steps || []).map((s) => el("li", {}, typeof s === "string" ? s : (s.title || s.text || JSON.stringify(s))))), el("h4", { textContent: "Anchors" }),
-        (fp.anchors || []).length ? el("div", { className: "mc-list" }, fp.anchors.map((a) => el("div", { className: "mc-li" }, el("b", { textContent: a.kind || "" }), el("code", { textContent: a.target || JSON.stringify(a) })))) : el("div", { className: "mc-empty", textContent: "None." }));
+    view.onclick = async () => {
+      const full = (await mcSafe(() => MC().footprints.get(fp.id))) || fp;
+      const d = mcDrawer(full.title || full.id, full.id);
+      d.body.append(el("ol", { className: "mc-history" }, (full.steps || []).map((s, i) => el("li", {}, fpStepText(s, i), s.expected ? el("div", { className: "mc-hint", textContent: `Expect: ${s.expected}` }) : null))), el("h4", { textContent: "Anchors" }),
+        (full.anchors || []).length ? el("div", { className: "mc-list" }, full.anchors.map((a) => el("div", { className: "mc-li" }, el("b", { textContent: a.kind || "" }), el("code", { textContent: a.target || JSON.stringify(a) })))) : el("div", { className: "mc-empty", textContent: "None." }));
+      if ((full.drift || []).length) d.body.append(el("h4", { textContent: "Drifted" }), el("div", { className: "mc-list" }, full.drift.map((x) => el("div", { className: "mc-li" }, el("b", { textContent: x.kind || "" }), el("code", { textContent: x.target || "" }), el("span", { className: "mc-hint", textContent: x.reason || "" })))));
+      if ((full.walks || []).length) d.body.append(el("h4", { textContent: "Walks" }), el("div", { className: "mc-list" }, full.walks.map((w) => el("div", { className: "mc-li" }, el("b", { textContent: w.outcome }), el("span", { className: "mc-hint", textContent: `${mcAgo(w.at)}${w.agent ? `, ${w.agent}` : ""}${w.notes ? `: ${w.notes}` : ""}` })))));
     };
     acts.append(view, verify, walk, forget);
     card.append(acts, out);

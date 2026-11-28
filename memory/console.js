@@ -435,40 +435,23 @@ function createConsole({ dataDir, root, resolvers } = {}) {
 
   const encryption = () => require("./doctor").encryption(dir(), { probeEncryption: true, platform: process.platform });
 
-  /** Footprints are built by another module; this tab appears only when it is there. */
-  function footprints() {
-    // Named through a variable so the packaging check, which follows literal
-    // requires, does not demand a file that may not exist yet.
-    const optional = "./footprints";
-    try { return require(optional); } catch (error) {
-      if (error && error.code === "MODULE_NOT_FOUND" && /footprints/.test(String(error.message))) return null;
-      throw error;
-    }
-  }
-  const fp = () => {
-    const m = footprints();
-    return m && typeof m.list === "function" ? m : null;
-  };
-  async function footprintCall(name, ...args) {
-    const m = fp();
-    need(m, "footprints are not available in this build");
-    need(typeof m[name] === "function", `footprints.${name} is not available`);
-    return m[name](...args);
-  }
-
+  // The bank's own footprint store. forget is a person's decision: the confirm
+  // dialog in the window is what stands behind approved_by_user here.
+  const fpm = () => open().footprints;
+  const footprintCall = async (name, ...args) => fpm()[name](...args);
   return {
     status, overview, list, detail, improve, verify, forget, edit, bulk, graph,
     jobs, claim, submit, fail, retry, consolidate, lastConsolidate, revertTuning,
     cache, cacheClear, cacheSweep, sweepStale,
     auditShow, auditVerify, auditExport,
     setProfile, setRedaction, phrases, encryption, bundleExport, bundleImport, integrity, vacuum, erase,
-    footprintsAvailable: () => !!fp(),
+    footprintsAvailable: () => !!fpm(),
     footprints: {
       list: (a) => footprintCall("list", a || {}),
       get: (id) => footprintCall("get", id),
       verify: (id) => footprintCall("verify", id),
-      walk: (id, o) => footprintCall("walk", id, o || {}),
-      forget: (id) => footprintCall("forget", id),
+      walk: (id, o) => footprintCall("walk", id, { outcome: (o || {}).outcome, notes: (o || {}).notes, rebaseline: (o || {}).rebaseline === true }),
+      forget: (id) => footprintCall("forget", id, { approved_by_user: true }),
     },
     close,
   };

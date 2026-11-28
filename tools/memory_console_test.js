@@ -67,8 +67,19 @@ async function rejects(what, fn, pattern) {
     check("pending again", (await c.jobs({ status: "pending" })).rows.some((j) => j.id === "J1"), true);
     await rejects("a pending job cannot be retried", async () => c.retry({ job_id: "J1" }), /only a failed or claimed/);
 
-    console.log("footprints are optional");
-    check("feature check is a boolean", typeof c.footprintsAvailable(), "boolean");
+    console.log("footprints");
+    check("feature check is a boolean", c.footprintsAvailable(), true);
+    const seed2 = openMemoryBank(dir, { actor: "agent:1", root });
+    const rec = await seed2.footprintRecord({ title: "Ship a release", steps: [{ kind: "run_command", target: "npm test" }, { kind: "decision", note: "tag it" }], outcome: "success" });
+    seed2.close();
+    const fl = await c.footprints.list({});
+    check("listed with steps", [fl.length, fl[0].steps.length, fl[0].worn_score >= 0 && fl[0].worn_score <= 1], [1, 2, true]);
+    check("verify answers safe", typeof (await c.footprints.verify(rec.id)).safe, "boolean");
+    await c.footprints.walk(rec.id, { outcome: "partial", notes: "second time" });
+    check("walk counted", (await c.footprints.get(rec.id)).walks.length >= 2, true);
+    await rejects("bad outcome refused", async () => c.footprints.walk(rec.id, { outcome: "great" }), /outcome/);
+    await c.footprints.forget(rec.id);
+    check("forgotten", (await c.footprints.list({})).length, 0);
   } finally {
     c.close();
     fs.rmSync(root, { recursive: true, force: true });
