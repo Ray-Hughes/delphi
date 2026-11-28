@@ -25,7 +25,7 @@ const byVerb = new Map(api.VERBS.map((v) => [v.verb, v]));
 /** "cache put" and "cache-put" are the same verb. */
 function splitVerb(argv) {
   const [first, second, ...rest] = argv;
-  if ((first === "cache" || first === "curation") && second && byVerb.has(`${first}-${second}`)) return [`${first}-${second}`, rest];
+  if ((first === "cache" || first === "curation" || first === "footprint") && second && byVerb.has(`${first}-${second}`)) return [`${first}-${second}`, rest];
   return [first, argv.slice(1)];
 }
 
@@ -49,6 +49,7 @@ function parseVerbArgs(entry, argv) {
   const args = {};
   const positional = [];
   const anchors = [];
+  const steps = [];
   let yes = false;
   let help = false;
   for (let i = 0; i < argv.length; i++) {
@@ -80,12 +81,20 @@ function parseVerbArgs(entry, argv) {
       anchors.push({ kind: text.slice(0, cut), target: text.slice(cut + 1) });
       continue;
     }
+    if (name === "step" && entry.properties.steps) {
+      const text = take();
+      const cut = text.indexOf(":");
+      if (cut < 1) throw new MemUsageError("--step is kind:target, for example edit_file:src/db.js");
+      steps.push({ kind: text.slice(0, cut), target: text.slice(cut + 1) });
+      continue;
+    }
     const spec = entry.properties[name];
     if (!spec) throw new MemUsageError(`${entry.verb} has no argument --${flag}. Its arguments: ${Object.keys(entry.properties).join(", ") || "none"}.`);
     if (spec.type === "boolean") args[name] = inline === undefined ? true : inline !== "false";
     else args[name] = coerce(flag, spec, take());
   }
   if (anchors.length) args.anchors = [...(args.anchors || []), ...anchors];
+  if (steps.length) args.steps = [...(args.steps || []), ...steps];
   if (positional.length > entry.positional.length) {
     throw new MemUsageError(`${entry.verb} takes ${entry.positional.length || "no"} positional argument${entry.positional.length === 1 ? "" : "s"}; quote text that has spaces.`);
   }
@@ -107,12 +116,13 @@ function helpText(verb) {
       lines.push(`  --${name.replace(/_/g, "-")} <${spec.type || "value"}>${need}  ${spec.description || ""}`);
     }
     if (e.properties.anchors) lines.push("  --anchor <kind:target>  Repeatable shorthand for anchors.");
+    if (e.properties.steps) lines.push("  --step <kind:target>  Repeatable shorthand for steps.");
     lines.push("  --json '<object>'  The whole argument object as JSON.");
-    if (e.verb === "forget") lines.push("  --yes  Confirms the deletion. Needed, and refused in an agent's session.");
+    if (e.verb === "forget" || e.verb === "footprint-forget") lines.push("  --yes  Confirms the deletion. Needed, and refused in an agent's session.");
     return lines.join("\n") + "\n";
   }
   const lines = ["delphi mem <verb>: the memory bank. JSON out; the same arguments as the MCP tools.", ""];
-  for (const e of api.VERBS) lines.push(`  ${e.verb.padEnd(15)} ${e.tool}`);
+  for (const e of api.VERBS) lines.push(`  ${e.verb.padEnd(17)} ${e.tool}`);
   lines.push(
     "",
     "  config          Show the effective settings and what the profile locks.",
@@ -179,10 +189,10 @@ async function run(argv, io) {
   const { args, yes, help } = parseVerbArgs(entry, rest);
   if (help) { io.out(helpText(verb)); return 0; }
 
-  if (entry.verb === "forget") {
+  if (entry.verb === "forget" || entry.verb === "footprint-forget") {
     refuseAgent("Forgetting");
-    if (!yes) throw new MemUsageError("forget removes memories for good. Add --yes to confirm.");
-    if (args.item_id === undefined && args.filter === undefined) throw new MemUsageError("forget needs an item id or --filter.");
+    if (!yes) throw new MemUsageError(`${entry.verb} removes things for good. Add --yes to confirm.`);
+    if (entry.verb === "forget" && args.item_id === undefined && args.filter === undefined) throw new MemUsageError("forget needs an item id or --filter.");
     args.approved_by_user = true;
   }
 
@@ -190,6 +200,11 @@ async function run(argv, io) {
   try {
     await client.start();
     const result = await client.call(entry.tool, args);
+    // Activation is read by a person or pasted into a prompt: the brief as text, unless detail is full.
+    if (entry.verb === "activate" && io.text && args.detail !== "full" && result && typeof result.brief === "string") {
+      io.out(`${result.brief}\n`);
+      return 0;
+    }
     io.out((io.pretty ? JSON.stringify(result, null, 2) : JSON.stringify(result)) + "\n");
     return 0;
   } finally {
