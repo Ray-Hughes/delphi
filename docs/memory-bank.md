@@ -130,3 +130,19 @@ default (`[audit] recall = true`). Export is `delphi audit export --format jsonl
   streams); failures become curation jobs. Image embeddings are an unimplemented hook.
 - Benchmark (`node tools/memory_bench.js`, 10,000 items): keyword p50 4 ms, p95 6 ms;
   hybrid p50 78 ms, p95 102 ms. Target is under 200 ms.
+
+## The Memory page
+
+When the bank exists, the Memory item in the sidebar opens a console over it
+(`memory-ui.js` in the window, `memory/console.js` behind IPC). Tabs: Overview
+(counts, profile, policy, health), Items (search, filters, detail drawer with
+anchors, provenance, feedback, edges and version history; verify, improve, pin,
+confidence and expiry edits, bulk actions), Graph, Processes (curation queue,
+consolidation, cache, staleness sweep, tuning revert), Audit (chain verify,
+export, no content), Footprints (shows "coming soon" until `memory/footprints.js`
+exists) and Super-admin.
+
+The window acts as the actor `window`. Forgetting needs `approved_by_user`
+from a confirm dialog, and profile and redaction changes pass the exact phrases
+`memory/admin.js` requires; the renderer cannot supply a bank, a path or skip
+either. Pins are kept in the `pinned` meta key and exempt an item from decay.

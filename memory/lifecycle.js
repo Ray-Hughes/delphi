@@ -53,13 +53,17 @@ function makeLifecycle({ store, getConfig, checker, now = Date.now, actor }) {
     for (const r of inList(store.db, "SELECT item_id, MAX(at) AS at FROM memory_feedback WHERE signal IN ('used','helpful') AND item_id IN (?) GROUP BY item_id", ids)) {
       positive.set(r.item_id, Date.parse(r.at) || 0);
     }
+    let pinned = [];
+    try { pinned = JSON.parse(store.metaGet("pinned") || "[]"); } catch {}
     const out = new Map();
     for (const item of items) {
       const anchors = [];
       for (const a of anchorsBy.get(item.id) || []) {
         anchors.push({ ...a, ...(await checker.check(a, cfg)) });
       }
-      const conf = decayed(item, cfg, nowMs, positive.get(item.id));
+      const conf = pinned.includes(item.id)
+        ? { value: item.confidence ?? 0.7, ageDays: 0 }
+        : decayed(item, cfg, nowMs, positive.get(item.id));
       const reasons = [];
       const broken = anchors.filter((a) => a.state === "stale");
       if (broken.length) reasons.push(...broken.map((a) => a.reason));

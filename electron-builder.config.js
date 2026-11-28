@@ -30,6 +30,9 @@ module.exports = {
     // Loaded by index.html with a script tag, not required, so no require
     // walk finds it; tools/package_test.js follows the script tags instead.
     "timefmt.js",
+    "memory-ui.js",
+    "shell-ui.js",
+    "extensions-ui.js",
     "index.html",
     "db.js",
     "paths.js",

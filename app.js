@@ -122,8 +122,6 @@ const state = {
   // unfolded in the sidebar, kept the same way as sessionsAllFor.
   archivedSessions: [],
   archivedOpenFor: null,
-  // Today opens All work until it is built; this says which of the two was clicked.
-  todayPick: false,
   runsEarlier: false,
   inboxFilter: "all",     // all | approvals | questions
   inboxGroup: "urgency",  // urgency | project
@@ -386,6 +384,21 @@ function applyMotion(on) {
   state.animations = on !== false;
   if (state.animations) document.documentElement.removeAttribute("data-motion");
   else document.documentElement.setAttribute("data-motion", "off");
+}
+
+/**
+ * Density, accent and text size. Each is a root attribute the stylesheet keys
+ * on, and the default removes it, so an untouched install carries no markers.
+ */
+function applyLook(settings) {
+  const root = document.documentElement;
+  const set = (attr, value, fallback) => {
+    if (!value || value === fallback) root.removeAttribute(attr);
+    else root.setAttribute(attr, value);
+  };
+  set("data-density", settings.density, "comfortable");
+  set("data-accent", settings.accent, "orange");
+  set("data-font", settings.fontSize, "medium");
 }
 
 // ---------------------------------------------------------------------------
@@ -654,13 +667,10 @@ let lastRenderedPosition = null;
 // ---------------------------------------------------------------------------
 
 /** Current position, as the thing Back restores. */
-// todayPick is part of it because Today and All work share a view: without it a move
-// between them looks like staying put, so navigate() skips the repaint and Back
-// cannot return to the one you left.
-const position = () => ({ projectId: state.projectId, view: state.view, query: state.query, todayPick: state.todayPick });
+const position = () => ({ projectId: state.projectId, view: state.view, query: state.query });
 
 const samePosition = (a, b) =>
-  a.projectId === b.projectId && a.view === b.view && a.query === b.query && a.todayPick === b.todayPick;
+  a.projectId === b.projectId && a.view === b.view && a.query === b.query;
 
 /**
  * Moves to a new position, remembering the old one.
@@ -694,6 +704,7 @@ function navigate(next) {
   if (samePosition(from, to)) return Promise.resolve();
 
   state.history.push(from);
+  state.future = [];
   if (state.history.length > 50) state.history.shift();
   // The repaint is handed back so a caller can wait for it. The menu needs that:
   // the composer it wants to put the cursor in is created by the render and does
@@ -724,16 +735,27 @@ function showTasks(filter) {
 function goBack() {
   const previous = state.history.pop();
   if (!previous) return false;
+  (state.future = state.future || []).push(position());
   state.projectId = previous.projectId;
   state.view = previous.view;
   state.query = previous.query;
-  state.todayPick = previous.todayPick;
   $("search").value = previous.query || "";
   refresh();
   return true;
 }
 
 
+function goForward() {
+  const next = (state.future || []).pop();
+  if (!next) return false;
+  state.history.push(position());
+  state.projectId = next.projectId;
+  state.view = next.view;
+  state.query = next.query;
+  $("search").value = next.query || "";
+  refresh();
+  return true;
+}
 
 // The words for an agent, as the person picked it. Null is Delphi's own chat,
 // which drives no CLI and so has no harness row to borrow a label from.
@@ -1181,11 +1203,13 @@ function renderTabs() {
     : state.workspaceId
     ? [["new", "What's new"], ["tasks", "Tasks", state.tasks.length],
        ["queue", "Queue"], ["graph", "Mind map"], ["activity", "History"]]
+    // Today, Memory and Settings are pages of their own in the sidebar, so this
+    // strip is only the work: what changed, the tasks, the queue, the reminders
+    // and the history.
     : [["new", "What's new"], ["tasks", "Tasks", state.tasks.length],
        ["queue", "Queue"],
-       ["graph", "Mind map"],
        ["reminders", "Reminders", liveAlerts(state.alerts).length],
-       ["history", "History"], ["settings", "Settings"]];
+       ["history", "History"]];
 
   for (const [key, label, count] of tabs) {
     const tab = el("div", { className: "tab" + (state.view === key ? " active" : ""), tabIndex: 0, role: "tab" });
@@ -1209,15 +1233,9 @@ function render() {
   } else if (p) {
     $("title").textContent = p.name;
     $("subtitle").textContent = p.summary || "";
-  } else if (state.view === "runs") {
-    $("title").textContent = "Runs";
-    $("subtitle").textContent = "Agents working for you, across every project. Each run has its own Workbench and its own live Sheet; open one to watch it.";
-  } else if (state.view === "inbox") {
-    $("title").textContent = "Needs you";
-    $("subtitle").textContent = "What waits on you, across all projects: agents paused until you answer, finished runs to review, and proposals about where an item belongs. Answering here clears it everywhere.";
-  } else if (state.todayPick) {
-    $("title").textContent = "Today";
-    $("subtitle").textContent = "Today is on its way. Until it is, this is everything open, across every project";
+  } else if (HOME_PAGES[state.view]) {
+    $("title").textContent = HOME_PAGES[state.view][0];
+    $("subtitle").textContent = HOME_PAGES[state.view][1];
   } else {
     $("title").textContent = "All work";
     $("subtitle").textContent = "Everything open, across every project";
@@ -1230,13 +1248,14 @@ function render() {
     : state.projectId
     ? ["overview", "chat", "tasks", "queue", "pads", "notes", "links", "activity", "project", "workspace"]
     : state.workspaceId
-    ? ["new", "tasks", "queue", "graph", "activity", "workspace"]
-    : ["new", "tasks", "queue", "graph", "reminders", "history", "settings", ...HOME_VIEWS];
+    ? ["new", "tasks", "queue", "graph", "activity", "workspace", ...HOME_VIEWS]
+    : ["new", "tasks", "queue", "reminders", "history", ...HOME_VIEWS];
   if (!valid.includes(state.view)) state.view = valid[0];
 
   // Hidden rather than disabled when there is nowhere to go: a button that is
   // always present but usually dead trains people to stop looking at it.
   $("back").hidden = state.history.length === 0;
+  paintHistoryButtons();
 
   renderMetrics();
   renderTabs();
@@ -1284,6 +1303,9 @@ function render() {
     settings: renderSettings,
     runs: renderRuns,
     inbox: renderInbox,
+    today: renderToday,
+    memory: renderMemoryPage,
+    extensions: renderExtensionsPage,
   })[state.view];
 
   // Several views are async. Without this, a throw inside one leaves an empty
@@ -1419,6 +1441,8 @@ async function renderOverview(root) {
   const overdue = open.filter(isOverdue).length;
   const blocked = open.filter((t) => t.status === "blocked").length;
   const doing = open.filter((t) => statusOf(t) === "doing").length;
+
+  paintProjectPulse(root, project, { open: open.length, done, overdue });
 
   // Summary first: what needs attention before what merely exists.
   const stats = el("div", { className: "stats" });
@@ -6783,6 +6807,184 @@ const partLabel = (p) =>
   ({ Control: "control", Alt: "option", Shift: "shift", Command: "command", Space: "space" }[p] || p);
 
 async function renderSettings(root) {
+  // The sections below are the page's original ones, built unchanged into a
+  // detached bucket and then filed under categories, so no setting or behaviour
+  // moves with the layout.
+  const bucket = el("div");
+  await renderSettingsSections(bucket);
+  const settings = await window.delphi.settings.get();
+  const byTitle = new Map();
+  for (const node of [...bucket.children]) {
+    const h = node.querySelector(":scope > h3");
+    if (h) byTitle.set(h.textContent, node);
+  }
+  const take = (...titles) => titles.map((t) => { const n = byTitle.get(t); byTitle.delete(t); return n; }).filter(Boolean);
+
+  const card = (title, desc, ...kids) => {
+    const box = el("div", { className: "setting" }, el("h3", { textContent: title }));
+    if (desc) box.append(el("p", { textContent: desc }));
+    for (const k of kids) if (k) box.append(k);
+    return box;
+  };
+  const choiceRow = (label, key, options, apply) => {
+    const wrap = el("div", { className: "sx-choice" }, el("span", { className: "sx-label", textContent: label }));
+    const seg = el("div", { className: "seg", role: "group" });
+    seg.setAttribute("aria-label", label);
+    const current = () => settings[key] || options[0][0];
+    for (const [value, text] of options) {
+      const b = el("button", { type: "button", textContent: text });
+      b.setAttribute("aria-pressed", String(current() === value));
+      b.onclick = async () => {
+        settings[key] = value;
+        apply(value);
+        for (const x of seg.children) x.setAttribute("aria-pressed", String(x === b));
+        try { await window.delphi.settings.set({ [key]: value }); } catch (error) { notifyError(error); }
+      };
+      seg.append(b);
+    }
+    wrap.append(seg);
+    return wrap;
+  };
+
+  const look = card("Density, accent and text size",
+    "How tight the lists are, the colour of selected things and buttons, and the base size of text. Saved with the rest of your settings and applied at once.",
+    choiceRow("Density", "density", [["comfortable", "Comfortable"], ["compact", "Compact"]], () => applyLook(settings)),
+    choiceRow("Accent", "accent", [["orange", "Orange"], ["blue", "Blue"], ["green", "Green"], ["violet", "Violet"], ["rose", "Rose"]], () => applyLook(settings)),
+    choiceRow("Text size", "fontSize", [["small", "Small"], ["medium", "Medium"], ["large", "Large"]], () => applyLook(settings)));
+
+  const memBox = card("Memory bank", "What agents remember between sessions: how it is protected, searched and kept tidy.");
+  const termBox = card("Terminal",
+    "Terminal tabs run your own login shell in the project's folder, in a dark palette in both themes so program output keeps its colours.",
+    el("p", { className: "hint", style: "margin:0", textContent: "There is nothing to configure here yet. Which agent a tab starts is set under AI and agents, and what a project may do unattended is set in that project." }));
+
+  const guardBox = card("Safety guard",
+    "Delphi checks an agent's commands before they run, so an irreversible one (a force push, a deleted folder) is stopped rather than undone afterwards. Whether an agent may work without that guard is decided per project.");
+  const guardList = el("div", { className: "list-box" });
+  guardBox.append(guardList);
+  window.delphi.projects.list().then((rows) => {
+    const live = rows.filter((p) => p.status !== "archived");
+    if (!live.length) { guardList.replaceWith(el("p", { className: "hint", style: "margin:0", textContent: "No projects yet." })); return; }
+    for (const p of live) {
+      const open = Number(p.allow_unguarded) === 1;
+      const go = el("button", { className: "btn sm", type: "button", textContent: "Project settings" });
+      go.onclick = () => goTo({ projectId: p.id, view: "project", query: "" });
+      guardList.append(el("div", { className: "list-row" },
+        el("span", { className: "dot", style: `background:${safeColour(p.colour)}` }),
+        el("div", { className: "grow" }, el("div", { textContent: p.name }),
+          el("span", { className: "hint", textContent: open ? "Agents may work without the guard" : "Guard required" })),
+        go));
+    }
+  }).catch((error) => guardList.replaceWith(el("p", { className: "err-msg", textContent: String(error.message || error) })));
+
+  const extBox = card("Extensions",
+    "Add-ons that contribute pages, tools and panels to Delphi. They are managed on their own screen.");
+  const extGo = el("button", { className: "btn sm primary", type: "button", textContent: "Open Extensions" });
+  extGo.onclick = () => {
+    if (HOME_VIEWS.includes("extensions")) goTo({ view: "extensions" });
+    else notify("The Extensions screen is not in this build yet.");
+  };
+  extBox.append(el("div", { className: "mc-actions" }, extGo));
+
+  const about = card("About Delphi", "Version, updates, logs and a read-only health check of this install.");
+  const aboutDl = el("dl", { className: "kv" });
+  about.append(aboutDl);
+  const aboutMsg = el("span", { className: "hint" });
+  const updateBtn = el("button", { className: "btn sm", type: "button", textContent: "Check for updates" });
+  const logsBtn = el("button", { className: "btn sm", type: "button", textContent: "Open logs folder" });
+  const doctorBtn = el("button", { className: "btn sm", type: "button", textContent: "Run doctor" });
+  const doctorOut = el("pre", { className: "sx-doctor", hidden: true });
+  about.append(el("div", { className: "mc-actions" }, updateBtn, logsBtn, doctorBtn, aboutMsg), doctorOut);
+  const paintAbout = (info) => {
+    aboutDl.textContent = "";
+    for (const [k, v] of [["Version", info.version], ["Electron", info.electron], ["Node", info.node], ["Platform", info.platform], ["Data folder", info.dataDir], ["Logs", info.logsDir]]) {
+      aboutDl.append(el("dt", { textContent: k }), el("dd", {}, el("span", { className: "mono", textContent: String(v) })));
+    }
+    if (info.update) aboutMsg.textContent = `${info.update.tag} is available.`;
+  };
+  window.delphi.app.about().then(paintAbout).catch((error) => { aboutMsg.textContent = String(error.message || error); });
+  updateBtn.onclick = async () => {
+    updateBtn.disabled = true; aboutMsg.textContent = "Checking...";
+    try {
+      const r = await window.delphi.app.checkUpdate();
+      aboutMsg.textContent = r.available ? `${r.update.tag} is available.` : "You are on the latest release.";
+      if (r.available) {
+        const get = el("button", { className: "btn sm", type: "button", textContent: "Download" });
+        get.onclick = () => window.delphi.openExternal(r.update.url);
+        aboutMsg.append(" ", get);
+      }
+    } catch (error) { aboutMsg.textContent = String(error.message || error); }
+    updateBtn.disabled = false;
+  };
+  logsBtn.onclick = () => window.delphi.app.openLogs().catch(notifyError);
+  doctorBtn.onclick = async () => {
+    doctorBtn.disabled = true; doctorOut.hidden = false; doctorOut.textContent = "Running...";
+    try {
+      const r = await window.delphi.app.doctor();
+      doctorOut.textContent = r.output.trim() || (r.ok ? "Nothing to report." : `doctor exited with ${r.code}`);
+    } catch (error) { doctorOut.textContent = String(error.message || error); }
+    doctorBtn.disabled = false;
+  };
+
+  const categories = [
+    { id: "general", title: "General and appearance", desc: "Theme, colour, density and motion, and how the window behaves.", icon: "gear",
+      cards: [...take("Appearance"), look, ...take("Animation", "Window behaviour")] },
+    { id: "ai", title: "AI and agents", desc: "Which agent the chat talks to, the other agents you can run, and how they work with shared notes.", icon: "runs",
+      cards: take("AI", "Agents", "Agent scratchpad", "Second opinion") },
+    { id: "memory", title: "Memory bank", desc: "Protection, search and upkeep of what agents remember.", icon: "memory", cards: [memBox] },
+    { id: "projects", title: "Projects and workbenches", desc: "Where agent work happens, and projects you have put away.", icon: "folder",
+      cards: take("Workbenches", "Archived projects") },
+    { id: "terminal", title: "Terminal", desc: "Shell tabs inside a project.", icon: "list", cards: [termBox] },
+    { id: "notifications", title: "Notifications and reminders", desc: "When reminders fire and how far ahead you are told.", icon: "inbox", cards: take("Reminders") },
+    { id: "safety", title: "Safety guard", desc: "What agents may do without asking.", icon: "stop", cards: [guardBox] },
+    { id: "data", title: "Data and backups", desc: "Where everything is stored, and your markdown vault.", icon: "list", cards: take("Where your data lives", "Markdown vault") },
+    { id: "shortcuts", title: "Keyboard shortcuts", desc: "Global keys and mouse buttons.", icon: "sun", cards: take("Show and hide shortcut", "Using a mouse button") },
+    { id: "extensions", title: "Extensions", desc: "Add-ons.", icon: "plus", cards: [extBox] },
+    { id: "about", title: "Advanced and about", desc: "Version, updates, logs and diagnostics.", icon: "open", cards: [about] },
+  ];
+  // Anything a future section adds lands here instead of vanishing.
+  if (byTitle.size) categories[categories.length - 1].cards.unshift(...byTitle.values());
+
+  const page = el("div", { className: "sx" });
+  const nav = el("nav", { className: "sx-nav", "aria-label": "Settings sections" });
+  const body = el("div", { className: "sx-body" });
+  const links = new Map();
+  for (const c of categories) {
+    const link = el("a", { className: "sx-link", href: `#sx-${c.id}` }, homeIcon(c.icon), el("span", { textContent: c.title }));
+    link.onclick = (e) => {
+      e.preventDefault();
+      document.getElementById(`sx-${c.id}`).scrollIntoView({ behavior: motionOff() ? "auto" : "smooth", block: "start" });
+    };
+    nav.append(link);
+    links.set(c.id, link);
+    const sec = el("section", { className: "sx-sec", id: `sx-${c.id}` },
+      el("header", { className: "sx-head" }, el("h2", { textContent: c.title }), el("p", { textContent: c.desc })),
+      el("div", { className: "sx-cards" + (c.cards.length === 1 ? " solo" : "") }, ...c.cards));
+    body.append(sec);
+    if (c.id === "memory") renderMemorySettings(memBox);
+  }
+  page.append(nav, body);
+  root.append(page);
+
+  // Scroll-spy: the section nearest the top of the pane is the one being read.
+  const mark = (id) => { for (const [k, l] of links) l.setAttribute("aria-current", String(k === id)); };
+  mark(categories[0].id);
+  const seen = new Set();
+  const io = new IntersectionObserver((entries) => {
+    for (const e of entries) { if (e.isIntersecting) seen.add(e.target.id); else seen.delete(e.target.id); }
+    const first = categories.find((c) => seen.has(`sx-${c.id}`));
+    if (first) mark(first.id);
+  }, { rootMargin: "-10% 0px -65% 0px" });
+  body.querySelectorAll(".sx-sec").forEach((s) => io.observe(s));
+  // The last sections are short enough that the pane bottoms out before they
+  // reach the observer's band, so the end of the scroll selects the last one.
+  const pane = document.getElementById("content");
+  if (pane) pane.onscroll = () => {
+    if (!page.isConnected) { pane.onscroll = null; return; }
+    if (pane.scrollTop + pane.clientHeight >= pane.scrollHeight - 4) mark(categories[categories.length - 1].id);
+  };
+}
+
+async function renderSettingsSections(root) {
   const settings = await window.delphi.settings.get();
 
   // --- AI ------------------------------------------------------------------
@@ -7503,6 +7705,7 @@ function duration(ms) {
 // acceptable for these and nowhere near an entry's text.
 const TS_ICONS = {
   plus: '<path d="M12 5v14M5 12h14"/>',
+  puzzle: '<path d="M10 4a2 2 0 1 1 4 0v1h4a1 1 0 0 1 1 1v4h-1a2 2 0 1 0 0 4h1v4a1 1 0 0 1-1 1h-4v-1a2 2 0 1 0-4 0v1H6a1 1 0 0 1-1-1v-4h1a2 2 0 1 0 0-4H5V6a1 1 0 0 1 1-1h4z"/>',
   minus: '<path d="M5 12h14"/>',
   file: '<path d="M4 7a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/>',
   copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/>',
@@ -10012,7 +10215,16 @@ async function openTaskSheet(taskId) {
 // ---------------------------------------------------------------------------
 
 // The places that are not a project and have no tabs of their own.
-const HOME_VIEWS = ["runs", "inbox"];
+// Each is a destination in the sidebar with its own header, never a tab of All work.
+const HOME_VIEWS = ["today", "inbox", "runs", "memory", "extensions", "settings"];
+const HOME_PAGES = {
+  today: ["Today", "What is due, what needs you, what changed, and what your agents are doing"],
+  inbox: ["Needs you", "What waits on you, across all projects: agents paused until you answer, finished runs to review, and proposals about where an item belongs. Answering here clears it everywhere."],
+  runs: ["Runs", "Agents working for you, across every project. Each run has its own Workbench and its own live Sheet; open one to watch it."],
+  memory: ["Memory", "What Delphi and your agents remember: the notes you keep, the bank agents write to, and how they connect"],
+  extensions: ["Extensions", "What is installed and on, the library, and what each extension is allowed to do"],
+  settings: ["Settings", "How Delphi looks, which agents it may run, where it keeps things and what it is allowed to do"],
+};
 const RUN_OPEN = ["queued", "needs_approval", "running", "waiting_on_human"];
 const RUN_WAITING = ["needs_approval", "waiting_on_human"];
 
@@ -10278,6 +10490,7 @@ const HOME_ICONS = {
   memory: '<path d="M12 3a6 6 0 0 0-4 10.5V17h8v-3.5A6 6 0 0 0 12 3z"/><path d="M9 21h6"/>',
   folder: '<path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2.5h8.5A1.5 1.5 0 0 1 21 9v9.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
+  puzzle: '<path d="M10 4a2 2 0 1 1 4 0v1h4a1 1 0 0 1 1 1v4h-1a2 2 0 1 0 0 4h1v4a1 1 0 0 1-1 1h-4v-1a2 2 0 1 0-4 0v1H6a1 1 0 0 1-1-1v-4h1a2 2 0 1 0 0-4H5V6a1 1 0 0 1 1-1h4z"/>',
   gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
   stop: '<rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" stroke="none"/>',
   open: '<path d="M14 4h6v6M20 4l-8 8M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
@@ -10936,6 +11149,50 @@ function renderInbox(root) {
     el("b", { textContent: "What is here: " }), "things an agent is blocked on you for, finished runs nobody has reviewed, and proposals about where an item belongs. Your own tasks are in All work. ",
     el("b", { textContent: "What leaves: " }), "answering, approving, rejecting or reviewing clears it everywhere at once."));
   root.append(page);
+}
+
+/** Open work that is due today or late, or already under way: what Today is about. */
+const todayItems = () => state.everyTask.filter((t) => t.status !== "done" &&
+  (isOverdue(t) || TIME.dueState(t.due) === "today" || statusOf(t) === "doing"));
+
+function renderToday(root) {
+  const page = el("div", { className: "home-page" });
+  const items = todayItems();
+  const late = items.filter(isOverdue);
+  const due = items.filter((t) => !isOverdue(t) && TIME.dueState(t.due) === "today");
+  const going = items.filter((t) => !isOverdue(t) && TIME.dueState(t.due) !== "today");
+  const waiting = waitingRuns().sort(byWaitAge);
+  const running = runsIn(["running"]);
+
+  const taskBox = (rows, empty) => el("div", { className: "box" },
+    rows.length ? rows.map(taskRow) : el("div", { className: "empty-line", textContent: empty }));
+
+  const left = el("div");
+  left.append(
+    section("Late", late.length, "past their due date", taskBox(late, "Nothing is late.")),
+    section("Due today", due.length, "", taskBox(due, "Nothing is due today.")),
+    section("In progress", going.length, "started, with no date today", taskBox(going, "Nothing is under way.")));
+
+  const right = el("div", { className: "waiting-col" });
+  right.append(section("Needs you", waiting.length, "paused until you answer",
+    el("div", { className: "box" }, waiting.length ? waiting.map(waitingRow) : el("div", { className: "empty-line", textContent: "Nothing is waiting on you." }))));
+  right.append(section("Agents at work", running.length, "",
+    el("div", { className: "box" }, running.length ? running.map(runningRow) : el("div", { className: "empty-line", textContent: "No agent is running." }))));
+
+  const next = items.find((t) => t.priority === "high") || late[0] || due[0] || going[0];
+  if (next) {
+    const go = el("button", { className: "btn sm", type: "button", textContent: "Open" });
+    go.onclick = () => openTaskSheet(next.id);
+    right.append(section("Suggested next", 1, "highest priority, then oldest due", el("div", { className: "box" }, el("div", { className: "empty-line" }, el("b", { textContent: next.title }), " ", go))));
+  }
+  page.append(el("div", { className: "runs-cols" }, left, right));
+  root.append(page);
+}
+
+/** The memory destination: the bank console when there is one, the mind map otherwise. */
+async function renderMemoryPage(root) {
+  if (typeof renderMemoryConsole === "function") await renderMemoryConsole(root);
+  else await renderMindMap(root);
 }
 
 /** The title bar's line: how many agents are working and how many things wait on you. */
@@ -12763,8 +13020,8 @@ function sidebarPlace() {
   if (state.query || state.projectId) return null;
   if (state.view === "runs") return "runs";
   if (state.view === "inbox") return "inbox";
-  if (state.view === "graph") return "memory";
-  return state.todayPick ? "today" : "all";
+  if (HOME_VIEWS.includes(state.view)) return state.view;
+  return "all";
 }
 
 /**
@@ -12783,7 +13040,7 @@ function renderSidebar() {
     state.projects, state.pinned, state.hidden, state.sessionsAllFor, state.archivedOpenFor, (state.archivedSessions || []).map((x) => [x.id, x.title]), state.harnesses.map((h) => h.label), !!state.restOpen, state.projectId, state.view, state.query, sidebarPlace(),
     state.runs.map((r) => [r.project_id, r.state]), needsYouTotal(),
     [...late], [...touched], (state.sessions || []).map((x) => [x.id, x.title, x.run_state, x.harness, sessionAgo(sessionLastActive(x))]), state.sessionId, state.pane,
-    state.workspaces, state.workspaceId,
+    state.workspaces, state.workspaceId, exEnabledCount(), state.custOpen,
   ]);
   if (sig === sidebarSig && $("projects").childNodes.length) return;
   if (pointerDown && $("projects").childNodes.length) { afterPointer.add(renderSidebar); return; }
@@ -12823,16 +13080,15 @@ function paintSidebar() {
   const count = (n) => (n ? el("span", { className: "count", textContent: String(n) }) : null);
   const nav = el("div", { className: "nav" });
   nav.append(
-    // Today is not built yet; until it is, it opens All work rather than an
-    // empty page, and says so on hover.
-    Object.assign(navRow("today", "sun", "Today", null, () => navigate({ projectId: null, view: "new", query: "", todayPick: true })),
-      { title: "Today is on its way. For now it opens All work." }),
+    navRow("today", "sun", "Today", count(todayItems().length), () => navigate({ projectId: null, view: "today", query: "" })),
     navRow("inbox", "inbox", "Needs you", waiting ? el("span", { className: "badge hot", textContent: String(waiting) }) : null,
       () => navigate({ projectId: null, view: "inbox", query: "" })),
     navRow("runs", "runs", "Runs", running.length ? el("span", { className: "badge live" }, el("span", { className: "live-dot" }), String(running.length)) : null,
       () => navigate({ projectId: null, view: "runs", query: "" })),
-    navRow("all", "list", "All work", count(openTasks), () => navigate({ projectId: null, view: "new", query: "", todayPick: false })),
-    navRow("memory", "memory", "Memory", count(notes), () => navigate({ projectId: null, view: "graph", query: "", todayPick: false })),
+    navRow("all", "list", "All work", count(openTasks), () => navigate({ projectId: null, view: "new", query: "" })),
+    navRow("memory", "memory", "Memory", count(notes), () => navigate({ projectId: null, view: "memory", query: "" })),
+    navRow("extensions", "puzzle", "Extensions", count(exEnabledCount()), () => navigate({ projectId: null, view: "extensions", query: "" })),
+    navRow("settings", "gear", "Settings", null, () => navigate({ projectId: null, view: "settings", query: "" })),
   );
   box.append(nav, el("div", { className: "side-sep" }));
 
@@ -12932,7 +13188,46 @@ function paintSidebar() {
   const gear = el("button", { className: "btn gear", type: "button", title: state.projectId ? "Settings for this project" : "Settings" }, homeIcon("gear"));
   gear.setAttribute("aria-label", gear.title);
   gear.onclick = () => navigate(state.projectId ? { view: "project" } : { projectId: null, view: "settings", query: "" });
-  foot.append(add, gear);
+  foot.append(customizations(), add, gear);
+}
+
+/**
+ * The bottom of the rail: what the app has been given to work with, counted,
+ * each a doorway to where it is set up. Folded by default so it stays out of
+ * the way of the project list.
+ */
+function customizations() {
+  const open = state.custOpen === undefined ? (state.custOpen = localStorage.getItem("delphi.sidebar.custOpen") === "1") : state.custOpen;
+  const memoryItems = state.projects.reduce((n, p) => n + (p.note_count || 0), 0);
+  const items = [
+    ["Agents", enabledAgents().length, "ai", "runs"],
+    ["Extensions", exEnabledCount(), null, "puzzle", "extensions"],
+    ["Memory", memoryItems, null, "memory", "memory"],
+    ["Workbenches", (state.workspaces || []).length, "projects", "folder"],
+    ["Projects", state.projects.length, "projects", "list"],
+  ];
+  const box = el("div", { className: "cust" });
+  const head = el("button", { className: "cust-head", type: "button", "aria-expanded": String(open) },
+    el("span", { className: "cust-caret", textContent: open ? "\u25BE" : "\u25B8" }), el("span", { textContent: "Customizations" }));
+  head.onclick = () => {
+    state.custOpen = !open;
+    try { localStorage.setItem("delphi.sidebar.custOpen", state.custOpen ? "1" : "0"); } catch {}
+    sidebarSig = null;
+    renderSidebar();
+  };
+  box.append(head);
+  if (open) {
+    for (const [label, n, section, icon, view] of items) {
+      const row = el("button", { className: "cust-row", type: "button" }, el("span", { className: "ico" }, homeIcon(icon)), el("span", { className: "cust-name", textContent: label }), el("span", { className: "count", textContent: String(n) }));
+      row.onclick = () => {
+        $("search").value = "";
+        navigate({ projectId: null, view: view || "settings", query: "" });
+        if (!view) setTimeout(() => { const s = document.getElementById(`sx-${section}`); if (s) s.scrollIntoView(); }, 250);
+      };
+      box.append(row);
+    }
+  }
+  return box;
 }
 
 // ---------------------------------------------------------------------------
@@ -14627,6 +14922,7 @@ async function boot() {
     migratePins(settings).then(() => { state.pinned = readPins(state.settings); renderSidebar(); });
     applyTheme(settings.theme);
     applyMotion(settings.animations !== false);
+    applyLook(settings);
     if (["formatted", "raw"].includes(settings.noteView)) state.noteView = settings.noteView;
   } catch {
     applyTheme("system");
@@ -14636,4 +14932,5 @@ async function boot() {
   refresh();
 }
 
+installShellKeys();
 boot();

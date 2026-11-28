@@ -270,6 +270,20 @@ contextBridge.exposeInMainWorld("delphi", {
   recent: (limit) => call("recent", limit),
   search: (q) => call("search", q),
   stats: () => call("stats"),
+  memory: Object.fromEntries([
+    "status", "overview", "list", "detail", "improve", "verify", "forget", "edit", "bulk", "graph",
+    "jobs", "claim", "submit", "fail", "retry", "consolidate", "lastConsolidate", "revertTuning",
+    "cache", "cacheClear", "cacheSweep", "sweepStale", "auditShow", "auditVerify", "auditExport",
+    "setProfile", "setRedaction", "phrases", "encryption", "integrity", "vacuum", "erase", "footprintsAvailable",
+    "init", "bundleExport", "bundleImport",
+  ].map((name) => [name, (args) => call(`memory:${name}`, args)])),
+  footprints: {
+    list: (args) => call("memory:fp:list", args),
+    get: (id) => call("memory:fp:get", id),
+    verify: (id) => call("memory:fp:verify", id),
+    walk: (id, outcome) => call("memory:fp:walk", id, outcome),
+    forget: (id) => call("memory:fp:forget", id),
+  },
   // Extensions. Every call resolves to the data or throws with the message.
   // See docs/extensions.md for the shapes.
   extensions: {
@@ -304,6 +318,10 @@ contextBridge.exposeInMainWorld("delphi", {
     // checkoutDbIgnored (a path or null), checkoutNoticeDue }. See
     // app:dataInfo in main.js.
     dataInfo: () => call("app:dataInfo"),
+    about: () => call("app:about"),
+    checkUpdate: () => call("app:checkUpdate"),
+    openLogs: () => call("app:openLogs"),
+    doctor: () => call("app:doctor"),
   },
   hide: () => ipcRenderer.send("hide"),
   openExternal: (url) => ipcRenderer.send("open-external", url),

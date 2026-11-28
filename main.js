@@ -97,6 +97,10 @@ let settings = {
   // Follow the system unless told otherwise, which is how the window behaved
   // before the setting existed.
   theme: "system",
+  // How the window is dressed, beyond light and dark. Validated in settings:set.
+  density: "comfortable",
+  accent: "orange",
+  fontSize: "medium",
   // Memory notes are markdown written by agents and read by people, so reading
   // is the default and the source is a switch away.
   noteView: "formatted",
@@ -2144,6 +2148,87 @@ handle("app:dataInfo", () => {
     checkoutNoticeDue: Boolean(ignored) && settings.checkoutNoticeSeen !== ignored,
   };
 });
+// The memory console (memory/console.js). One method per channel, from an
+// allowlist, so the window can call only what the Memory page needs. Profile and
+// redaction changes carry the phrase the person typed and are checked again in
+// memory/admin.js; nothing here supplies a phrase. Anything that writes a file
+// asks through a native dialog, so the window never names a path itself.
+let memoryConsole = null;
+const memoryApi = () => {
+  if (!memoryConsole) {
+    memoryConsole = require("./memory/console").createConsole({ dataDir: paths.DATA_DIR, root: process.cwd() });
+  }
+  return memoryConsole;
+};
+const MEMORY_METHODS = [
+  "status", "overview", "list", "detail", "improve", "verify", "forget", "edit", "bulk", "graph",
+  "jobs", "claim", "submit", "fail", "retry", "consolidate", "lastConsolidate", "revertTuning",
+  "cache", "cacheClear", "cacheSweep", "sweepStale", "auditShow", "auditVerify",
+  "setProfile", "setRedaction", "phrases", "encryption", "integrity", "vacuum", "erase", "footprintsAvailable",
+];
+for (const name of MEMORY_METHODS) handle(`memory:${name}`, (args) => memoryApi()[name](args));
+for (const name of ["list", "get", "verify", "walk", "forget"]) {
+  handle(`memory:fp:${name}`, (a, b) => memoryApi().footprints[name](a, b));
+}
+handle("memory:init", () => { memoryApi().overview(); return memoryApi().status(); });
+handle("memory:auditExport", async (args = {}) => {
+  const out = memoryApi().auditExport({ format: args.format === "csv" ? "csv" : "jsonl", from: args.from, to: args.to });
+  const { canceled, filePath } = await dialog.showSaveDialog(win, {
+    title: "Export the memory audit log",
+    defaultPath: path.join(app.getPath("documents"), `delphi-memory-audit.${out.format}`),
+  });
+  if (canceled || !filePath) return { saved: false, rows: out.rows };
+  fs.writeFileSync(filePath, out.text);
+  return { saved: true, file: filePath, rows: out.rows };
+});
+handle("memory:bundleExport", async ({ project_id } = {}) => {
+  const { canceled, filePath } = await dialog.showSaveDialog(win, {
+    title: "Export a project's memory",
+    defaultPath: path.join(app.getPath("documents"), `project-${project_id}.delphi`),
+    filters: [{ name: "Delphi memory bundle", extensions: ["delphi"] }],
+  });
+  if (canceled || !filePath) return { saved: false };
+  return { saved: true, ...memoryApi().bundleExport({ project_id, out: filePath }) };
+});
+handle("memory:bundleImport", async () => {
+  const { canceled, filePaths } = await dialog.showOpenDialog(win, {
+    title: "Import a memory bundle",
+    properties: ["openFile"],
+    filters: [{ name: "Delphi memory bundle", extensions: ["delphi"] }],
+  });
+  if (canceled || !filePaths.length) return { imported: false };
+  return { imported: true, ...memoryApi().bundleImport({ file: filePaths[0] }) };
+});
+app.on("will-quit", () => { if (memoryConsole) memoryConsole.close(); });
+
+handle("app:about", () => ({
+  version: app.getVersion(),
+  electron: process.versions.electron,
+  node: process.versions.node,
+  platform: `${process.platform} ${process.arch}`,
+  dataDir: path.dirname(db.DB_PATH),
+  logsDir: app.getPath("logs"),
+  update: latestSeen ? { tag: latestSeen.tag_name, url: latestSeen.html_url } : null,
+}));
+handle("app:checkUpdate", async () => {
+  const available = await checkForUpdate({ quiet: true });
+  return { available: !!available, update: latestSeen ? { tag: latestSeen.tag_name, url: latestSeen.html_url } : null };
+});
+handle("app:openLogs", async () => {
+  const dir = app.getPath("logs");
+  fs.mkdirSync(dir, { recursive: true });
+  const failed = await shell.openPath(dir);
+  if (failed) throw new Error(failed);
+  return dir;
+});
+// --check keeps it read-only: doctor must report on the install, not repair it.
+handle("app:doctor", () => new Promise((resolve) => {
+  const bin = app.isPackaged ? path.join(process.resourcesPath, "bin", "delphi") : path.join(__dirname, "bin", "delphi");
+  require("child_process").execFile(process.execPath, [bin, "doctor", "--check"], {
+    env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" }, timeout: 30000, windowsHide: true, maxBuffer: 1 << 20,
+  }, (error, stdout, stderr) => resolve({ ok: !error, code: error && error.code, output: String(stdout || "") + String(stderr || "") }));
+}));
+
 handle("settings:get", () => ({ ...settings, workbenchBranchPrefixDefault: require("./workbench/naming").defaultPrefix() }));
 handle("settings:set", (fields) => {
   if (fields.panelMode !== undefined) {
@@ -2162,6 +2247,9 @@ handle("settings:set", (fields) => {
   const choices = {
     theme: ["system", "light", "dark"],
     noteView: ["formatted", "raw"],
+    density: ["comfortable", "compact"],
+    accent: ["orange", "blue", "green", "violet", "rose"],
+    fontSize: ["small", "medium", "large"],
   };
   for (const [key, allowed] of Object.entries(choices)) {
     if (fields[key] !== undefined) {
