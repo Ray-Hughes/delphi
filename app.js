@@ -654,10 +654,13 @@ let lastRenderedPosition = null;
 // ---------------------------------------------------------------------------
 
 /** Current position, as the thing Back restores. */
-const position = () => ({ projectId: state.projectId, view: state.view, query: state.query });
+// todayPick is part of it because Today and All work share a view: without it a move
+// between them looks like staying put, so navigate() skips the repaint and Back
+// cannot return to the one you left.
+const position = () => ({ projectId: state.projectId, view: state.view, query: state.query, todayPick: state.todayPick });
 
 const samePosition = (a, b) =>
-  a.projectId === b.projectId && a.view === b.view && a.query === b.query;
+  a.projectId === b.projectId && a.view === b.view && a.query === b.query && a.todayPick === b.todayPick;
 
 /**
  * Moves to a new position, remembering the old one.
@@ -724,6 +727,7 @@ function goBack() {
   state.projectId = previous.projectId;
   state.view = previous.view;
   state.query = previous.query;
+  state.todayPick = previous.todayPick;
   $("search").value = previous.query || "";
   refresh();
   return true;
@@ -1211,6 +1215,9 @@ function render() {
   } else if (state.view === "inbox") {
     $("title").textContent = "Needs you";
     $("subtitle").textContent = "What waits on you, across all projects: agents paused until you answer, finished runs to review, and proposals about where an item belongs. Answering here clears it everywhere.";
+  } else if (state.todayPick) {
+    $("title").textContent = "Today";
+    $("subtitle").textContent = "Today is on its way. Until it is, this is everything open, across every project";
   } else {
     $("title").textContent = "All work";
     $("subtitle").textContent = "Everything open, across every project";
