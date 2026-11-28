@@ -61,6 +61,22 @@ For how to work on delphi itself, see `CLAUDE.md`.
 | `workbench_status` | Whether a Workbench has unsaved changes, unshared commits, or is behind |
 | `workbench_finish` | Put a Workbench away once its work is committed and pushed |
 | `workbench_list` | The live Workbenches, with their status in words |
+| `memory_remember` | Store a durable fact, decision or convention (text, optional anchors to a file, commit, lockfile, task status). Secrets are redacted; protected data is refused |
+| `memory_recall` | Find memories by `keyword`, `vector`, `graph` or `hybrid`; the answer says the mode actually used. Stale ones only with `include_stale` |
+| `memory_improve` | Replace a memory with a corrected one. The old one is superseded and never acted on |
+| `memory_forget` | Delete a memory or a filtered set for good. Needs `approved_by_user: true`, so ask the person first |
+| `memory_verify` | Re-check a memory or a project's: fresh, stale or updated (a renamed file git can follow is repointed) |
+| `memory_feedback` | Say whether a recalled memory was helpful, used, wrong or outdated |
+| `memory_context` | A ranked brief for a task: verified memories, stale ones flagged, and pending curation jobs |
+| `cache_put` / `cache_get` / `cache_clear` | Short-lived scratch values for this session. Not memory, never searched |
+| `curation_next` / `curation_submit` / `curation_status` | Claim a queued job (such as entity extraction), submit its structured result, see the counts |
+
+The memory tools have the same arguments from the shell: `delphi mem <verb>`
+(`remember`, `recall`, `improve`, `forget`, `verify`, `feedback`, `context`,
+`cache-put`, `cache-get`, `cache-clear`, `curation-next`, `curation-submit`,
+`curation-status`), with JSON out. Writes are attributed to `DELPHI_ACTOR`. The
+network profile and the redaction level change with `delphi mem profile` and
+`delphi mem redaction` only, never through a tool.
 
 There is no tool to discard a Workbench, on purpose. See Safety.
 

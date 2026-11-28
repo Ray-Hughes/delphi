@@ -114,6 +114,13 @@ const HELP = {
     "Uses the harness from Delphi's settings; DELPHI_CHAT_AGENT names a different binary.",
   ],
   "shell-init": ["delphi shell-init [bash|zsh]", "Print a work function for your shell that really changes folder. Use: eval \"$(delphi shell-init)\""],
+  mem: [
+    "delphi mem <verb> [args]",
+    "Verbs: remember recall improve forget verify feedback context cache-put cache-get cache-clear curation-next curation-submit curation-status.",
+    "The memory bank, as JSON, with the same arguments as the MCP tools (delphi mem help <verb> lists them). Writes are attributed to DELPHI_ACTOR.",
+    "forget needs --yes and is refused in an agent's session. delphi mem config shows the settings; delphi mem profile and redaction change",
+    "the network profile and redaction level, here only, with a typed --confirm phrase.",
+  ],
   doctor: [
     "delphi doctor [--path] [--json]",
     "Which database Delphi is using, its id, whether the app is running against it, and whether this command,",
@@ -1322,6 +1329,22 @@ async function main(argv) {
     try {
       process.stdout.write(shellInit(args[0]));
       return 0;
+    } catch (error) {
+      process.stderr.write(`delphi: ${error.message}\n`);
+      return 1;
+    }
+  }
+  // Takes its own arguments (the memory tools' names, not the Sheet's flags), so
+  // it is handled before parseArgs gets to them.
+  if (command === "mem") {
+    const mem = require("../memory/cli");
+    try {
+      return await mem.run(args, {
+        connect: () => connect({ timeoutMs: 120000 }),
+        bundleDir: () => require("../memory/store").defaultBundleDir(locate.resolve().dataDir),
+        out: (text) => process.stdout.write(text),
+        pretty: tty,
+      });
     } catch (error) {
       process.stderr.write(`delphi: ${error.message}\n`);
       return 1;

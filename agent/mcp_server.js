@@ -2629,6 +2629,66 @@ const TOOLS = {
   },
 };
 
+// --- The memory bank --------------------------------------------------------
+//
+// A separate database in its own bundle folder (memory/store.js), opened on first
+// use. It needs node:sqlite in this process whichever route the tracker took: a
+// bank open is one connection with transactions, which the sqlite3 binary route
+// cannot give. A Node without it gets an answer that says so rather than a stack.
+//
+// The tools come from memory/api.js, the same table `delphi mem` is built from.
+// Arguments are picked from the schema, so nothing the schema does not name (an
+// agent field, a source) reaches the bank. The writer is always ACTOR, from
+// DELPHI_ACTOR. The profile and the redaction level are not arguments of any tool;
+// naming one is an error, and memory/admin.js, which changes them, is not
+// required from here.
+const memoryApi = require("../memory/api");
+const MEMORY_METHODS = {
+  memory_remember: "remember", memory_recall: "recall", memory_improve: "improve", memory_forget: "forget",
+  memory_verify: "verify", memory_feedback: "feedback", cache_put: "cachePut", cache_get: "cacheGet",
+  cache_clear: "cacheClear", memory_context: "context", curation_next: "curationNext",
+  curation_submit: "curationSubmit", curation_status: "curationStatus",
+};
+let MEMORY_BANK = null;
+function memoryBank() {
+  if (MEMORY_BANK) return MEMORY_BANK;
+  const { openMemoryBank } = require("../memory/bank");
+  const { defaultBundleDir } = require("../memory/store");
+  try { require("node:sqlite"); } catch {
+    throw new Error(`The memory bank needs a Node with node:sqlite (Node 22.5 or newer, or the Delphi app's own runtime); this server is running on Node ${process.version}.`);
+  }
+  const bank = openMemoryBank(defaultBundleDir(RESOLVED.dataDir), {
+    actor: ACTOR,
+    root: process.cwd(),
+    sessionId: () => WHO.session_id,
+    resolvers: {
+      taskStatus: (id) => (sql("SELECT status FROM tasks WHERE id = :p1", [id])[0] || {}).status ?? null,
+      task: (id) => sql("SELECT id, project_id FROM tasks WHERE id = :p1", [id])[0] || null,
+    },
+  });
+  // The tracker's notes become memories once; the flag in the bank makes it a no-op after.
+  try { bank.store.importLegacy(DB); } catch (error) { process.stderr.write(`delphi: legacy notes were not imported: ${error.message}\n`); }
+  return (MEMORY_BANK = bank);
+}
+
+for (const entry of memoryApi.VERBS) {
+  TOOLS[entry.tool] = {
+    description: entry.description,
+    schema: memoryApi.inputSchema(entry),
+    run: async (a) => {
+      const { FORBIDDEN_ARGS } = require("../memory/bank");
+      const args = {};
+      for (const key of Object.keys(entry.properties)) if (a[key] !== undefined) args[key] = a[key];
+      for (const key of FORBIDDEN_ARGS) if (a[key] !== undefined) args[key] = a[key];
+      // Connectors never delete on their own; the person says so, or uses the command line.
+      if (entry.tool === "memory_forget" && a.approved_by_user !== true) {
+        throw new Error("memory_forget deletes for good, and an agent does not decide that. Ask the person; once they say yes, call it again with approved_by_user: true. To fix a wrong memory use memory_improve instead.");
+      }
+      return memoryBank()[MEMORY_METHODS[entry.tool]](args);
+    },
+  };
+}
+
 // Recall for the memory tools. The query embedding comes from Ollama when it
 // answers inside a short timeout (embeddings.js embedQuery); the stored vectors
 // are read through sql like everything else, so semantic ranking works on both
