@@ -704,6 +704,7 @@ function navigate(next) {
   if (samePosition(from, to)) return Promise.resolve();
 
   state.history.push(from);
+  state.future = [];
   if (state.history.length > 50) state.history.shift();
   // The repaint is handed back so a caller can wait for it. The menu needs that:
   // the composer it wants to put the cursor in is created by the render and does
@@ -734,6 +735,7 @@ function showTasks(filter) {
 function goBack() {
   const previous = state.history.pop();
   if (!previous) return false;
+  (state.future = state.future || []).push(position());
   state.projectId = previous.projectId;
   state.view = previous.view;
   state.query = previous.query;
@@ -743,6 +745,17 @@ function goBack() {
 }
 
 
+function goForward() {
+  const next = (state.future || []).pop();
+  if (!next) return false;
+  state.history.push(position());
+  state.projectId = next.projectId;
+  state.view = next.view;
+  state.query = next.query;
+  $("search").value = next.query || "";
+  refresh();
+  return true;
+}
 
 // The words for an agent, as the person picked it. Null is Delphi's own chat,
 // which drives no CLI and so has no harness row to borrow a label from.
@@ -14872,4 +14885,5 @@ async function boot() {
   refresh();
 }
 
+installShellKeys();
 boot();

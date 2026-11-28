@@ -3802,6 +3802,38 @@
   .mc-fp-path .grass { fill: none; stroke: var(--good); stroke-width: 1.3; stroke-linecap: round; opacity: .8; }
   .mc-wear { height: 5px; background: var(--raised); border-radius: 9px; }
   .mc-wear i { display: block; height: 100%; border-radius: 9px; background: linear-gradient(90deg, var(--good), var(--accent)); }
+
+  /* Shell layer: palette, shortcut sheet, key caps ------------------------- */
+  .kbds { display: inline-flex; gap: 3px; align-items: center; }
+  kbd {
+    font: 11px/1 var(--mono); padding: 3px 6px; border-radius: 5px;
+    background: var(--raised); border: 1px solid var(--line); color: var(--ink-dim);
+    border-bottom-width: 2px;
+  }
+  .overlay:has(.cmdk) { align-items: start; padding-top: 12vh; }
+  .ask.cmdk { width: min(620px, 100%); padding: 0; gap: 0; overflow: hidden; animation: cmdk-in 140ms ease; }
+  @keyframes cmdk-in { from { opacity: 0; transform: translateY(-6px) scale(.985); } to { opacity: 1; transform: none; } }
+  .cmdk-bar { display: flex; align-items: center; gap: var(--s3); padding: 0 var(--s4); border-bottom: 1px solid var(--line); }
+  .cmdk-glyph { color: var(--ink-faint); font-size: 18px; }
+  .cmdk-input { flex: 1; border: 0; outline: 0; background: transparent; color: var(--ink); font: inherit; font-size: 15px; padding: 14px 0; }
+  .cmdk-list { max-height: min(52vh, 420px); overflow: auto; padding: var(--s2); }
+  .cmdk-group { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-faint); padding: var(--s2) var(--s3) 2px; }
+  .cmdk-row { display: flex; align-items: center; gap: var(--s3); padding: 7px var(--s3); border-radius: var(--r-sm); cursor: pointer; }
+  .cmdk-row.on { background: var(--accent-soft); }
+  .cmdk-row .ico { width: 16px; height: 16px; display: grid; place-items: center; color: var(--ink-dim); }
+  .cmdk-row .ico svg { width: 15px; height: 15px; }
+  .cmdk-row .dot { width: 9px; height: 9px; border-radius: 50%; margin: 0 3px; }
+  .cmdk-label { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cmdk-hint, .cmdk-kind { font-size: 11.5px; color: var(--ink-faint); white-space: nowrap; }
+  .cmdk .grow, .cmdk-foot .grow { flex: 1; }
+  .cmdk-none { padding: var(--s5); text-align: center; color: var(--ink-faint); }
+  .cmdk-foot { display: flex; gap: var(--s4); align-items: center; padding: var(--s2) var(--s4); border-top: 1px solid var(--line); font-size: 11.5px; color: var(--ink-faint); }
+  .ask.keys-sheet { width: min(760px, 100%); }
+  .keys-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: var(--s5); }
+  .keys-grid h4 { margin: 0 0 var(--s2); font-size: 12px; color: var(--ink-dim); text-transform: uppercase; letter-spacing: .05em; }
+  .keys-row { display: flex; justify-content: space-between; align-items: center; gap: var(--s3); padding: 5px 0; font-size: 13px; border-bottom: 1px solid var(--line-soft); }
+  @media (prefers-reduced-motion: reduce) { .ask.cmdk { animation: none; } }
+  :root[data-motion="off"] .ask.cmdk { animation: none; }
 </style>
 
 </head>
@@ -3852,6 +3884,7 @@
   <!-- Before app.js, which reads window.delphiTime at load. Its own file so
        tools/time_test.js can require the same code under Node. -->
   <script src="timefmt.js"></script>
+  <script src="shell-ui.js"></script>
   <script src="memory-ui.js"></script>
   <script src="app.js"></script>
 </body>
