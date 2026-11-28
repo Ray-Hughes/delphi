@@ -6,6 +6,9 @@
 const IS_MAC = /Mac|iPhone|iPad/.test(navigator.platform || "");
 const MOD = IS_MAC ? "\u2318" : "Ctrl";
 
+// Node.append writes the word "null" for a null child; el() skips it. This is el() for an existing node.
+const put = (node, ...kids) => { for (const k of kids.flat()) if (k != null) node.append(k); return node; };
+
 const kbd = (...keys) => el("span", { className: "kbds" }, ...keys.map((k) => el("kbd", { textContent: k })));
 
 // Palette --------------------------------------------------------------------
@@ -111,7 +114,7 @@ function openPalette(seed = "") {
       if (!q && e.kind !== last) { list.append(el("div", { className: "cmdk-group", textContent: e.kind })); last = e.kind; }
       const row = el("div", { className: "cmdk-row" + (i === at ? " on" : ""), role: "option" });
       row.setAttribute("aria-selected", String(i === at));
-      row.append(e.dot ? el("span", { className: "dot", style: `background:${safeColour(e.dot)}` }) : el("span", { className: "ico" }, e.icon ? homeIcon(e.icon) : null),
+      put(row, e.dot ? el("span", { className: "dot", style: `background:${safeColour(e.dot)}` }) : el("span", { className: "ico" }, e.icon ? homeIcon(e.icon) : null),
         el("span", { className: "cmdk-label", textContent: e.label }),
         e.hint ? el("span", { className: "cmdk-hint", textContent: e.hint }) : null,
         el("span", { className: "grow" }),

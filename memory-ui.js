@@ -532,7 +532,7 @@ async function paintGraph(pane, repaint) {
       return;
     }
     const p = pts[idx.get(id)];
-    side.append(el("h4", { textContent: p.n.label }), mcChip(p.n.kind === "item" ? p.n.type : p.n.kind), p.n.status === "stale" ? mcChip("stale", "warn") : null);
+    side.append(el("h4", { textContent: p.n.label }), mcChip(p.n.kind === "item" ? p.n.type : p.n.kind)); if (p.n.status === "stale") side.append(mcChip("stale", "warn"));
     side.append(el("p", { className: "mc-hint", textContent: `${near.size - 1} connected` }));
     const list = el("div", { className: "mc-list" });
     for (const l of links) {

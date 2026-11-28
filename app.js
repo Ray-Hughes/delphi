@@ -1304,6 +1304,7 @@ function render() {
     inbox: renderInbox,
     today: renderToday,
     memory: renderMemoryPage,
+    extensions: renderExtensionsPage,
   })[state.view];
 
   // Several views are async. Without this, a throw inside one leaves an empty
@@ -7701,6 +7702,7 @@ function duration(ms) {
 // acceptable for these and nowhere near an entry's text.
 const TS_ICONS = {
   plus: '<path d="M12 5v14M5 12h14"/>',
+  puzzle: '<path d="M10 4a2 2 0 1 1 4 0v1h4a1 1 0 0 1 1 1v4h-1a2 2 0 1 0 0 4h1v4a1 1 0 0 1-1 1h-4v-1a2 2 0 1 0-4 0v1H6a1 1 0 0 1-1-1v-4h1a2 2 0 1 0 0-4H5V6a1 1 0 0 1 1-1h4z"/>',
   minus: '<path d="M5 12h14"/>',
   file: '<path d="M4 7a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/>',
   copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/>',
@@ -10211,12 +10213,13 @@ async function openTaskSheet(taskId) {
 
 // The places that are not a project and have no tabs of their own.
 // Each is a destination in the sidebar with its own header, never a tab of All work.
-const HOME_VIEWS = ["today", "inbox", "runs", "memory", "settings"];
+const HOME_VIEWS = ["today", "inbox", "runs", "memory", "extensions", "settings"];
 const HOME_PAGES = {
   today: ["Today", "What is due, what needs you, what changed, and what your agents are doing"],
   inbox: ["Needs you", "What waits on you, across all projects: agents paused until you answer, finished runs to review, and proposals about where an item belongs. Answering here clears it everywhere."],
   runs: ["Runs", "Agents working for you, across every project. Each run has its own Workbench and its own live Sheet; open one to watch it."],
   memory: ["Memory", "What Delphi and your agents remember: the notes you keep, the bank agents write to, and how they connect"],
+  extensions: ["Extensions", "What is installed and on, the library, and what each extension is allowed to do"],
   settings: ["Settings", "How Delphi looks, which agents it may run, where it keeps things and what it is allowed to do"],
 };
 const RUN_OPEN = ["queued", "needs_approval", "running", "waiting_on_human"];
@@ -10484,6 +10487,7 @@ const HOME_ICONS = {
   memory: '<path d="M12 3a6 6 0 0 0-4 10.5V17h8v-3.5A6 6 0 0 0 12 3z"/><path d="M9 21h6"/>',
   folder: '<path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2.5h8.5A1.5 1.5 0 0 1 21 9v9.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
+  puzzle: '<path d="M10 4a2 2 0 1 1 4 0v1h4a1 1 0 0 1 1 1v4h-1a2 2 0 1 0 0 4h1v4a1 1 0 0 1-1 1h-4v-1a2 2 0 1 0-4 0v1H6a1 1 0 0 1-1-1v-4h1a2 2 0 1 0 0-4H5V6a1 1 0 0 1 1-1h4z"/>',
   gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
   stop: '<rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" stroke="none"/>',
   open: '<path d="M14 4h6v6M20 4l-8 8M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
@@ -13033,7 +13037,7 @@ function renderSidebar() {
     state.projects, state.pinned, state.hidden, state.sessionsAllFor, state.archivedOpenFor, (state.archivedSessions || []).map((x) => [x.id, x.title]), state.harnesses.map((h) => h.label), !!state.restOpen, state.projectId, state.view, state.query, sidebarPlace(),
     state.runs.map((r) => [r.project_id, r.state]), needsYouTotal(),
     [...late], [...touched], (state.sessions || []).map((x) => [x.id, x.title, x.run_state, x.harness, sessionAgo(sessionLastActive(x))]), state.sessionId, state.pane,
-    state.workspaces, state.workspaceId,
+    state.workspaces, state.workspaceId, exEnabledCount(),
   ]);
   if (sig === sidebarSig && $("projects").childNodes.length) return;
   if (pointerDown && $("projects").childNodes.length) { afterPointer.add(renderSidebar); return; }
@@ -13080,6 +13084,7 @@ function paintSidebar() {
       () => navigate({ projectId: null, view: "runs", query: "" })),
     navRow("all", "list", "All work", count(openTasks), () => navigate({ projectId: null, view: "new", query: "" })),
     navRow("memory", "memory", "Memory", count(notes), () => navigate({ projectId: null, view: "memory", query: "" })),
+    navRow("extensions", "puzzle", "Extensions", count(exEnabledCount()), () => navigate({ projectId: null, view: "extensions", query: "" })),
     navRow("settings", "gear", "Settings", null, () => navigate({ projectId: null, view: "settings", query: "" })),
   );
   box.append(nav, el("div", { className: "side-sep" }));

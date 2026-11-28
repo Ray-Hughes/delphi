@@ -32,6 +32,7 @@ module.exports = {
     "timefmt.js",
     "memory-ui.js",
     "shell-ui.js",
+    "extensions-ui.js",
     "index.html",
     "db.js",
     "paths.js",

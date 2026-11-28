@@ -3834,6 +3834,47 @@
   .keys-row { display: flex; justify-content: space-between; align-items: center; gap: var(--s3); padding: 5px 0; font-size: 13px; border-bottom: 1px solid var(--line-soft); }
   @media (prefers-reduced-motion: reduce) { .ask.cmdk { animation: none; } }
   :root[data-motion="off"] .ask.cmdk { animation: none; }
+  /* Extensions page ----------------------------------------------------------- */
+  .ex-page { display: flex; flex-direction: column; gap: var(--s4); padding: var(--s5); }
+  .ex-head, .ex-bar { display: flex; align-items: center; gap: var(--s3); }
+  .ex-head .grow { flex: 1; }
+  .ex-bar .field { flex: 1; max-width: 420px; }
+  .ex-tabs { display: inline-flex; gap: 2px; padding: 3px; background: var(--raised); border: 1px solid var(--line); border-radius: var(--r); }
+  .ex-tab { border: 0; background: transparent; color: var(--ink-dim); font: inherit; padding: 5px 14px; border-radius: var(--r-sm); cursor: pointer; display: inline-flex; gap: 6px; align-items: center; }
+  .ex-tab.on { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.15); }
+  .ex-tab .count { font-size: 11px; color: var(--ink-faint); }
+  .ex-lede { margin: 0; color: var(--ink-dim); max-width: 70ch; }
+  .ex-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: var(--s4); align-items: start; }
+  .ex-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); padding: var(--s4); display: flex; flex-direction: column; gap: var(--s3); transition: border-color 160ms ease, transform 160ms ease; }
+  .ex-card:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+  .ex-card.on { border-left: 3px solid var(--accent); }
+  .ex-card header { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s3); }
+  .ex-title h3 { margin: 0; font-size: 14.5px; }
+  .ex-desc { margin: 0; color: var(--ink-dim); font-size: 13px; }
+  .ex-chips, .ex-perms { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .ex-perm { font: 11px var(--mono); padding: 2px 7px; border-radius: 999px; border: 1px dashed var(--line); color: var(--ink-dim); }
+  .ex-perm.granted { border-style: solid; color: var(--ink); background: var(--accent-soft); }
+  .ex-reason { font-size: 12.5px; color: var(--warn); }
+  .ex-switch { width: 38px; height: 22px; border-radius: 999px; border: 1px solid var(--line); background: var(--raised); padding: 2px; cursor: pointer; flex: none; transition: background 160ms ease; }
+  .ex-switch i { display: block; width: 16px; height: 16px; border-radius: 50%; background: var(--ink-faint); transition: transform 160ms ease, background 160ms ease; }
+  .ex-switch.on { background: var(--accent-soft); border-color: var(--accent); }
+  .ex-switch.on i { transform: translateX(16px); background: var(--accent); }
+  .ex-switch:disabled { opacity: .5; cursor: not-allowed; }
+  .ex-switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .ex-log { margin: 0; font: 12px/1.5 var(--mono); white-space: pre-wrap; word-break: break-word; background: var(--raised); padding: var(--s3); border-radius: var(--r); max-height: 70vh; overflow: auto; }
+  .ex-set { display: flex; justify-content: space-between; align-items: center; gap: var(--s3); padding: var(--s3) 0; border-bottom: 1px solid var(--line-soft); }
+  .ex-keep { display: flex; align-items: center; gap: var(--s2); font-size: 13px; }
+  .ask.ex-confirm { width: min(520px, 100%); }
+  .ex-confirm h4 { margin: var(--s2) 0 0; font-size: 12px; color: var(--ink-dim); text-transform: uppercase; letter-spacing: .05em; }
+  .ex-sha { display: flex; align-items: center; gap: var(--s3); }
+  .ex-plist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+  .ex-plist li { display: grid; grid-template-columns: auto 1fr auto; gap: var(--s3); align-items: center; font-size: 13px; padding: 6px 8px; border-radius: var(--r-sm); background: var(--raised); }
+  .ex-plist li.new { outline: 1px solid var(--warn); }
+  .ex-skel { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: var(--s4); }
+  .skel { height: 120px; border-radius: var(--r-lg); background: linear-gradient(100deg, var(--raised) 30%, var(--surface) 50%, var(--raised) 70%); background-size: 200% 100%; animation: skel 1.2s linear infinite; }
+  @keyframes skel { to { background-position: -200% 0; } }
+  @media (prefers-reduced-motion: reduce) { .skel { animation: none; } .ex-switch, .ex-switch i, .ex-card { transition: none; } }
+  :root[data-motion="off"] .skel { animation: none; }
 </style>
 
 </head>
@@ -3886,6 +3927,7 @@
   <script src="timefmt.js"></script>
   <script src="shell-ui.js"></script>
   <script src="memory-ui.js"></script>
+  <script src="extensions-ui.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
