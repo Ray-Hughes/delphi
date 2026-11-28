@@ -35,7 +35,8 @@ const INTERNAL_RULES = [
   // A URL to an internal host, an IP, or a bare single-label name like http://jenkins/.
   ["internal_url", new RegExp(`\\bhttps?://(?:[^\\s/@]+@)?(?:${IPV4}|[a-z0-9-]+(?:\\.[a-z0-9-]+)*\\.${INTERNAL_TLD}|[a-z0-9-]+(?![a-z0-9.-]))(?::\\d+)?(?:[/?#]\\S*)?`, "gi")],
   ["internal_host", new RegExp(`\\b[a-z0-9-]+(?:\\.[a-z0-9-]+)*\\.${INTERNAL_TLD}\\b`, "gi")],
-  ["ip_address", new RegExp(`\\b${IPV4}\\b`, "g")],
+  // "v1.2.3.4" and "version 1.2.3.4" are release numbers, not addresses.
+  ["ip_address", new RegExp(`(?<!\\b(?:v|ver|version)\\.?\\s*)\\b${IPV4}\\b`, "gi")],
 ];
 
 // Veteran and personal data: [rule, what to call it in a refusal, pattern].

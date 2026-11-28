@@ -29,6 +29,9 @@ const DEFAULTS = {
   embedding: { provider: "none", model: "", dims: 0 },
   dedupe: { threshold: 0.92 },
   recall: { half_life_days: 90 },
+  // Confidence halves for every half_life_days since a memory was last confirmed
+  // (written, verified, or used); under stale_below it comes back flagged stale.
+  decay: { half_life_days: 365, stale_below: 0.25 },
   weights: { semantic: 0.55, keyword: 0.15, recency: 0.10, confidence: 0.10, feedback: 0.10 },
   curation: { queue_entity_extraction: true },
   cache: { ttl_seconds: 3600 },

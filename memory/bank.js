@@ -9,7 +9,6 @@
 // handed to openMemoryBank; with neither, remember stores text and FTS and recall
 // is keyword search, and that is a complete, supported mode, not a degraded one.
 
-const crypto = require("crypto");
 const fs = require("fs");
 const path = require("path");
 const { openMemoryStore, ulid } = require("./store");
@@ -17,8 +16,12 @@ const schema = require("./schema");
 const configs = require("./config");
 const { redact } = require("./redact");
 const { chunk, embedderFor } = require("./text");
-const { extractEntities } = require("./entities");
+const { extractEntities, linkEntity } = require("./entities");
 const { recall } = require("./recall");
+const { createChecker } = require("./anchors");
+const { makeLifecycle } = require("./lifecycle");
+const { makeCuration, makeCache } = require("./curation");
+const { buildContext } = require("./context");
 
 const FORBIDDEN_ARGS = ["profile", "redaction", "redaction_level", "config", "network"];
 const MAX_FILE_BYTES = 1024 * 1024;
@@ -48,17 +51,27 @@ function refuseSettings(args) {
   }
 }
 
-const entityId = (kind, name, projectId) =>
-  "ent_" + crypto.createHash("sha1").update(`${kind}\0${name.toLowerCase()}\0${projectId ?? ""}`).digest("hex").slice(0, 16);
-
 /**
  * @param {string} dir the bundle folder
- * @param {{embedder?: object, now?: () => number}} [options] embedder overrides delphi.toml (a test, or a provider the caller owns)
+ * @param {object} [options]
+ * @param {object} [options.embedder] overrides delphi.toml (a test, or a provider the caller owns)
+ * @param {() => number} [options.now]
+ * @param {string} [options.actor] who every write is recorded as; the MCP server passes DELPHI_ACTOR
+ * @param {string} [options.root] what relative anchor paths are relative to
+ * @param {{taskStatus?: Function, task?: Function, urlEtag?: Function}} [options.resolvers] lookups the bank cannot do itself
+ * @param {() => string} [options.sessionId]
  */
 function openMemoryBank(dir, options = {}) {
   const store = openMemoryStore(dir);
   const watch = configs.watchConfig(store.dir);
   const now = options.now || Date.now;
+  const resolvers = options.resolvers || {};
+  // Taken from the server, never from a call: an agent cannot write as someone else.
+  const actor = () => options.actor || process.env.DELPHI_ACTOR || "agent";
+  const checker = createChecker({ root: options.root || process.cwd(), resolvers, now });
+  const life = makeLifecycle({ store, getConfig: () => watch.get(), checker, now, actor });
+  const curation = makeCuration({ store, getConfig: () => watch.get(), now, actor });
+  const cache = makeCache({ store, getConfig: () => watch.get(), now, sessionId: options.sessionId || (() => null) });
 
   // The VA protected profile takes only embedders that cannot reach a network.
   function currentEmbedder(cfg) {
@@ -79,25 +92,41 @@ function openMemoryBank(dir, options = {}) {
     }
   }
 
-  function linkEntity(itemId, projectId, entity, createdAt) {
-    const id = entityId(entity.kind, entity.name, projectId);
-    store.db.prepare("INSERT OR IGNORE INTO memory_entities (id, name, kind, project_id) VALUES (?, ?, ?, ?)")
-      .run(id, entity.name, entity.kind, projectId);
-    store.db.prepare("INSERT INTO memory_edges (src, dst, rel, created_at) VALUES (?, ?, 'mentions', ?)").run(itemId, id, createdAt);
-  }
-
   const edge = (src, dst, rel, at) =>
     store.db.prepare("INSERT INTO memory_edges (src, dst, rel, created_at) VALUES (?, ?, ?, ?)").run(src, dst, rel, at);
 
+  // An anchor is fingerprinted now unless the caller supplied the value it saw.
+  async function prepareAnchors(list, cfg) {
+    const out = [];
+    for (const a of list || []) {
+      if (!a || typeof a !== "object") throw new Error("each anchor is {kind, target, fingerprint?}");
+      if (!schema.ANCHOR_KINDS.includes(a.kind)) throw new Error(`anchor kind must be one of ${schema.ANCHOR_KINDS.join(", ")}`);
+      if (typeof a.target !== "string" || !a.target) throw new Error("anchor target is required");
+      if (a.kind === "url_etag" && cfg.profile === "va_protected") {
+        const err = new MemoryRefusal({ rule: "url_anchor", message: "Refused: url_etag anchors need the network, which the VA protected profile disables. Anchor to a file, commit, lockfile or task instead." });
+        throw err;
+      }
+      const target = a.kind === "file_hash" || a.kind === "lockfile" || a.kind === "git_commit" ? checker.locate(a.target) : a.target;
+      const fingerprint = a.fingerprint ? String(a.fingerprint) : await checker.fingerprint({ kind: a.kind, target });
+      out.push({ kind: a.kind, target, fingerprint });
+    }
+    return out;
+  }
+
   async function remember(args = {}) {
     refuseSettings(args);
+    return rememberCore(args, {});
+  }
+
+  // internal: {dedupe: false, supersedes: item, reason, source, modality} for memory_improve.
+  async function rememberCore(args, internal) {
     const cfg = watch.get();
     if (args.type !== undefined && !schema.TYPES.includes(args.type)) throw new Error(`type must be one of ${schema.TYPES.join(", ")}`);
     const type = args.type || "fact";
 
     let content = args.content;
-    let modality = "text";
-    let source = args.source || "remember";
+    let modality = internal.modality || "text";
+    let source = internal.source || "remember";
     let sourceRef = null;
     if (content === undefined && args.file) {
       const file = path.resolve(args.file);
@@ -123,10 +152,17 @@ function openMemoryBank(dir, options = {}) {
     }
 
     const t = new Date(now()).toISOString();
-    const projectId = args.project_id === undefined || args.project_id === null ? null : String(args.project_id);
     const taskId = args.task_id === undefined || args.task_id === null ? null : String(args.task_id);
+    let projectId = args.project_id === undefined || args.project_id === null ? null : String(args.project_id);
+    // A task knows its project, so a memory written for a task is found by the project too.
+    if (projectId === null && taskId !== null && resolvers.task) {
+      const task = await resolvers.task(taskId);
+      if (task && task.project_id !== null && task.project_id !== undefined) projectId = String(task.project_id);
+    }
+    const anchors = await prepareAnchors(args.anchors, cfg);
     const validUntil = args.ttl ? new Date(now() + Number(args.ttl) * 1000).toISOString() : null;
     const threshold = cfg.dedupe.threshold;
+    const supersedes = internal.supersedes || null;
 
     return store.transaction(() => {
       if (embedder && vectors) trackModel(embedder);
@@ -137,14 +173,14 @@ function openMemoryBank(dir, options = {}) {
       pieces.forEach((piece, i) => {
         const vec = vectors ? vectors[i] : null;
         let existing = null;
-        if (vec) {
+        if (vec && !supersedes) {
           for (const hit of store.vectors.search(vec, 5, { model: embedder.name })) {
             if (hit.score <= threshold) break;
             const row = store.getItem(hit.itemId);
             if (row && row.status === "active" && (row.project_id ?? null) === projectId) { existing = row; break; }
           }
         }
-        if (!existing) {
+        if (!existing && !supersedes) {
           existing = store.db.prepare("SELECT * FROM memory_items WHERE status = 'active' AND project_id IS ? AND content = ? LIMIT 1").get(projectId, piece) || null;
         }
         if (existing) {
@@ -156,18 +192,18 @@ function openMemoryBank(dir, options = {}) {
           return;
         }
         const id = store.insertItem({
-          type, modality, content: piece, project_id: projectId, task_id: taskId, agent: args.agent || "unknown",
+          type, modality, content: piece, project_id: projectId, task_id: taskId, agent: actor(),
           confidence: args.confidence, created_at: t, valid_until: validUntil, status: "active",
           sensitivity: args.sensitivity,
         });
-        store.addProvenance(id, { source, source_ref: sourceRef, captured_at: t });
-        for (const anchor of args.anchors || []) store.addAnchor(id, anchor);
+        store.addProvenance(id, { source, source_ref: sourceRef || internal.sourceRef || null, captured_at: t });
+        for (const anchor of anchors) store.addAnchor(id, anchor);
         if (vec) store.vectors.upsert(id, vec, embedder.name);
         if (projectId) edge(id, `project:${projectId}`, "in_project", t);
         if (taskId) edge(id, `task:${taskId}`, "about_task", t);
         if (previous) edge(previous, id, "next", t);
         for (const entity of extractEntities(piece)) {
-          linkEntity(id, projectId, entity, t);
+          linkEntity(store, id, projectId, entity, t);
           if (!entities.some((e) => e.kind === entity.kind && e.name === entity.name)) entities.push(entity);
         }
         if (cfg.curation.queue_entity_extraction) {
@@ -178,6 +214,11 @@ function openMemoryBank(dir, options = {}) {
         results.push({ id, deduped: false });
         previous = id;
       });
+      if (supersedes) {
+        // Old is marked, never edited: it keeps what it said and points to what replaced it.
+        store.db.prepare("UPDATE memory_items SET status = 'superseded', superseded_by = ? WHERE id = ?").run(results[0].id, supersedes.id);
+        edge(results[0].id, supersedes.id, "supersedes", t);
+      }
       return {
         id: results[0].id,
         items: results,
@@ -185,21 +226,69 @@ function openMemoryBank(dir, options = {}) {
         redactions: verdict.redactions,
         embedded: !!vectors,
         curation_jobs_queued: jobs,
+        anchors: anchors.length,
       };
     });
+  }
+
+  async function improve(args = {}) {
+    refuseSettings(args);
+    const cfg = watch.get();
+    const old = store.getItem(String(args.item_id || ""));
+    if (!old) throw new Error(`no memory with id ${args.item_id}`);
+    if (old.status === "superseded") throw new Error(`memory ${old.id} was already replaced by ${old.superseded_by}; improve that one instead`);
+    if (old.status === "deleted") throw new Error(`memory ${old.id} was deleted`);
+    if (typeof args.new_content !== "string" || !args.new_content.trim()) throw new Error("new_content is required");
+    if (typeof args.reason !== "string" || !args.reason.trim()) throw new Error("reason is required");
+    if (args.new_content.trim() === old.content.trim()) throw new Error("new_content is the same as the memory; nothing to improve");
+
+    const reason = redact(args.reason.trim().slice(0, 500), cfg);
+    if (reason.blocked) throw new MemoryRefusal(reason.blocked);
+
+    // The correction keeps the old memory's anchors, re-read now: they are the
+    // things the new text is claiming to be true of. One that can no longer be
+    // read is dropped, and said so.
+    let anchors = args.anchors;
+    const dropped = [];
+    if (anchors === undefined) {
+      anchors = [];
+      for (const a of store.db.prepare("SELECT kind, target FROM memory_anchors WHERE item_id = ?").all(old.id)) {
+        try { anchors.push({ kind: a.kind, target: a.target, fingerprint: await checker.fingerprint(a) }); }
+        catch { dropped.push({ kind: a.kind, target: a.target }); }
+      }
+    }
+    const out = await rememberCore(
+      { content: args.new_content, type: args.type || old.type, project_id: old.project_id, task_id: old.task_id, anchors, ttl: args.ttl },
+      { supersedes: old, source: "improve", sourceRef: `supersedes ${old.id}: ${reason.text}`, modality: old.modality }
+    );
+    return { id: out.id, items: out.items, superseded: old.id, reason: reason.text, dropped_anchors: dropped, entities: out.entities, redactions: out.redactions };
   }
 
   return {
     store,
     config: () => watch.get(),
     remember,
+    improve,
     async recall(args = {}) {
       refuseSettings(args);
       const cfg = watch.get();
-      return recall(store, cfg, currentEmbedder(cfg), args, now);
+      return recall(store, cfg, currentEmbedder(cfg), args, now, life.assess);
     },
+    verify: (args = {}) => { refuseSettings(args); return life.verify(args); },
+    forget: (args = {}) => { refuseSettings(args); return life.forget(args); },
+    feedback: (args = {}) => { refuseSettings(args); return life.feedback(args); },
+    cachePut: (args = {}) => { refuseSettings(args); return cache.put(args); },
+    cacheGet: (args = {}) => { refuseSettings(args); return cache.get(args); },
+    cacheClear: (args = {}) => { refuseSettings(args); return cache.clear(args); },
+    async context(args = {}) {
+      refuseSettings(args);
+      return buildContext(store, watch.get(), life.assess, now, args, resolvers);
+    },
+    curationNext: (args = {}) => { refuseSettings(args); return curation.next(args); },
+    curationSubmit: (args = {}) => { refuseSettings(args); return curation.submit(args); },
+    curationStatus: () => curation.status(),
     close: () => store.close(),
   };
 }
 
-module.exports = { openMemoryBank, MemoryRefusal };
+module.exports = { openMemoryBank, MemoryRefusal, FORBIDDEN_ARGS };

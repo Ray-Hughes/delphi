@@ -13,7 +13,7 @@
 //
 // Superseded and deleted items never come back. A stale item (marked stale, or
 // past its valid_until) only comes back with include_stale, and is flagged.
-// Anchor-based staleness checks are Phase 3; this phase knows the two cheap ones.
+// Staleness comes from the lifecycle's assess(): anchors, valid_until and decay.
 
 const MODES = ["keyword", "vector", "graph", "hybrid"];
 const MAX_LIMIT = 100;
@@ -89,7 +89,7 @@ function seedEntities(store, query) {
   return ids;
 }
 
-async function recall(store, cfg, embedder, args, now = Date.now) {
+async function recall(store, cfg, embedder, args, now = Date.now, assess = null) {
   const query = typeof args.query === "string" ? args.query.trim() : "";
   if (!query) throw new Error("query is required");
   const requested = args.mode || (embedder ? "hybrid" : "keyword");
@@ -154,14 +154,15 @@ async function recall(store, cfg, embedder, args, now = Date.now) {
   const halfLifeMs = cfg.recall.half_life_days * DAY_MS;
   const nowMs = now();
   const results = [];
-  for (const item of items) {
-    if (item.status === "superseded" || item.status === "deleted") continue;
-    if (projectId !== null && item.project_id !== projectId) continue;
-    if (taskId !== null && item.task_id !== taskId) continue;
-
-    let stale = null;
-    if (item.status === "stale") stale = "marked stale";
-    else if (item.valid_until && Date.parse(item.valid_until) < nowMs) stale = "valid_until has passed";
+  const eligible = items.filter((item) =>
+    item.status !== "superseded" && item.status !== "deleted" &&
+    (projectId === null || item.project_id === projectId) &&
+    (taskId === null || item.task_id === taskId));
+  // Checked against anchors, expiry and decay as of now, not as of the last verify.
+  const verdicts = assess ? await assess(eligible) : new Map();
+  for (const item of eligible) {
+    const verdict = verdicts.get(item.id);
+    const stale = verdict ? verdict.stale : item.status === "stale" ? "marked stale" : null;
     if (stale && !includeStale) continue;
 
     let sem = null;
@@ -172,7 +173,7 @@ async function recall(store, cfg, embedder, args, now = Date.now) {
     const kw = keyword.get(item.id) ?? 0;
     const touched = Math.max(Date.parse(item.created_at) || 0, Date.parse(item.verified_at) || 0);
     const recency = halfLifeMs > 0 ? Math.pow(0.5, Math.max(0, nowMs - touched) / halfLifeMs) : 0;
-    const conf = clamp01(item.confidence ?? 0.7);
+    const conf = clamp01(verdict ? verdict.confidence : item.confidence ?? 0.7);
     const fb = feedback.get(item.id);
     const fbScore = fb ? (fb.pos + 1) / (fb.pos + fb.neg + 2) : 0.5;
 

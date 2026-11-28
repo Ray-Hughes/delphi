@@ -127,6 +127,7 @@ const STATEMENTS = [
     output_schema TEXT NOT NULL,
     status        TEXT DEFAULT 'pending',           -- pending | claimed | done | failed
     claimed_by    TEXT,
+    claimed_at    TEXT,                             -- when it was claimed, so an abandoned claim can be given back
     created_at    TEXT,
     done_at       TEXT,
     result        TEXT

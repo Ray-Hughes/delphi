@@ -31,4 +31,17 @@ function extractEntities(text) {
   return out;
 }
 
-module.exports = { extractEntities };
+const entityId = (kind, name, projectId) =>
+  "ent_" + require("crypto").createHash("sha1").update(`${kind}\0${name.toLowerCase()}\0${projectId ?? ""}`).digest("hex").slice(0, 16);
+
+/** Records the entity (once) and a mentions edge from the item to it (once). */
+function linkEntity(store, itemId, projectId, entity, createdAt) {
+  const id = entityId(entity.kind, entity.name, projectId);
+  store.db.prepare("INSERT OR IGNORE INTO memory_entities (id, name, kind, project_id) VALUES (?, ?, ?, ?)")
+    .run(id, entity.name, entity.kind, projectId);
+  const has = store.db.prepare("SELECT 1 FROM memory_edges WHERE src = ? AND dst = ? AND rel = 'mentions'").get(itemId, id);
+  if (!has) store.db.prepare("INSERT INTO memory_edges (src, dst, rel, created_at) VALUES (?, ?, 'mentions', ?)").run(itemId, id, createdAt);
+  return id;
+}
+
+module.exports = { extractEntities, entityId, linkEntity };

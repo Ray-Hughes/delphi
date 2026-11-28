@@ -160,6 +160,13 @@ function openMemoryStore(dir, options = {}) {
   const journal = db.prepare("PRAGMA journal_mode = WAL").get();
   db.exec("PRAGMA busy_timeout = 5000");
   for (const statement of schema.STATEMENTS) db.exec(statement);
+  // A bundle made before claimed_at existed gets the column; CREATE TABLE IF NOT EXISTS would not add it.
+  if (!db.prepare("PRAGMA table_info(curation_jobs)").all().some((c) => c.name === "claimed_at")) {
+    db.exec("ALTER TABLE curation_jobs ADD COLUMN claimed_at TEXT");
+  }
+  // Deleted rows are overwritten rather than left in free pages, so a hard forget
+  // leaves no readable copy of the text in the database file.
+  db.exec("PRAGMA secure_delete = ON");
 
   const metaGet = (key) => db.prepare("SELECT value FROM meta WHERE key = ?").get(key)?.value ?? null;
   const metaSet = (key, value) =>
