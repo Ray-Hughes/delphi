@@ -104,7 +104,7 @@ function makeLifecycle({ store, getConfig, checker, now = Date.now, actor }) {
       // can follow ends as updated, not stale.
       for (const a of verdict.anchors) {
         if (a.state === "stale" && a.renamed_to) {
-          store.db.prepare("UPDATE memory_anchors SET target = ? WHERE rowid = ?").run(a.renamed_to, a.rid);
+          store.db.prepare("UPDATE memory_anchors SET target = ? WHERE rowid = ?").run(checker.portable(a.renamed_to), a.rid);
           changes.push({ kind: a.kind, from: a.target, to: a.renamed_to });
         }
       }

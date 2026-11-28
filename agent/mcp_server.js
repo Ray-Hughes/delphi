@@ -2905,5 +2905,9 @@ watchSettings();
 process.stdin.on("end", () => {
   // Exit once the last answer has left, not merely been queued: a pipe on macOS
   // is written asynchronously, and process.exit does not wait for it.
-  Promise.allSettled(Array.from(inFlight)).then(() => process.stdout.write("", () => process.exit(0)));
+  Promise.allSettled(Array.from(inFlight)).then(() => {
+    // The session is over, so its cache is too. Memory stays; the cache never was memory.
+    try { if (MEMORY_BANK) MEMORY_BANK.endSession(); } catch {}
+    process.stdout.write("", () => process.exit(0));
+  });
 });

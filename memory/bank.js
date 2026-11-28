@@ -72,6 +72,8 @@ function openMemoryBank(dir, options = {}) {
   const life = makeLifecycle({ store, getConfig: () => watch.get(), checker, now, actor });
   const curation = makeCuration({ store, getConfig: () => watch.get(), now, actor });
   const cache = makeCache({ store, getConfig: () => watch.get(), now, sessionId: options.sessionId || (() => null) });
+  // Whatever expired while no server was running goes now, not on someone's next read.
+  cache.sweep();
 
   // The VA protected profile takes only embedders that cannot reach a network.
   function currentEmbedder(cfg) {
@@ -106,7 +108,7 @@ function openMemoryBank(dir, options = {}) {
         const err = new MemoryRefusal({ rule: "url_anchor", message: "Refused: url_etag anchors need the network, which the VA protected profile disables. Anchor to a file, commit, lockfile or task instead." });
         throw err;
       }
-      const target = a.kind === "file_hash" || a.kind === "lockfile" || a.kind === "git_commit" ? checker.locate(a.target) : a.target;
+      const target = a.kind === "file_hash" || a.kind === "lockfile" || a.kind === "git_commit" ? checker.portable(checker.locateInput(a.target)) : a.target;
       const fingerprint = a.fingerprint ? String(a.fingerprint) : await checker.fingerprint({ kind: a.kind, target });
       out.push({ kind: a.kind, target, fingerprint });
     }
@@ -287,7 +289,8 @@ function openMemoryBank(dir, options = {}) {
     curationNext: (args = {}) => { refuseSettings(args); return curation.next(args); },
     curationSubmit: (args = {}) => { refuseSettings(args); return curation.submit(args); },
     curationStatus: () => curation.status(),
-    close: () => store.close(),
+    endSession: () => cache.endSession(),
+  close: () => store.close(),
   };
 }
 

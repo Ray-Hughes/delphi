@@ -144,6 +144,45 @@ const ids = (r) => r.items.map((i) => i.id);
     check("context carries the item and the pending count", [ctx.items.length, typeof ctx.pending_curation_jobs], [1, "number"]);
   }
 
+  console.log("cache lifetime");
+  {
+    let clock = Date.parse("2026-01-01T00:00:00Z");
+    const b = bank({ now: () => clock, sessionId: () => "sess-a" });
+    await b.cachePut({ key: "short", value: "1", ttl: 10 });
+    await b.cachePut({ key: "long", value: "2", ttl: 1000 });
+    clock += 11000;
+    check("a value past its ttl is gone", (await b.cacheGet({ key: "short" })).found, false);
+    check("one inside its ttl stays", (await b.cacheGet({ key: "long" })).found, true);
+    await b.cachePut({ key: "again", value: "3", ttl: 5 });
+    clock += 6000;
+    await b.cachePut({ key: "trigger", value: "4" });
+    check("a put sweeps what expired", b.store.db.prepare("SELECT COUNT(*) AS c FROM memory_cache WHERE key LIKE '%again'").get().c, 0);
+    clock += 4000 * 1000;
+    b.close();
+    const reopened = Object.assign(openMemoryBank(b.dir, { root, now: () => clock, sessionId: () => "sess-a" }), { dir: b.dir });
+    check("opening the bank sweeps what expired while it was closed", reopened.store.db.prepare("SELECT COUNT(*) AS c FROM memory_cache").get().c, 0);
+    await reopened.cachePut({ key: "mine", value: "x", ttl: 0 });
+    reopened.store.db.prepare("INSERT INTO memory_cache (key, value, session_id, expires_at) VALUES ('other', 'y', 'sess-b', NULL)").run();
+    check("ending the session clears its values only", [reopened.endSession(), reopened.store.db.prepare("SELECT session_id FROM memory_cache").all().map((r) => r.session_id)], [1, ["sess-b"]]);
+  }
+
+  console.log("anchors survive a move");
+  {
+    const repo = path.join(root, "proj");
+    fs.mkdirSync(path.join(repo, "src"), { recursive: true });
+    git(repo, "init", "-q");
+    fs.writeFileSync(path.join(repo, "src", "a.txt"), "alpha");
+    const b = bank({ root: repo });
+    const r = await b.remember({ content: "Alpha lives in the src folder of the project", anchors: [{ kind: "file_hash", target: "src/a.txt" }, { kind: "file_hash", target: path.join(root, "cfg.txt") }] });
+    const targets = b.store.db.prepare("SELECT target FROM memory_anchors WHERE item_id = ? ORDER BY target").all(r.id).map((x) => x.target);
+    check("inside the project it is stored relative, outside it stays absolute", [targets[0] === path.join(root, "cfg.txt") ? targets[1] : targets[0], targets.filter((t) => path.isAbsolute(t)).length], ["src/a.txt", 1]);
+    b.close();
+    const moved = path.join(root, "proj-moved");
+    fs.renameSync(repo, moved);
+    const again = Object.assign(openMemoryBank(b.dir, { root: moved }), { dir: b.dir });
+    check("after the project moves the relative anchor still checks fresh", (await again.verify({ item_id: r.id })).items[0].reasons.filter((x) => /src/.test(x)), []);
+  }
+
   console.log(failures ? `\n${failures} FAILED` : "\nall checks passed");
   process.exit(failures ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

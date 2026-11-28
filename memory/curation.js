@@ -131,11 +131,12 @@ function makeCuration({ store, getConfig, now = Date.now, actor }) {
 function makeCache({ store, getConfig, now = Date.now, sessionId }) {
   // The table's key is global, so a session's keys are prefixed to stay apart.
   const keyOf = (key, session) => (session ? `${session}\u001f${key}` : String(key));
-  const sweep = () => store.db.prepare("DELETE FROM memory_cache WHERE expires_at IS NOT NULL AND expires_at < ?").run(new Date(now()).toISOString());
+  const sweep = () => store.db.prepare("DELETE FROM memory_cache WHERE expires_at IS NOT NULL AND expires_at < ?").run(new Date(now()).toISOString()).changes;
 
   function put(args = {}) {
     if (typeof args.key !== "string" || !args.key) throw new Error("key is required");
     if (args.value === undefined) throw new Error("value is required");
+    sweep();
     const cfg = getConfig();
     const raw = typeof args.value === "string" ? args.value : JSON.stringify(args.value);
     const verdict = redact(raw, cfg);
@@ -177,7 +178,13 @@ function makeCache({ store, getConfig, now = Date.now, sessionId }) {
     return { ok: true, removed };
   }
 
-  return { put, get, clear };
+  // The session is over: its scratch values go with it. A server with no session id has nothing of its own to clear.
+  function endSession() {
+    const session = sessionId();
+    return session ? clear({ session_id: session }).removed : 0;
+  }
+
+  return { put, get, clear, sweep, endSession };
 }
 
 module.exports = { makeCuration, makeCache, validate, entityId };

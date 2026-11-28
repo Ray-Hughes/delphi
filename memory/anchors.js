@@ -53,7 +53,26 @@ function createChecker({ root = process.cwd(), resolvers = {}, now = Date.now } 
   const fileCache = new Map();
   const gitCache = new Map();
 
-  const locate = (target) => path.resolve(root, String(target));
+  // Anchors are stored relative to the project (the repository holding root, or
+  // root itself), so a bundle survives the project moving. Outside it they stay absolute.
+  const real = (p) => { try { return fs.realpathSync.native(p); } catch { return p; } };
+  let baseDir = null;
+  function base() {
+    if (baseDir) return baseDir;
+    const top = git(root, ["rev-parse", "--show-toplevel"], { allowFail: true });
+    return (baseDir = path.resolve(top ? top.trim() : root));
+  }
+  const locate = (target) => path.resolve(base(), String(target));
+  // What a caller typed is relative to where they stand, not to the repository top.
+  const locateInput = (target) => path.resolve(root, String(target));
+  function portable(abs) {
+    const full = path.resolve(abs);
+    const inReal = path.join(real(path.dirname(full)), path.basename(full));
+    const rel = path.relative(real(base()), inReal);
+    if (rel === "") return ".";
+    if (rel.startsWith("..") || path.isAbsolute(rel)) return full;
+    return rel.split(path.sep).join("/");
+  }
 
   function hashFile(abs) {
     let st;
@@ -123,7 +142,6 @@ function createChecker({ root = process.cwd(), resolvers = {}, now = Date.now } 
       if (m) renames.push({ score: Number(m[1]), from: m[2], to: m[3] });
     }
     // Git reports the long, resolved path; the anchor may hold a short or linked spelling.
-    const real = (p) => { try { return fs.realpathSync.native(p); } catch { return p; } };
     const realTop = real(topDir);
     let current = path.relative(realTop, path.join(real(dir), path.basename(abs))).split(path.sep).join("/");
     for (let hop = 0; hop < MAX_RENAME_HOPS; hop++) {
@@ -184,7 +202,7 @@ function createChecker({ root = process.cwd(), resolvers = {}, now = Date.now } 
     return { state: "unchecked", reason: `unknown anchor kind ${kind}` };
   }
 
-  return { fingerprint, check, locate, hashFile };
+  return { fingerprint, check, locate, locateInput, portable, hashFile };
 }
 
 module.exports = { createChecker };
