@@ -122,8 +122,6 @@ const state = {
   // unfolded in the sidebar, kept the same way as sessionsAllFor.
   archivedSessions: [],
   archivedOpenFor: null,
-  // Today opens All work until it is built; this says which of the two was clicked.
-  todayPick: false,
   runsEarlier: false,
   inboxFilter: "all",     // all | approvals | questions
   inboxGroup: "urgency",  // urgency | project
@@ -654,13 +652,10 @@ let lastRenderedPosition = null;
 // ---------------------------------------------------------------------------
 
 /** Current position, as the thing Back restores. */
-// todayPick is part of it because Today and All work share a view: without it a move
-// between them looks like staying put, so navigate() skips the repaint and Back
-// cannot return to the one you left.
-const position = () => ({ projectId: state.projectId, view: state.view, query: state.query, todayPick: state.todayPick });
+const position = () => ({ projectId: state.projectId, view: state.view, query: state.query });
 
 const samePosition = (a, b) =>
-  a.projectId === b.projectId && a.view === b.view && a.query === b.query && a.todayPick === b.todayPick;
+  a.projectId === b.projectId && a.view === b.view && a.query === b.query;
 
 /**
  * Moves to a new position, remembering the old one.
@@ -727,7 +722,6 @@ function goBack() {
   state.projectId = previous.projectId;
   state.view = previous.view;
   state.query = previous.query;
-  state.todayPick = previous.todayPick;
   $("search").value = previous.query || "";
   refresh();
   return true;
@@ -1181,11 +1175,13 @@ function renderTabs() {
     : state.workspaceId
     ? [["new", "What's new"], ["tasks", "Tasks", state.tasks.length],
        ["queue", "Queue"], ["graph", "Mind map"], ["activity", "History"]]
+    // Today, Memory and Settings are pages of their own in the sidebar, so this
+    // strip is only the work: what changed, the tasks, the queue, the reminders
+    // and the history.
     : [["new", "What's new"], ["tasks", "Tasks", state.tasks.length],
        ["queue", "Queue"],
-       ["graph", "Mind map"],
        ["reminders", "Reminders", liveAlerts(state.alerts).length],
-       ["history", "History"], ["settings", "Settings"]];
+       ["history", "History"]];
 
   for (const [key, label, count] of tabs) {
     const tab = el("div", { className: "tab" + (state.view === key ? " active" : ""), tabIndex: 0, role: "tab" });
@@ -1209,15 +1205,9 @@ function render() {
   } else if (p) {
     $("title").textContent = p.name;
     $("subtitle").textContent = p.summary || "";
-  } else if (state.view === "runs") {
-    $("title").textContent = "Runs";
-    $("subtitle").textContent = "Agents working for you, across every project. Each run has its own Workbench and its own live Sheet; open one to watch it.";
-  } else if (state.view === "inbox") {
-    $("title").textContent = "Needs you";
-    $("subtitle").textContent = "What waits on you, across all projects: agents paused until you answer, finished runs to review, and proposals about where an item belongs. Answering here clears it everywhere.";
-  } else if (state.todayPick) {
-    $("title").textContent = "Today";
-    $("subtitle").textContent = "Today is on its way. Until it is, this is everything open, across every project";
+  } else if (HOME_PAGES[state.view]) {
+    $("title").textContent = HOME_PAGES[state.view][0];
+    $("subtitle").textContent = HOME_PAGES[state.view][1];
   } else {
     $("title").textContent = "All work";
     $("subtitle").textContent = "Everything open, across every project";
@@ -1230,8 +1220,8 @@ function render() {
     : state.projectId
     ? ["overview", "chat", "tasks", "queue", "pads", "notes", "links", "activity", "project", "workspace"]
     : state.workspaceId
-    ? ["new", "tasks", "queue", "graph", "activity", "workspace"]
-    : ["new", "tasks", "queue", "graph", "reminders", "history", "settings", ...HOME_VIEWS];
+    ? ["new", "tasks", "queue", "graph", "activity", "workspace", ...HOME_VIEWS]
+    : ["new", "tasks", "queue", "reminders", "history", ...HOME_VIEWS];
   if (!valid.includes(state.view)) state.view = valid[0];
 
   // Hidden rather than disabled when there is nowhere to go: a button that is
@@ -1284,6 +1274,8 @@ function render() {
     settings: renderSettings,
     runs: renderRuns,
     inbox: renderInbox,
+    today: renderToday,
+    memory: renderMemoryPage,
   })[state.view];
 
   // Several views are async. Without this, a throw inside one leaves an empty
@@ -10012,7 +10004,15 @@ async function openTaskSheet(taskId) {
 // ---------------------------------------------------------------------------
 
 // The places that are not a project and have no tabs of their own.
-const HOME_VIEWS = ["runs", "inbox"];
+// Each is a destination in the sidebar with its own header, never a tab of All work.
+const HOME_VIEWS = ["today", "inbox", "runs", "memory", "settings"];
+const HOME_PAGES = {
+  today: ["Today", "What is due, what needs you, what changed, and what your agents are doing"],
+  inbox: ["Needs you", "What waits on you, across all projects: agents paused until you answer, finished runs to review, and proposals about where an item belongs. Answering here clears it everywhere."],
+  runs: ["Runs", "Agents working for you, across every project. Each run has its own Workbench and its own live Sheet; open one to watch it."],
+  memory: ["Memory", "What Delphi and your agents remember: the notes you keep, the bank agents write to, and how they connect"],
+  settings: ["Settings", "How Delphi looks, which agents it may run, where it keeps things and what it is allowed to do"],
+};
 const RUN_OPEN = ["queued", "needs_approval", "running", "waiting_on_human"];
 const RUN_WAITING = ["needs_approval", "waiting_on_human"];
 
@@ -10936,6 +10936,49 @@ function renderInbox(root) {
     el("b", { textContent: "What is here: " }), "things an agent is blocked on you for, finished runs nobody has reviewed, and proposals about where an item belongs. Your own tasks are in All work. ",
     el("b", { textContent: "What leaves: " }), "answering, approving, rejecting or reviewing clears it everywhere at once."));
   root.append(page);
+}
+
+/** Open work that is due today or late, or already under way: what Today is about. */
+const todayItems = () => state.everyTask.filter((t) => t.status !== "done" &&
+  (isOverdue(t) || TIME.dueState(t.due) === "today" || statusOf(t) === "doing"));
+
+function renderToday(root) {
+  const page = el("div", { className: "home-page" });
+  const items = todayItems();
+  const late = items.filter(isOverdue);
+  const due = items.filter((t) => !isOverdue(t) && TIME.dueState(t.due) === "today");
+  const going = items.filter((t) => !isOverdue(t) && TIME.dueState(t.due) !== "today");
+  const waiting = waitingRuns().sort(byWaitAge);
+  const running = runsIn(["running"]);
+
+  const taskBox = (rows, empty) => el("div", { className: "box" },
+    rows.length ? rows.map(taskRow) : el("div", { className: "empty-line", textContent: empty }));
+
+  const left = el("div");
+  left.append(
+    section("Late", late.length, "past their due date", taskBox(late, "Nothing is late.")),
+    section("Due today", due.length, "", taskBox(due, "Nothing is due today.")),
+    section("In progress", going.length, "started, with no date today", taskBox(going, "Nothing is under way.")));
+
+  const right = el("div", { className: "waiting-col" });
+  right.append(section("Needs you", waiting.length, "paused until you answer",
+    el("div", { className: "box" }, waiting.length ? waiting.map(waitingRow) : el("div", { className: "empty-line", textContent: "Nothing is waiting on you." }))));
+  right.append(section("Agents at work", running.length, "",
+    el("div", { className: "box" }, running.length ? running.map(runningRow) : el("div", { className: "empty-line", textContent: "No agent is running." }))));
+
+  const next = items.find((t) => t.priority === "high") || late[0] || due[0] || going[0];
+  if (next) {
+    const go = el("button", { className: "btn sm", type: "button", textContent: "Open" });
+    go.onclick = () => openTaskSheet(next.id);
+    right.append(section("Suggested next", 1, "highest priority, then oldest due", el("div", { className: "box" }, el("div", { className: "empty-line" }, el("b", { textContent: next.title }), " ", go))));
+  }
+  page.append(el("div", { className: "runs-cols" }, left, right));
+  root.append(page);
+}
+
+/** The memory destination: the bank console when there is one, the mind map otherwise. */
+async function renderMemoryPage(root) {
+  await renderMindMap(root);
 }
 
 /** The title bar's line: how many agents are working and how many things wait on you. */
@@ -12763,8 +12806,8 @@ function sidebarPlace() {
   if (state.query || state.projectId) return null;
   if (state.view === "runs") return "runs";
   if (state.view === "inbox") return "inbox";
-  if (state.view === "graph") return "memory";
-  return state.todayPick ? "today" : "all";
+  if (HOME_VIEWS.includes(state.view)) return state.view;
+  return "all";
 }
 
 /**
@@ -12823,16 +12866,14 @@ function paintSidebar() {
   const count = (n) => (n ? el("span", { className: "count", textContent: String(n) }) : null);
   const nav = el("div", { className: "nav" });
   nav.append(
-    // Today is not built yet; until it is, it opens All work rather than an
-    // empty page, and says so on hover.
-    Object.assign(navRow("today", "sun", "Today", null, () => navigate({ projectId: null, view: "new", query: "", todayPick: true })),
-      { title: "Today is on its way. For now it opens All work." }),
+    navRow("today", "sun", "Today", count(todayItems().length), () => navigate({ projectId: null, view: "today", query: "" })),
     navRow("inbox", "inbox", "Needs you", waiting ? el("span", { className: "badge hot", textContent: String(waiting) }) : null,
       () => navigate({ projectId: null, view: "inbox", query: "" })),
     navRow("runs", "runs", "Runs", running.length ? el("span", { className: "badge live" }, el("span", { className: "live-dot" }), String(running.length)) : null,
       () => navigate({ projectId: null, view: "runs", query: "" })),
-    navRow("all", "list", "All work", count(openTasks), () => navigate({ projectId: null, view: "new", query: "", todayPick: false })),
-    navRow("memory", "memory", "Memory", count(notes), () => navigate({ projectId: null, view: "graph", query: "", todayPick: false })),
+    navRow("all", "list", "All work", count(openTasks), () => navigate({ projectId: null, view: "new", query: "" })),
+    navRow("memory", "memory", "Memory", count(notes), () => navigate({ projectId: null, view: "memory", query: "" })),
+    navRow("settings", "gear", "Settings", null, () => navigate({ projectId: null, view: "settings", query: "" })),
   );
   box.append(nav, el("div", { className: "side-sep" }));
 
