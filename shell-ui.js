@@ -221,3 +221,54 @@ function installShellKeys() {
     chordAt = e.key === "g" ? Date.now() : 0;
   });
 }
+
+// Project pulse --------------------------------------------------------------------
+
+/** A progress ring: stroke-dasharray on a circle, drawn with SVG nodes only. */
+function ring(fraction, label, sub) {
+  const r = 26;
+  const c = 2 * Math.PI * r;
+  const svg = mcSvg("svg", { viewBox: "0 0 64 64", class: "ring", role: "img", "aria-label": `${label}, ${Math.round(fraction * 100)} percent` },
+    mcSvg("circle", { cx: 32, cy: 32, r, class: "ring-bg" }),
+    mcSvg("circle", { cx: 32, cy: 32, r, class: "ring-fg", "stroke-dasharray": `${(c * Math.max(0, Math.min(1, fraction))).toFixed(1)} ${c.toFixed(1)}`, transform: "rotate(-90 32 32)" }));
+  return el("div", { className: "ring-wrap" }, svg, el("div", { className: "ring-text" }, el("b", { textContent: label }), el("span", { textContent: sub })));
+}
+
+/**
+ * The top of a project page: how far along it is, what its memory looks like and
+ * which paths agents have worn into it. The memory half is optional, so a project
+ * with the bank off simply gets the ring.
+ */
+async function paintProjectPulse(host, project, { open, done, overdue }) {
+  const total = open + done;
+  const band = el("section", { className: "pulse" });
+  band.append(el("div", { className: "pulse-card" }, ring(total ? done / total : 0, `${done}/${total}`, "done"),
+    el("div", { className: "pulse-note", textContent: overdue ? `${overdue} overdue` : open ? `${open} open` : "All clear" })));
+  host.append(band);
+  if (!window.delphi || !window.delphi.memory) return;
+  try {
+    const st = await window.delphi.memory.status();
+    if (!st || !st.active) return;
+    const o = await window.delphi.memory.overview();
+    const mine = (o.by_project || {})[String(project.id)] || 0;
+    const stale = o.stale_now || 0;
+    if (!host.isConnected) return;
+    const card = el("div", { className: "pulse-card clickable", tabIndex: 0, role: "button" },
+      ring(o.total ? Math.min(1, mine / Math.max(1, o.total)) : 0, String(mine), "memories"),
+      el("div", { className: "pulse-note", textContent: stale ? `${stale} stale in the bank` : "Bank is healthy" }));
+    card.onclick = () => { if (typeof mem !== "undefined") { mem.tab = "items"; } navigate({ projectId: null, view: "memory", query: "" }); };
+    card.onkeydown = (e) => { if (e.key === "Enter") card.click(); };
+    band.append(card);
+    let fps = [];
+    try { fps = await window.delphi.memory.footprints.list({ project_id: String(project.id) }); } catch {}
+    if (fps.length && host.isConnected) {
+      const worn = fps.reduce((n, f) => n + f.worn_score, 0) / fps.length;
+      const fc = el("div", { className: "pulse-card clickable", tabIndex: 0, role: "button" },
+        ring(worn, String(fps.length), "footprints"),
+        el("div", { className: "pulse-note", textContent: worn < 0.35 ? "Mostly overgrown" : worn < 0.7 ? "Fading" : "Well worn" }));
+      fc.onclick = () => { if (typeof mem !== "undefined") { mem.tab = "footprints"; mem.fpProject = String(project.id); } navigate({ projectId: null, view: "memory", query: "" }); };
+      fc.onkeydown = (e) => { if (e.key === "Enter") fc.click(); };
+      band.append(fc);
+    }
+  } catch { /* the memory bank is off or unreadable; the ring alone is fine */ }
+}

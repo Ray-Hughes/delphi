@@ -1442,6 +1442,8 @@ async function renderOverview(root) {
   const blocked = open.filter((t) => t.status === "blocked").length;
   const doing = open.filter((t) => statusOf(t) === "doing").length;
 
+  paintProjectPulse(root, project, { open: open.length, done, overdue });
+
   // Summary first: what needs attention before what merely exists.
   const stats = el("div", { className: "stats" });
 

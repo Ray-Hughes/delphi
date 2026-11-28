@@ -3894,6 +3894,20 @@
   @keyframes skel { to { background-position: -200% 0; } }
   @media (prefers-reduced-motion: reduce) { .skel { animation: none; } .ex-switch, .ex-switch i, .ex-card { transition: none; } }
   :root[data-motion="off"] .skel { animation: none; }
+.pulse { display: flex; gap: var(--s4); margin-bottom: var(--s4); flex-wrap: wrap; }
+  .pulse-card { display: flex; align-items: center; gap: var(--s4); background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); padding: var(--s3) var(--s5) var(--s3) var(--s3); min-width: 220px; }
+  .pulse-card.clickable { cursor: pointer; transition: border-color 160ms ease; }
+  .pulse-card.clickable:hover { border-color: var(--accent); }
+  .pulse-note { font-size: 12.5px; color: var(--ink-dim); }
+  .ring-wrap { display: flex; align-items: center; gap: var(--s3); }
+  .ring { width: 56px; height: 56px; }
+  .ring circle { fill: none; stroke-width: 6; }
+  .ring-bg { stroke: var(--raised); }
+  .ring-fg { stroke: var(--accent); stroke-linecap: round; transition: stroke-dasharray 500ms ease; }
+  .ring-text { display: flex; flex-direction: column; line-height: 1.2; }
+  .ring-text b { font-size: 17px; }
+  .ring-text span { font-size: 11.5px; color: var(--ink-faint); }
+  @media (prefers-reduced-motion: reduce) { .ring-fg { transition: none; } }
 </style>
 
 </head>
