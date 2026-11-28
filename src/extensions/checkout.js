@@ -32,37 +32,55 @@ const writeList = (file, list) => { fs.mkdirSync(path.dirname(file), { recursive
 const same = (a, b) => path.resolve(a).toLowerCase() === path.resolve(b).toLowerCase();
 
 /**
- * @param {object} a  { repo: folder of a git checkout, pr?: number, ref?: string, remote?: string, expectSha?: string, name?: string }
+ * A repo is a folder, or "owner/name" resolved by `where.resolveRepo` (the host knows the folders of Delphi projects).
+ */
+async function resolveRepo(repo, where) {
+  if (!repo) throw new ExtensionError("worktrees.create needs repo: the folder of a git checkout, or owner/name.", "BAD_REQUEST");
+  if (fs.existsSync(repo)) return repo;
+  if (/^[\w.-]+\/[\w.-]+$/.test(repo) && where.resolveRepo) {
+    const found = await where.resolveRepo(repo);
+    if (found && fs.existsSync(found)) return found;
+  }
+  throw new ExtensionError(`There is no local clone of ${repo} to check out from. Pass the folder of one, or open it as a Delphi project.`, "NOT_FOUND");
+}
+
+/**
+ * @param {object} a  { repo: folder or owner/name, pr?: number, ref?: string (a ref, a sha or pull/N/head), remote?: string, expectSha?: string (or sha), name?: string }
  * @param {{dir: string, registry: string, env?: object}} where  the folder checkouts go in, and the list of what was made
  */
 async function createCheckout(a, where) {
-  const repoArg = String(a.repo || "");
-  if (!repoArg || !fs.existsSync(repoArg)) throw new ExtensionError("worktrees.create needs repo: the folder of a git checkout.", "BAD_REQUEST");
+  const repoArg = await resolveRepo(String(a.repo || ""), where);
   const remote = String(a.remote || "origin");
   if (!/^[\w.-]+$/.test(remote)) throw new ExtensionError("Not a remote name.", "BAD_REQUEST");
   const top = await git(repoArg, ["rev-parse", "--show-toplevel"], where);
+  // `sha` is the head the caller saw when it loaded the pull request; a ref of the form pull/N/head is a pull request.
+  const expect = String(a.expectSha || a.sha || "").toLowerCase();
+  if (expect && !/^[0-9a-f]{4,64}$/.test(expect)) throw new ExtensionError("sha must be hexadecimal.", "BAD_REQUEST");
+  let pr = a.pr !== undefined && a.pr !== null ? a.pr : null;
+  let ref = a.ref ? String(a.ref) : "";
+  const asPr = /^(?:refs\/)?pull\/(\d+)\/head$/.exec(ref);
+  if (pr === null && asPr) { pr = Number(asPr[1]); ref = ""; }
+  if (pr === null && !ref && expect) ref = expect;
   let sha;
-  if (a.pr !== undefined && a.pr !== null) {
-    const n = Number(a.pr);
+  if (pr !== null) {
+    const n = Number(pr);
     if (!Number.isInteger(n) || n < 1) throw new ExtensionError("pr must be a pull request number.", "BAD_REQUEST");
-    await git(top, ["fetch", "--quiet", remote, `pull/${n}/head`], where);
+    await git(top, ["fetch", "--quiet", remote, `refs/pull/${n}/head`], where);
     sha = await git(top, ["rev-parse", "--verify", "FETCH_HEAD^{commit}"], where);
-  } else if (a.ref) {
-    const ref = String(a.ref);
+  } else if (ref) {
     if (ref.startsWith("-")) throw new ExtensionError("Not a ref.", "BAD_REQUEST");
     try { sha = await git(top, ["rev-parse", "--verify", `${ref}^{commit}`], where); } catch {
       await git(top, ["fetch", "--quiet", remote, ref], where);
       sha = await git(top, ["rev-parse", "--verify", "FETCH_HEAD^{commit}"], where);
     }
-  } else throw new ExtensionError("worktrees.create needs pr or ref.", "BAD_REQUEST");
-  if (a.expectSha && !sha.startsWith(String(a.expectSha).toLowerCase()) && !String(a.expectSha).toLowerCase().startsWith(sha)) {
-    throw new ExtensionError(`The head is now ${sha.slice(0, 12)}, not ${String(a.expectSha).slice(0, 12)}: the pull request changed since it was loaded.`, "STALE_HEAD", { sha });
-  }
-  const label = String(a.name || `${path.basename(top)}-${a.pr != null ? `pr${a.pr}` : "ref"}`).replace(/[^\w.-]+/g, "-").slice(0, 60);
+  } else throw new ExtensionError("worktrees.create needs pr, ref or sha.", "BAD_REQUEST");
+  if (expect && !sha.startsWith(expect) && !expect.startsWith(sha)) {
+    throw new ExtensionError(`The head is now ${sha.slice(0, 12)}, not ${expect.slice(0, 12)}: the pull request changed since it was loaded.`, "STALE_HEAD", { sha });
+  }  const label = String(a.name || `${path.basename(top)}-${pr !== null ? `pr${pr}` : "ref"}`).replace(/[^\w.-]+/g, "-").slice(0, 60);
   const folder = path.join(where.dir, `${label}-${sha.slice(0, 8)}-${Math.random().toString(36).slice(2, 6)}`);
   fs.mkdirSync(where.dir, { recursive: true });
   await git(top, ["worktree", "add", "--detach", folder, sha], where);
-  const entry = { path: folder, repo: top, sha, pr: a.pr != null ? Number(a.pr) : null, createdAt: new Date().toISOString() };
+  const entry = { path: folder, repo: top, sha, pr: pr !== null ? Number(pr) : null, createdAt: new Date().toISOString() };
   writeList(where.registry, [...readList(where.registry), entry]);
   return entry;
 }

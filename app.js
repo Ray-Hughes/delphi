@@ -1351,7 +1351,10 @@ function render() {
     today: renderToday,
     memory: renderMemoryPage,
     extensions: renderExtensionsPage,
-  })[state.view];
+  })[state.view] || (isExtView(state.view) ? renderExtensionView : undefined);
+
+  // An extension's frames live outside the pane, so every other view has to put them away.
+  if (!isExtView(state.view)) exHideFrames();
 
   // Several views are async. Without this, a throw inside one leaves an empty
   // pane and an unhandled rejection nobody sees, which looks like the feature was
@@ -13176,7 +13179,7 @@ function renderSidebar() {
     state.projects, state.pinned, state.hidden, state.sessionsAllFor, state.archivedOpenFor, (state.archivedSessions || []).map((x) => [x.id, x.title]), state.harnesses.map((h) => h.label), !!state.restOpen, state.projectId, state.view, state.query, sidebarPlace(),
     state.runs.map((r) => [r.project_id, r.state]), needsYouTotal(),
     [...late], [...touched], (state.sessions || []).map((x) => [x.id, x.title, x.run_state, x.harness, sessionAgo(sessionLastActive(x))]), state.sessionId, state.pane,
-    state.workspaces, state.workspaceId, exEnabledCount(), state.custOpen,
+    state.workspaces, state.workspaceId, exEnabledCount(), state.custOpen, exViewKey(),
   ]);
   if (sig === sidebarSig && $("projects").childNodes.length) return;
   if (pointerDown && $("projects").childNodes.length) { afterPointer.add(renderSidebar); return; }
@@ -13225,6 +13228,7 @@ function paintSidebar() {
     navRow("all", "list", "All work", count(openTasks), () => navigate({ projectId: null, view: "new", query: "" })),
     navRow("memory", "memory", "Memory", count(notes), () => navigate({ projectId: null, view: "memory", query: "" })),
     navRow("extensions", "puzzle", "Extensions", count(exEnabledCount()), () => navigate({ projectId: null, view: "extensions", query: "" })),
+    ...exNavRows(navRow),
     navRow("settings", "gear", "Settings", null, () => navigate({ projectId: null, view: "settings", query: "" })),
   );
   box.append(nav, el("div", { className: "side-sep" }));

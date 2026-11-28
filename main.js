@@ -1,4 +1,4 @@
-const { app, BrowserWindow, globalShortcut, ipcMain, shell, screen, Tray, Menu, nativeImage, nativeTheme, Notification, dialog, safeStorage, clipboard } = require("electron");
+const { app, BrowserWindow, globalShortcut, ipcMain, shell, screen, Tray, Menu, nativeImage, nativeTheme, Notification, dialog, safeStorage, clipboard, protocol } = require("electron");
 
 // DELPHI_SMOKE=1 is a launch test for a packaged build, used by
 // tools/package_test.js and the release workflow. It opens and migrates the
@@ -1096,6 +1096,28 @@ const extensions = require("./src/extensions/ipc").register({
 app.on("before-quit", () => {
   extensions.shutdown().catch(() => {});
   if (extensionServer) { try { extensionServer.close(); } catch {} }
+});
+
+// An extension's page is served from a scheme of its own, with the sandbox policy as a
+// response header. A srcdoc or data: frame inherits the app's script-src 'self' and would
+// run none of the page's scripts; a document from a custom scheme keeps only its own policy.
+const extFramePages = new Map();
+protocol.registerSchemesAsPrivileged([{ scheme: "delphi-ext", privileges: { standard: true, secure: true } }]);
+app.whenReady().then(() => {
+  protocol.handle("delphi-ext", (request) => {
+    const html = extFramePages.get(new URL(request.url).hostname);
+    if (html === undefined) return new Response("Not found", { status: 404 });
+    return new Response(html, { headers: { "content-type": "text/html; charset=utf-8", "content-security-policy": require("./ext-frame").FRAME_CSP, "cache-control": "no-store", "x-content-type-options": "nosniff" } });
+  });
+});
+handle("ext:frame", (payload) => {
+  const html = payload && payload.html;
+  if (typeof html !== "string" || !html || html.length > 8 * 1024 * 1024) throw new Error("A view page must be a string of HTML under 8 MB.");
+  const token = require("node:crypto").randomBytes(16).toString("hex");
+  extFramePages.set(token, html);
+  // Only the latest pages are kept; each is fetched once, right after it is registered.
+  while (extFramePages.size > 20) extFramePages.delete(extFramePages.keys().next().value);
+  return { url: `delphi-ext://${token}/` };
 });
 
 handle("projects:list", () => db.listProjects());

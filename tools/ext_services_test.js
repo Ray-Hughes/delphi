@@ -166,6 +166,30 @@ async function servicesTests() {
   t.check("a graphql query is allowed", (await svc.call(reader, "github.graphql", { query: "{ viewer { login } }" })).viewer.login === "octo");
   const entries = state.readAudit(box.dirs, 100).filter((e) => e.extension === "ext1");
   t.check("every call was audited in VA mode, without the token", entries.length >= 3 && entries.every((e) => e.extension === "ext1") && !JSON.stringify(entries).includes(TOKEN), String(entries.length));
+
+  t.section("memory: footprints are gated and audited");
+  const calls = [];
+  host.backend = { callTool: async (name, a) => { calls.push(name); if (name === "footprint_forget") throw new Error("must not be reachable"); return { id: "fp1", name }; } };
+  host.enable("memory");
+  const writer = grants("memory:read", "memory:write");
+  err = await t.thrown(() => svc.call(grants("memory:read"), "memory.footprints.record", { title: "x", steps: [] }));
+  t.check("recording needs memory:write", err && err.code === "PERMISSION_DENIED", err && err.code);
+  err = await t.thrown(() => svc.call(grants("memory:write"), "memory.footprints.list", {}));
+  t.check("listing needs memory:read", err && err.code === "PERMISSION_DENIED", err && err.code);
+  err = await t.thrown(() => svc.call(writer, "memory.footprints.forget", { id: "fp1" }));
+  t.check("forgetting is not offered", err && err.code === "UNKNOWN_METHOD", err && err.code);
+  if (host.isEnabled("memory")) {
+    const rec = await svc.call(writer, "memory.footprints.record", { title: "route", steps: [{ kind: "read_file", target: "a" }] });
+    await svc.call(writer, "memory.footprints.verify", { id: "fp1" });
+    await svc.call(writer, "memory.footprints.walk", { id: "fp1", outcome: "success" });
+    await svc.call(writer, "memory.footprints.list", {});
+    t.check("each verb reaches its footprint tool", rec.name === "footprint_record" && calls.join() === "footprint_record,footprint_verify,footprint_walk,footprint_list", calls.join());
+    const fp = state.readAudit(box.dirs, 100).filter((e) => String(e.action).startsWith("memory.footprint."));
+    t.check("each call is audited", fp.length === 4, String(fp.length));
+  } else {
+    err = await t.thrown(() => svc.call(writer, "memory.footprints.list", {}));
+    t.check("with Memory off the call is DEPENDENCY_DISABLED", err && err.code === "DEPENDENCY_DISABLED", err && err.code);
+  }
   await host.shutdown();
   box.cleanup();
   await mock.close();
@@ -297,6 +321,21 @@ async function checkoutTests() {
   const gone = await releaseCheckout({ path: made.path }, where);
   t.check("a clean checkout is removed", gone.removed && !fs.existsSync(made.path) && listCheckouts(where.registry).length === 0);
   t.check("and the repo forgets it", !g(clone, "worktree", "list").includes("pr5"));
+
+  const viaRef = await createCheckout({ repo: clone, ref: "pull/5/head", sha: head.slice(0, 12), name: "pr-5" }, where);
+  t.check("ref pull/N/head with a sha is a pull request checkout", viaRef.sha === head && viaRef.pr === 5);
+  await releaseCheckout({ path: viaRef.path }, where);
+  const bySha = await createCheckout({ repo: clone, sha: head }, where);
+  t.check("a bare sha is fetched and checked out", bySha.sha === head && fs.existsSync(path.join(bySha.path, "a.txt")));
+  await releaseCheckout({ path: bySha.path }, where);
+  err = await t.thrown(() => createCheckout({ repo: clone, ref: "pull/5/head", sha: "1".repeat(40) }, where));
+  t.check("a sha that no longer matches is STALE_HEAD", err && err.code === "STALE_HEAD", err && err.code);
+  err = await t.thrown(() => createCheckout({ repo: "owner/missing", pr: 5 }, where));
+  t.check("owner/name with no local clone is NOT_FOUND", err && err.code === "NOT_FOUND", err && err.code);
+  const viaName = await createCheckout({ repo: "owner/name", pr: 5 }, { ...where, resolveRepo: async (n) => (n === "owner/name" ? clone : null) });
+  t.check("owner/name resolves through the host", viaName.sha === head);
+  await releaseCheckout({ path: viaName.path }, where);
+  t.check("every checkout is gone again", listCheckouts(where.registry).length === 0);
   fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 }
 

@@ -51,7 +51,7 @@ function buildCtx({ info, call, register, mode, settings: initialSettings = {} }
       onChange: (fn) => { watchers.add(fn); return () => watchers.delete(fn); },
     },
     tasks: group("tasks", ["list", "get", "create", "update"]),
-    memory: group("memory", ["remember", "recall"]),
+    memory: { ...group("memory", ["remember", "recall"]), footprints: group("memory.footprints", ["record", "list", "verify", "walk"]) },
     worktrees: group("worktrees", ["list", "create", "remove"]),
     agent: group("agent", ["run", "cancel", "status", "startSession", "resumeSession", "stopSession"]),
     github: {
