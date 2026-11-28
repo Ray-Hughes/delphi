@@ -61,6 +61,8 @@ const OUTSIDE_TOO = [
   // Move, copy, associate and flag: the server's tools and the app's IPC use
   // the one store.
   "items",
+  // The memory bank's bundle store. Nothing requires it yet; the server will.
+  "memory",
 ];
 
 function resourcesDir(context) {

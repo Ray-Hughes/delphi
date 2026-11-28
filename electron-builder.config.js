@@ -73,6 +73,8 @@ module.exports = {
     // Items across projects and flags: the store and the Oracle's evaluator,
     // shared with the server (tools/after-pack.js copies them out as well).
     "items/",
+    // The memory bank's bundle store, shared with the server like items/.
+    "memory/",
     "schema.sql",
     "oracle.sql",
     "package.json",
