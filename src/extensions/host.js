@@ -440,7 +440,7 @@ class ExtensionHost extends EventEmitter {
       if (process.env[key] !== undefined) env[key] = process.env[key];
     }
     if (process.versions.electron) env.ELECTRON_RUN_AS_NODE = "1";
-    const child = spawn(process.execPath, [CHILD], { stdio: ["pipe", "pipe", "pipe"], cwd: rt.dir, env, windowsHide: true });
+    const child = spawn(process.execPath, [CHILD], { stdio: ["pipe", "pipe", "pipe"], cwd: this.services.storageDir(rt.id), env, windowsHide: true });
     rt.child = child;
     child.stderr.on("data", (chunk) => this._log(rt, chunk));
     const peer = new Peer({

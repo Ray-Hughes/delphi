@@ -32,6 +32,7 @@ function parse(args) {
   for (let i = 0; i < args.length; i++) {
     const a = args[i];
     if (a === "--sha256") flags.sha256 = args[++i];
+    else if (a === "--version") flags.version = args[++i];
     else if (a.startsWith("--")) flags[a.slice(2)] = true;
     else positional.push(a);
   }
@@ -103,7 +104,7 @@ async function runExt(args, { io, env = process.env, dbPath, dirs, fetchImpl, co
         const target = positional[0];
         if (!target) throw new Error("Say what to install: an id from the library or a path to a .tgz.");
         const local = /[\\/]|\.tgz$|\.tar\.gz$/i.test(target);
-        const result = await installer.install(local ? { file: target, sha256: flags.sha256 } : { id: target }, {
+        const result = await installer.install(local ? { file: target, sha256: flags.sha256 } : { id: target, version: flags.version }, {
           confirm: ask_, enableRequires: Boolean(flags["with-requires"]), actor: "cli",
         });
         return ok(`Installed ${result.id} ${result.version} and switched it on.`, result);

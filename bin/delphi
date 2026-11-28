@@ -139,6 +139,7 @@ function usage(command) {
   if (command && Object.hasOwn(HELP, command)) return `${HELP[command].join("\n")}\n`;
   const lines = ["delphi: a task's Sheet and Workbench from the shell", ""];
   for (const key of Object.keys(HELP)) lines.push(`  ${HELP[key][0]}`);
+  lines.push("", "  delphi ext list|search|install|enable|disable|update|remove   extensions (delphi ext help)");
   lines.push("", TASKS, "Writes are attributed to DELPHI_ACTOR, or your username when it is not set.", "");
   return lines.join("\n");
 }

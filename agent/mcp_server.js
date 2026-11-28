@@ -2808,7 +2808,7 @@ async function handle(req) {
     const suffix = scratchpad.on ? directives.scratchpadToolNote(scratchpad.project) : "";
     const second = READ_ONLY ? { on: false } : secondOpinionState();
     const secondNote = second.on ? directives.secondOpinionToolNote(second.label) : "";
-    await extensionsReady;
+    await EXTENSION_HOST.reconcile().catch(() => {});
     const own = Object.entries(TOOLS).filter(([name]) => !INTERNAL_TOOLS.has(name) && !UNLISTED_TOOLS.has(name) && !toolOff(name) &&
                                                          (!READ_ONLY || READ_ONLY_TOOLS.has(name))).map(([name, t]) => ({
       name,
@@ -2824,7 +2824,7 @@ async function handle(req) {
   }
 
   if (method === "tools/call") {
-    await extensionsReady;
+    await EXTENSION_HOST.reconcile().catch(() => {});
     const off = toolOff(params.name);
     if (off) throw new Error(off);
     if (!TOOLS[params.name] && !READ_ONLY && EXTENSION_HOST.mcpTools().some((t) => t.name === params.name)) {
