@@ -1,0 +1,300 @@
+# Delphi extensions
+
+Delphi's features are extensions. Eight ship inside the app (the built-ins) and
+more can be installed from a library or from a local file. Both kinds describe
+themselves with a `delphi-extension.json` manifest and are turned on and off
+the same way.
+
+- [The built-ins](#the-built-ins)
+- [Writing an extension](#writing-an-extension)
+- [The manifest](#the-manifest)
+- [Extension API v0 (`ctx`)](#extension-api-v0-ctx)
+- [Permissions](#permissions)
+- [How extensions run](#how-extensions-run)
+- [Command line](#command-line)
+- [Library and installing](#library-and-installing)
+- [VA mode](#va-mode)
+- [IPC for the app (the Extensions screen)](#ipc-for-the-app)
+- [MCP tools](#mcp-tools)
+- [Files and environment](#files-and-environment)
+- [Tests](#tests)
+
+## The built-ins
+
+Each lives in `src/extensions/<id>/` with its own `delphi-extension.json` and a
+small `main.js`. The features themselves (MCP tools, CLI commands) are still
+implemented where they always were; the manifest says which belong to the
+extension, and the host leaves them out when it is off.
+
+| id | name | default | owns |
+| --- | --- | --- | --- |
+| `tasks` | Tasks | on, core, cannot be turned off | projects, tasks, notes, Sheets, scratchpads, the Oracle, flags (every tool and command not claimed below) |
+| `memory` | Memory | off | the `memory_*`, `cache_*` and `curation_*` tools; `delphi mem`, `audit`, `bundle` |
+| `worktrees` | Worktree Manager | off | the `workbench_*` tools; `delphi work`, `benches`, `status`, `update`, `park`, `finish`, `discard` |
+| `agent` | Agent Connection (Copilot) | off | `handoff_send`, `handoff_status`, `second_opinion`, `list_agents`; the `ctx.agent` service |
+| `github` | GitHub Connection | off | the `host` setting (`github.com` or an Enterprise host); the `ctx.github` service |
+| `planner` | Overnight Planner | off | the `queue_*` tools |
+| `audit` | Audit Log | off, forced on in VA mode | `recent_activity`; the extension audit log |
+| `text-layer` | Text Layer | off | reserved: nothing is wired to it yet |
+
+Disabling Memory removes its MCP tools from `tools/list`, makes `delphi mem`
+answer "part of the memory extension, which is off. Turn it on with: delphi ext
+enable memory", and removes its views from `window.delphi.extensions.contributions()`.
+`delphi setup` stays available whatever is on: it is how the first run is
+configured.
+
+**Upgrades.** On the first run after this lands, `extensions.json` does not
+exist. If a database already exists the install is an upgrade, and memory,
+worktrees, agent, planner and audit are seeded on so nothing disappears; a new
+install gets the defaults above. `DELPHI_EXT_DEFAULTS=legacy` makes those five
+default to on when nothing is recorded (the test runner sets it).
+
+## Writing an extension
+
+A package is a `.tgz` whose root holds `delphi-extension.json` and the files it
+names (an npm style `package/` top folder is stripped). No `npm install`
+happens: ship what you need, bundled. Plain Node, no build step required.
+
+```json
+{
+  "id": "hello",
+  "name": "Hello",
+  "version": "0.1.0",
+  "description": "Says hello.",
+  "author": "you",
+  "delphi": ">=1.8.0",
+  "main": "main.js",
+  "requires": [],
+  "permissions": ["tasks:read"],
+  "contributes": {
+    "views": [{ "id": "hello.main", "title": "Hello" }],
+    "commands": [{ "id": "hello.open", "title": "Open Hello" }],
+    "cli": [{ "name": "hello", "description": "Say hello" }],
+    "mcpTools": [{ "name": "hello_count", "description": "Count tasks", "inputSchema": { "type": "object", "properties": {} } }],
+    "settings": [{ "key": "shout", "type": "boolean", "default": false }]
+  }
+}
+```
+
+```js
+// main.js
+exports.activate = async (ctx) => {
+  await ctx.ui.registerView("hello.main", async () => ({ greeting: "hello" }));
+  await ctx.commands.register("hello.open", () => ({ navigate: "hello.main" }));
+  await ctx.cli.register("hello", async (args) => `hello ${args.join(" ")}`);
+  await ctx.mcp.registerTool("hello_count", {}, async () => (await ctx.tasks.list({})).length);
+};
+exports.deactivate = async () => {};
+```
+
+Everything registered must be declared in the manifest, or the host refuses it.
+Return values must be JSON. Logs: anything the extension writes to stdout or
+stderr goes to `<data>/extension-data/<id>/extension.log` (stdout is the wire,
+so `console.log` is safe: it is redirected).
+
+Build the package however you like. `delphi-pr-review-seed/scripts/pack.js` is a
+dependency free example that writes `release/<id>-<version>.tgz` and a
+`.sha256` beside it.
+
+Try it: `delphi ext install ./hello-0.1.0.tgz`.
+
+## The manifest
+
+Validated by hand (`src/extensions/manifest.js`); unknown fields are errors.
+
+| field | |
+| --- | --- |
+| `id` | lowercase letters, digits, `-`; starts with a letter; at most 64 |
+| `name`, `description`, `author` | text |
+| `version` | semver |
+| `delphi` | semver range of Delphi versions it works with (`^ ~ >= <= > < =`, `1.x`, spaces for and, `\|\|` for or) |
+| `main` | file in the package; may not climb out of it |
+| `requires` | ids of extensions that must be on (built-ins or installed). Install refuses unless they exist; `--with-requires` switches off built-ins on |
+| `permissions` | what it may do; shown for confirmation. See [Permissions](#permissions) |
+| `repo` | optional https URL |
+| `contributes.views` | `{ id, title, icon? }`; id is prefixed `<extension id>.` |
+| `contributes.commands` | `{ id, title }`; prefixed the same way |
+| `contributes.cli` | `{ name, description }`; may not take a name Delphi already uses |
+| `contributes.mcpTools` | a name, or `{ name, description, inputSchema }` |
+| `contributes.settings` | `{ key, type: string\|boolean\|number, default, description? }` |
+
+## Extension API v0 (`ctx`)
+
+`ctx.apiVersion` is `"0.1.0"`. Every service call is checked against the
+permissions the user granted, in the host, on every call. The types are in
+`src/extensions/api.d.ts`.
+
+| member | notes |
+| --- | --- |
+| `ctx.extension` | `{ id, version, name, dir, kind, storageDir }` |
+| `ctx.storage` | `get(key)`, `set(key, value)`, `delete(key)`, `keys()`, `dir`. Per extension, JSON values, in `<data>/extension-data/<id>/` |
+| `ctx.settings` | `get(key)`, `all()`, `onChange(fn)`. Values the user sets from the manifest's `settings` |
+| `ctx.tasks` | `list(args)`, `get(args)` need `tasks:read`; `create(args)`, `update(args)` need `tasks:write`. Arguments are those of the MCP tools `list_tasks`, `get_task`, `add_task`, `update_task` |
+| `ctx.memory` | `recall(args)` needs `memory:read`; `remember(args)` needs `memory:write`; the Memory built-in must be on |
+| `ctx.worktrees` | `list`, `create`, `remove` need `fs:workspace`; the Worktrees built-in must be on. Backed by `workbench_list`, `workbench_start`, `workbench_finish` |
+| `ctx.agent` | `startSession`, `resumeSession`, `stopSession`; need `agent:session`. **Stub:** until a Copilot session provider is configured they throw `NOT_CONFIGURED` |
+| `ctx.github` | `request({ method, path, body })` needs `github:read`, or `github:review` for writes; `config()` returns `{ host }`. **Stub:** `request` throws `NOT_CONFIGURED` until an authenticated client is provided |
+| `ctx.ui` | `registerView(id, handler)`, `notify(message, options)`, `openDialog(spec)` |
+| `ctx.commands` | `register(id, handler)`, `execute(id, args)` |
+| `ctx.cli` | `register(name, handler(args))`; a returned string or JSON is printed |
+| `ctx.mcp` | `registerTool(name, { description, inputSchema }, handler(args))` |
+| `ctx.audit` | `write(action, detail)`; recorded only when the Audit built-in is on (always, in VA mode) |
+| `ctx.network` | `mode` (`"standard"` or `"va"`), `fetch(url, init)` to hosts the extension was granted as `net:<host>` only |
+
+Errors thrown by the host carry a `code`: `PERMISSION_DENIED`,
+`DEPENDENCY_DISABLED` (the built-in behind the service is off), `NOT_CONFIGURED`,
+`NOT_DECLARED`, `NOT_FOUND`.
+
+`ctx.network.fetch`: https only (loopback may use http), allowlist checked on
+every redirect hop, 10 MB cap. `net:github` stands for the GitHub host set in
+the github built-in plus `api.github.com`.
+
+## Permissions
+
+| permission | lets the extension |
+| --- | --- |
+| `tasks:read` | Read your tasks |
+| `tasks:write` | Create and change your tasks |
+| `memory:read` | Search Delphi memory |
+| `memory:write` | Save to Delphi memory |
+| `fs:workspace` | Create, list and remove git worktrees |
+| `agent:session` | Start and resume agent sessions |
+| `github:read` | Read from GitHub |
+| `github:review` | Comment on and submit reviews on GitHub |
+| `net:github` | Reach the configured GitHub host |
+| `net:<host>` | Reach that one host (for example `net:api.example.com`) |
+
+A package may only be granted what its manifest declares. An update that
+declares a new permission asks again; one that does not installs without asking.
+
+## How extensions run
+
+- Built-ins are trusted and run in the host's process.
+- Each installed extension runs in **one Node child process** with a minimal
+  environment, working directory set to its data folder, speaking line
+  delimited JSON-RPC over stdio. Every `ctx` call is a request to the host
+  (`src/extensions/services.js`), which checks the permission first.
+- A crashed extension restarts with a short backoff. Three crashes in ten
+  minutes turn it off (`autoDisabled` in `extensions.json`, a `notice` event for
+  the UI, the log path in the reason). Crash counts live in the process that
+  hosts it.
+- The app and each MCP server are separate hosts, so an installed extension may
+  have a process per host. State shared between them goes in `ctx.storage`.
+- There is **no sandbox** beyond the process boundary and the permission checks
+  on `ctx`: an extension is still Node and can use `fs`. Install what you trust;
+  the permission list is the extension's declaration, enforced for `ctx`.
+
+## Command line
+
+```
+delphi ext list                        what is installed and what is on
+delphi ext search [text]               browse the library
+delphi ext install <id|./file.tgz>     [--version v] [--sha256 hex] [--yes] [--with-requires]
+delphi ext enable <id> [--with-requires]
+delphi ext disable <id> [--cascade]
+delphi ext update [id] [--yes]
+delphi ext rollback <id>
+delphi ext remove <id> [--keep-data]
+delphi ext library [url|--reset]       show or set the library address
+```
+
+`--json` prints machine readable output. Install lists the permissions and the
+SHA-256 and asks; `--yes` accepts. Without a terminal and without `--yes`
+nothing is installed. An extension's own CLI subcommand (`delphi review ...`)
+runs when it is on.
+
+## Library and installing
+
+The library is a static `registry.json` (see `delphi-extensions-seed/README.md`
+for the format and the publish-by-PR flow). The address is
+`https://ray-hughes.github.io/delphi-extensions/registry.json` unless
+`DELPHI_LIBRARY_URL`, `delphi ext library <url>` or the `ext:setLibrary` IPC
+changes it. `file://` paths and loopback http work too.
+
+Install steps (`src/extensions/installer.js`):
+
+1. Fetch the registry and pick the release (latest, or `--version`).
+2. Download the asset and check its **SHA-256** against the registry (a local
+   file uses `--sha256` or a sibling `<file>.sha256`). A mismatch stops here;
+   nothing is unpacked.
+3. Unpack with `node:zlib` and a small tar reader into
+   `<extensions>/.staging/` (links, special files, absolute paths and `..` are
+   refused; size and count are capped). No `npm install`.
+4. Validate the manifest; check the `delphi` range (the release's and the
+   manifest's) and `requires`.
+5. Show the permissions and require confirmation.
+6. Move to `<extensions>/<id>/<version>/`, record it in `extensions.json`,
+   switch it on.
+
+`<extensions>` is `%APPDATA%/Delphi/extensions` on Windows and
+`~/.delphi/extensions` elsewhere (inside the data folder when `DELPHI_DATA_DIR`
+is set; `DELPHI_EXTENSIONS_DIR` overrides). Update installs beside the old
+version, keeps it, and rolls back automatically if a `verify` step fails (the
+app verifies the new version starts). Uninstall removes the code and, unless
+`--keep-data`, the extension's data. There is no telemetry: Delphi fetches the
+registry and the asset and nothing else.
+
+## VA mode
+
+On when `extensions.json` says so, or `DELPHI_VA_MODE=1`, or the memory bundle's
+`delphi.toml` has `profile = "va_protected"`. In VA mode:
+
+- the Audit built-in is forced on and cannot be turned off;
+- the default library offers only `vaApproved` entries (a custom library URL is
+  shown whole, since a team chose it);
+- install, update, rollback, uninstall, enable, disable, grant and auto-disable
+  are written to `extensions-audit.jsonl` in the data folder;
+- `ctx.network.mode` is `"va"`.
+
+## IPC for the app
+
+For the Extensions screen. Every channel is wrapped by `main.js`'s `handle`, so
+a call resolves to the data or rejects with `{ message, code? }`. Renderer
+names are on `window.delphi.extensions`.
+
+| renderer | channel | arguments | returns |
+| --- | --- | --- | --- |
+| `list()` | `ext:list` | | `[{ id, name, version, description, author, repo, kind: "builtin"\|"installed", core, forcedOn, enabled, active, status, reason, requires, permissions, granted, contributes, settings, previousVersion, autoDisabled, source }]`. `status` is `active`, `enabled`, `disabled`, `blocked` (a requirement is off), `incompatible`, `invalid` or `restarting`/`failed` |
+| `contributions()` | `ext:contributions` | | `{ views, commands, cli, mcpTools, settings }` for what is on, each item carrying `extension`; the UI's registry |
+| `toggle(id, enabled, { enableRequires?, cascade? })` | `ext:toggle` | | the extension's row. Throws on core, unmet requirements, VA audit |
+| `library(search?)` | `ext:library` | | `[{ id, name, description, repo, author, latest, vaApproved, delphi, installed, updateAvailable }]` |
+| `plan({ id, version? } \| { file, sha256? })` | `ext:plan` | | the confirmation: `{ token, id, name, version, author, sha256, checksumVerified, permissions: [{ permission, description }], newPermissions, requires, missingRequires, current }` |
+| `install(token, confirmed, { enableRequires? })` | `ext:install` | | `{ id, version, enabled }`. `confirmed` must be `true` |
+| `cancel(token)` | `ext:cancel` | | drops a plan |
+| `update(id, confirmed)` | `ext:update` | | `{ id, version, previousVersion }` or `{ upToDate: true }`; `confirmed` answers a new-permission question |
+| `rollback(id)` | `ext:rollback` | | |
+| `remove(id, { keepData?, cascade? })` | `ext:remove` | | `{ id, removed, keptData }` |
+| `setLibrary(url\|null)` | `ext:setLibrary` | | the address now in use |
+| `getSettings(id)` / `setSetting(id, key, value)` | `ext:settings:get` / `ext:settings:set` | | the extension's settings |
+| `runCommand(id, args)` / `runView(id, args)` | `ext:command` / `ext:view` | | what the extension's handler returned |
+| `logs(id)` | `ext:logs` | | the tail of its log |
+| `grant(id, permissions)` | `ext:grant` | | |
+| `vaMode(value?)` | `ext:vaMode` | | whether VA mode is on (sets it when a boolean is given) |
+| `onEvent(fn)` | push `ext-event` | | `{ type: "changed", id?, change?, external? }` (refetch `list`) or `{ type: "notice", ... }` (for example `auto-disabled` with `id`, `name`, `message`, `log`) |
+
+Built-in commands answer `{ navigate: "<view id>" }`; the UI maps view ids to
+screens. Installed extensions' views are served by `runView` (data, not DOM).
+
+## MCP tools
+
+`agent/mcp_server.js` hides a disabled built-in's tools from `tools/list` and
+refuses a call to one with how to turn it on. It appends the tools of enabled
+installed extensions (not on a read-only second-opinion server) and dispatches
+calls to the extension's process. It re-reads `extensions.json` on every list
+or call and sends `notifications/tools/list_changed` when it changes.
+
+## Files and environment
+
+| | |
+| --- | --- |
+| `<data>/extensions.json` | state: which are on, versions, grants, settings, `vaMode`, `libraryUrl` |
+| `<data>/extensions-audit.jsonl` | the audit log |
+| `<data>/extension-data/<id>/` | `ctx.storage` and `extension.log` |
+| `DELPHI_EXTENSIONS_DIR`, `DELPHI_LIBRARY_URL`, `DELPHI_VA_MODE`, `DELPHI_EXT_DEFAULTS` | overrides described above |
+
+## Tests
+
+`tools/ext_manifest_test.js`, `ext_host_test.js`, `ext_installer_test.js`,
+`ext_mcp_test.js` and `ext_e2e_test.js` (all run in plain Node, no network; the
+registry is served from a local http server). The end to end test needs
+`../delphi-pr-review-seed` (or `DELPHI_PR_REVIEW_SEED`) and skips without it.

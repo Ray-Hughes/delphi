@@ -1,0 +1,21 @@
+{
+  "id": "agent",
+  "name": "Agent Connection (Copilot)",
+  "version": "1.0.0",
+  "description": "Hand work to other agents and ask for a second opinion. The Copilot session service for extensions plugs in here.",
+  "author": "ray-hughes",
+  "delphi": ">=1.8.0",
+  "main": "main.js",
+  "builtin": true,
+  "requires": [],
+  "permissions": ["agent:session"],
+  "contributes": {
+    "views": [{ "id": "agent.runs", "title": "Runs", "icon": "play" }],
+    "commands": [{ "id": "agent.open", "title": "Open Runs" }],
+    "cli": [],
+    "mcpTools": ["handoff_send", "handoff_status", "second_opinion", "list_agents"],
+    "settings": [
+      { "key": "harness", "type": "string", "default": "copilot", "description": "Which agent starts sessions for extensions" }
+    ]
+  }
+}

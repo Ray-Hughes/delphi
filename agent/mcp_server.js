@@ -32,6 +32,13 @@ const locate = require("./locate");
 const RESOLVED = locate.resolve();
 const DB = RESOLVED.dbPath;
 
+// Which extensions are on. Seeded before anything below creates the database, so
+// an existing install keeps what it had switched on. See src/extensions/state.js.
+const extensionsLib = require("../src/extensions");
+const extensionState = require("../src/extensions/state");
+const EXT_DIRS = extensionState.resolveDirs({ dataDir: RESOLVED.dataDir });
+extensionState.seed(EXT_DIRS, { dbPath: DB });
+
 const directives = require("./directives");
 // settings.json lives in the data folder, which is the database's own folder
 // unless DELPHI_DATA_DIR says otherwise, exactly as the app reads it.
@@ -2741,6 +2748,27 @@ const READ_ONLY = process.env.DELPHI_READ_ONLY === "1";
 // Copilot as --available-tools.
 const READ_ONLY_TOOLS = new Set(secondOpinion.READ_ONLY_TOOLS);
 
+// --- Extensions -------------------------------------------------------------
+
+// A built-in's tools belong to its extension (the manifest lists them), and are
+// left out when it is off. A tool nobody claims is core and always there. Tools
+// that installed extensions contribute are served through the host, which runs
+// them in the extension's own process.
+const EXTENSION_HOST = extensionsLib.createHost({
+  dirs: EXT_DIRS,
+  isCoreTool: (name) => Object.prototype.hasOwnProperty.call(TOOLS, name),
+  backend: { callTool: (name, args) => STEP.run(auditLib.newStep("m"), () => TOOLS[name].run(args || {})) },
+}).host;
+const TOOL_OWNERS = EXTENSION_HOST.toolOwners();
+const extensionsReady = EXTENSION_HOST.reconcile().catch(() => {});
+
+/** Null when the tool is available, otherwise the sentence that says why not. */
+function toolOff(name) {
+  const owner = TOOL_OWNERS.get(name);
+  if (!owner || EXTENSION_HOST.isEnabled(owner)) return null;
+  return `${name} is part of the ${owner} extension, which is off. Turn it on with: delphi ext enable ${owner}`;
+}
+
 // --- JSON-RPC ---------------------------------------------------------------
 
 const send = (msg) => process.stdout.write(JSON.stringify(msg) + "\n");
@@ -2786,19 +2814,29 @@ async function handle(req) {
     const suffix = scratchpad.on ? directives.scratchpadToolNote(scratchpad.project) : "";
     const second = READ_ONLY ? { on: false } : secondOpinionState();
     const secondNote = second.on ? directives.secondOpinionToolNote(second.label) : "";
-    return {
-      tools: Object.entries(TOOLS).filter(([name]) => !INTERNAL_TOOLS.has(name) && !UNLISTED_TOOLS.has(name) &&
-                                                      (!READ_ONLY || READ_ONLY_TOOLS.has(name))).map(([name, t]) => ({
-        name,
-        description: t.description +
-          (suffix && SCRATCHPAD_TOOLS.has(name) ? suffix : "") +
-          (secondNote && SECOND_OPINION_TOOLS.has(name) ? secondNote : ""),
-        inputSchema: t.schema,
-      })),
-    };
+    await EXTENSION_HOST.reconcile().catch(() => {});
+    const own = Object.entries(TOOLS).filter(([name]) => !INTERNAL_TOOLS.has(name) && !UNLISTED_TOOLS.has(name) && !toolOff(name) &&
+                                                         (!READ_ONLY || READ_ONLY_TOOLS.has(name))).map(([name, t]) => ({
+      name,
+      description: t.description +
+        (suffix && SCRATCHPAD_TOOLS.has(name) ? suffix : "") +
+        (secondNote && SECOND_OPINION_TOOLS.has(name) ? secondNote : ""),
+      inputSchema: t.schema,
+    }));
+    // Installed extensions can write, so a read-only server offers none of them.
+    const contributed = READ_ONLY ? [] : EXTENSION_HOST.mcpTools().filter((t) => !TOOLS[t.name])
+      .map(({ name, description, inputSchema }) => ({ name, description, inputSchema }));
+    return { tools: [...own, ...contributed] };
   }
 
   if (method === "tools/call") {
+    await EXTENSION_HOST.reconcile().catch(() => {});
+    const off = toolOff(params.name);
+    if (off) throw new Error(off);
+    if (!TOOLS[params.name] && !READ_ONLY && EXTENSION_HOST.mcpTools().some((t) => t.name === params.name)) {
+      const out = await STEP.run(auditLib.newStep("m"), () => EXTENSION_HOST.callTool(params.name, params.arguments || {}));
+      return { content: [{ type: "text", text: JSON.stringify(out === undefined ? null : out) }] };
+    }
     const tool = TOOLS[params.name];
     if (!tool || (INTERNAL_TOOLS.has(params.name) && !CLI_CLIENT)) throw new Error(`Unknown tool ${params.name}`);
     if (READ_ONLY && !READ_ONLY_TOOLS.has(params.name)) {
@@ -2852,15 +2890,17 @@ async function handle(req) {
  */
 function watchSettings() {
   const settingsPath = SETTINGS_FILE;
-  const effective = () => JSON.stringify([scratchpadState(), secondOpinionState()]);
+  const effective = () => JSON.stringify([scratchpadState(), secondOpinionState(), [...EXTENSION_HOST.enabledIds()].sort()]);
   let previous = effective();
   let timer = null;
 
   try {
     fs.watch(path.dirname(settingsPath), (_event, filename) => {
-      if (filename && String(filename) !== path.basename(settingsPath)) return;
+      if (filename && ![path.basename(settingsPath), path.basename(EXT_DIRS.stateFile)].includes(String(filename))) return;
       clearTimeout(timer);
-      timer = setTimeout(() => {
+      timer = setTimeout(async () => {
+        // The toggle starts or stops installed extensions, so settle that first.
+        await EXTENSION_HOST.reconcile().catch(() => {});
         const next = effective();
         if (next === previous) return;
         previous = next;
@@ -2918,6 +2958,6 @@ process.stdin.on("end", () => {
   Promise.allSettled(Array.from(inFlight)).then(() => {
     // The session is over, so its cache is too. Memory stays; the cache never was memory.
     try { if (MEMORY_BANK) MEMORY_BANK.endSession(); } catch {}
-    process.stdout.write("", () => process.exit(0));
+    EXTENSION_HOST.shutdown().catch(() => {}).finally(() => process.stdout.write("", () => process.exit(0)));
   });
 });

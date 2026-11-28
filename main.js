@@ -61,6 +61,10 @@ if (!FIRST_INSTANCE) {
   app.quit();
 }
 
+// Which extensions are on, decided before the database exists so an existing
+// install keeps what it had. See src/extensions/state.js.
+const extensionState = require("./src/extensions/state");
+extensionState.seed(extensionState.resolveDirs({ dataDir: paths.RESOLVED.dataDir }), { dbPath: paths.DB_PATH });
 const db = require("./db");
 const vault = require("./vault");
 const oracle = require("./oracle");
@@ -1048,6 +1052,27 @@ function errorExtras(error) {
   }
   return out;
 }
+
+// Extensions: list, toggle, install, remove, library. See docs/extensions.md.
+let extensionServer = null;
+const extensions = require("./src/extensions/ipc").register({
+  handle,
+  send: (channel, payload) => { if (win && !win.isDestroyed()) win.webContents.send(channel, payload); },
+  dbPath: paths.DB_PATH,
+  appVersion: app.getVersion(),
+  // Reaches the MCP server's tools for ctx.tasks, ctx.memory and ctx.worktrees.
+  callTool: async (name, args) => {
+    if (!extensionServer) {
+      extensionServer = require("./sheet/client").openServer({ actor: "extension", clientName: "delphi-app" });
+      await extensionServer.start();
+    }
+    return extensionServer.call(name, args);
+  },
+});
+app.on("before-quit", () => {
+  extensions.shutdown().catch(() => {});
+  if (extensionServer) { try { extensionServer.close(); } catch {} }
+});
 
 handle("projects:list", () => db.listProjects());
 // Its own channel rather than a flag on projects:list, because every caller of

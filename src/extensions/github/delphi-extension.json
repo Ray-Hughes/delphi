@@ -1,0 +1,21 @@
+{
+  "id": "github",
+  "name": "GitHub Connection",
+  "version": "1.0.0",
+  "description": "The GitHub host extensions talk to: github.com or an Enterprise host such as va.ghe.com.",
+  "author": "ray-hughes",
+  "delphi": ">=1.8.0",
+  "main": "main.js",
+  "builtin": true,
+  "requires": [],
+  "permissions": ["github:read", "github:review", "net:github"],
+  "contributes": {
+    "views": [],
+    "commands": [],
+    "cli": [],
+    "mcpTools": [],
+    "settings": [
+      { "key": "host", "type": "string", "default": "github.com", "description": "github.com or a GitHub Enterprise host" }
+    ]
+  }
+}
