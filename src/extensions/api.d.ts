@@ -28,12 +28,24 @@ export interface Context {
   tasks: { list(args?: object): Promise<Json>; get(args: object): Promise<Json>; create(args: object): Promise<Json>; update(args: object): Promise<Json> };
   /** memory:read / memory:write; the Memory built-in must be on. */
   memory: { remember(args: object): Promise<Json>; recall(args: object): Promise<Json> };
-  /** fs:workspace; the Worktrees built-in must be on. */
-  worktrees: { list(args?: object): Promise<Json>; create(args: object): Promise<Json>; remove(args: object): Promise<Json> };
-  /** agent:session. Not configured until a session provider is set up. */
-  agent: { startSession(args: object): Promise<Json>; resumeSession(args: object): Promise<Json>; stopSession(args: object): Promise<Json> };
-  /** github:read, github:review for writes. request is not configured until a client is provided. */
-  github: { request(args: { method?: string; path: string; body?: Json }): Promise<Json>; config(): Promise<{ host: string }> };
+  /** fs:workspace; the Worktrees built-in must be on. Without task_id, create makes a throwaway detached checkout of a PR head or ref. */
+  worktrees: { list(args?: object): Promise<Json>; create(args: { repo?: string; pr?: number; ref?: string; expectSha?: string; task_id?: string; [k: string]: Json | undefined }): Promise<Json>; remove(args: object): Promise<Json> };
+  /** agent:session. run needs a Copilot or Claude CLI, a command, or an Anthropic key; otherwise NOT_CONFIGURED. Sessions are not built yet. */
+  agent: {
+    run(args: { prompt: string; system?: string; schema?: object; model?: string; cwd?: string; timeoutMs?: number; runId?: string }): Promise<{ ok: true; text: string; data?: Json; usage: { inputTokens: number; outputTokens: number; costUsd: number | null; source: "reported" | "estimated" }; attempts: number; harness: string; durationMs: number; runId: string }>;
+    cancel(runId: string): Promise<boolean>;
+    status(): Promise<{ available: boolean; harness: string | null; fix: string | null }>;
+    startSession(args: object): Promise<Json>; resumeSession(args: object): Promise<Json>; stopSession(args: object): Promise<Json>;
+  };
+  /** github:read, github:review for writes; net:github for the host. Tokens come from GH_TOKEN or git credential, never Delphi. */
+  github: {
+    request(args: { method?: string; path?: string; route?: string; params?: object; body?: Json; host?: string; accept?: string }): Promise<Json>;
+    graphql(args: { query: string; variables?: object; host?: string }): Promise<Json>;
+    paginate(args: { path: string; params?: object; host?: string; maxItems?: number }): Promise<Json[]>;
+    test(args?: { host?: string }): Promise<{ ok: boolean; login?: string; message?: string }>;
+    config(): Promise<{ host: string; hosts: object[] }>;
+    pr: { [op in "get" | "files" | "diff" | "commits" | "comments" | "reviews" | "checks" | "list"]: (args: { owner: string; repo: string; number?: number; host?: string; maxItems?: number }) => Promise<Json> };
+  };
   ui: {
     registerView(id: string, handler: (args?: Json) => Json | Promise<Json>): Promise<void>;
     notify(message: string, options?: object): Promise<void>;

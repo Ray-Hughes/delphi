@@ -11,6 +11,23 @@ const state = require("./state");
 const { createHost } = require("./index");
 
 /**
+ * Why a just-updated extension is not running, or null when it is fine.
+ *
+ * `status` in host.list() is one of active, enabled, disabled, blocked,
+ * incompatible, invalid, restarting or failed; there is no "error". An update is
+ * judged by the ones that mean it was meant to run and is not. "disabled" is not
+ * among them, since a person may have had the extension off before updating, but
+ * `autoDisabled` is: the host switched it off after crashes.
+ */
+const NOT_RUNNING = new Set(["failed", "restarting", "invalid", "incompatible", "blocked"]);
+function failureOf(entry) {
+  if (!entry) return null;
+  if (entry.autoDisabled) return String(entry.autoDisabled);
+  if (NOT_RUNNING.has(entry.status)) return entry.reason || entry.status;
+  return null;
+}
+
+/**
  * Builds the app's host and registers every channel. Returns { host, installer,
  * shutdown }. `callTool` reaches the MCP server's tools (tasks, memory, worktrees
  * for ctx); it is only called when an extension asks for one.
@@ -58,7 +75,11 @@ function register({ handle, send, env = process.env, dbPath, dirs, callTool, bac
   handle("ext:cancel", ({ token } = {}) => { installer.discard(token); return true; });
   handle("ext:update", ({ id, confirmed } = {}) => done(() => installer.update(id, {
     confirm: async () => confirmed === true, actor: "ui",
-    verify: async (target) => { await host.reconcile(); const e = host.list().find((x) => x.id === target); if (e && e.status === "error") throw new Error(e.reason || "did not start"); },
+    verify: async (target) => {
+      await host.reconcile();
+      const why = failureOf(host.list().find((x) => x.id === target));
+      if (why) throw new Error(why);
+    },
   })));
   handle("ext:rollback", ({ id } = {}) => done(() => installer.rollback(id, { actor: "ui" })));
   handle("ext:remove", ({ id, keepData, cascade } = {}) => done(() => installer.remove(id, { keepData: Boolean(keepData), cascade: Boolean(cascade), actor: "ui" })));
@@ -70,8 +91,15 @@ function register({ handle, send, env = process.env, dbPath, dirs, callTool, bac
   handle("ext:logs", ({ id } = {}) => host.readLog(id));
   handle("ext:vaMode", ({ value } = {}) => { if (typeof value === "boolean") host.setVaMode(value, { actor: "ui" }); return host.vaMode(); });
 
+  // Settings, Integrations. These are the person's own checks, so they are not held to an extension's permissions.
+  handle("ext:github:status", () => host.services.github().status());
+  handle("ext:github:test", ({ host: target } = {}) => host.services.github().test({ host: target }, {
+    audit: (entry) => host.audit(entry.graphql ? "github.graphql" : "github.request", { ...entry, actor: "ui" }),
+  }));
+  handle("ext:agent:status", () => host.services.agentRuntime().detect());
+
   host.reconcile().catch(() => {});
   return { host, installer, shutdown: () => { clearInterval(poll); return host.shutdown(); } };
 }
 
-module.exports = { register };
+module.exports = { register, failureOf };

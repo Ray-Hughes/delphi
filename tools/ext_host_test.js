@@ -73,7 +73,7 @@ async function install(box, host, installer, man, main = PROBE_MAIN) {
     host.enable("github");
     const after = await host.callTool("probe2_try", {});
     t.check("agent with the permission says it is not configured", after.agent === "NOT_CONFIGURED", after.agent);
-    t.check("github with the permission says it is not configured", after.github === "NOT_CONFIGURED", after.github);
+    t.check("github with github:read but no net grant is still denied", after.github === "PERMISSION_DENIED", after.github);
     await host.shutdown();
     box.cleanup();
   }

@@ -6930,6 +6930,94 @@ async function renderSettings(root) {
   };
   extBox.append(el("div", { className: "mc-actions" }, extGo));
 
+  // Integrations: the hosts and the agent that extensions use. Delphi stores the
+  // host names and the agent choice, never a token.
+  const integrationCards = () => {
+    const ext = window.delphi.extensions;
+    const setting = async (id, key, value) => { try { await ext.setSetting(id, key, value); } catch (error) { notifyError(error); } };
+    const field = (label, value, placeholder, onSave) => {
+      const input = el("input", { className: "field", value, placeholder, type: "text" });
+      input.setAttribute("aria-label", label);
+      input.onchange = () => onSave(input.value.trim());
+      return el("div", { className: "sx-choice" }, el("span", { className: "sx-label", textContent: label }), input);
+    };
+    const onNote = (id, label) => {
+      const note = el("p", { className: "hint", style: "margin:0" });
+      ext.list().then((rows) => {
+        const row = rows.find((r) => r.id === id);
+        if (row && !row.enabled) {
+          const on = el("button", { className: "btn sm", type: "button", textContent: "Turn on" });
+          on.onclick = async () => { try { await ext.toggle(id, true); note.textContent = ""; } catch (error) { notifyError(error); } };
+          note.append(`${label} is off, so extensions cannot use it yet. `, on);
+        }
+      }).catch(() => {});
+      return note;
+    };
+
+    const gh = card("GitHub hosts",
+      "The GitHub hosts extensions may call, github.com or an Enterprise host such as va.ghe.com. A token is never stored here: it is read from GH_TOKEN or GITHUB_TOKEN, or from git's credential helper, when a call is made.");
+    const hostList = el("div", { className: "list-box" });
+    const paintHosts = async () => {
+      hostList.textContent = "";
+      let status;
+      try { status = await ext.githubStatus(); } catch (error) { hostList.append(el("p", { className: "err-msg", textContent: String(error.message || error) })); return; }
+      for (const h of status.hosts) {
+        const out = el("span", { className: "hint", style: "overflow-wrap:anywhere", textContent: h.tokenSource ? `token from ${h.tokenSource}` : "no token found" });
+        const test = el("button", { className: "btn sm", type: "button", textContent: "Test connection" });
+        test.onclick = async () => {
+          test.disabled = true; out.className = "hint"; out.textContent = "Testing...";
+          try {
+            const r = await ext.githubTest(h.host);
+            out.className = r.ok ? "hint" : "err-msg";
+            out.textContent = r.ok ? `Connected${r.login ? ` as ${r.login}` : ""} (token from ${r.tokenSource}${r.rate ? `, ${r.rate.remaining} of ${r.rate.limit} calls left` : ""})` : r.message;
+          } catch (error) { out.className = "err-msg"; out.textContent = String(error.message || error); }
+          test.disabled = false;
+        };
+        hostList.append(el("div", { className: "list-row", style: "flex-wrap:wrap" },
+          el("div", { className: "grow", style: "min-width:0" }, el("div", { className: "mono", style: "overflow-wrap:anywhere", textContent: h.host + (h.default ? " (default)" : "") }), out), test));
+      }
+    };
+    ext.getSettings("github").then((s) => {
+      gh.insertBefore(field("Default host", s.host || "github.com", "github.com", async (v) => { await setting("github", "host", v || "github.com"); paintHosts(); }), hostList);
+      gh.insertBefore(field("More hosts", s.hosts || "", "comma separated", async (v) => { await setting("github", "hosts", v); paintHosts(); }), hostList);
+    }).catch(notifyError);
+    gh.append(hostList, onNote("github", "GitHub Connection"));
+    paintHosts();
+
+    const ag = card("Agent for extensions",
+      "Which agent answers when an extension asks for one: the GitHub Copilot CLI, Claude Code, a command you name, or an Anthropic API key. Extension turns run without tools.");
+    const status = el("p", { className: "hint", style: "margin:0;overflow-wrap:anywhere" });
+    const paintAgent = async () => {
+      status.className = "hint"; status.textContent = "Checking...";
+      try {
+        const r = await ext.agentStatus();
+        status.textContent = r.available ? `Runs on ${r.candidates.find((c) => c.ready).label}${r.path ? ` (${r.path})` : ""}.` : r.fix;
+        if (!r.available) status.className = "err-msg";
+      } catch (error) { status.className = "err-msg"; status.textContent = String(error.message || error); }
+    };
+    ext.getSettings("agent").then((s) => {
+      const wrap = el("div", { className: "sx-choice" }, el("span", { className: "sx-label", textContent: "Agent" }));
+      const seg = el("div", { className: "seg", role: "group" });
+      seg.setAttribute("aria-label", "Agent");
+      for (const [value, text] of [["auto", "Automatic"], ["copilot", "Copilot"], ["claude", "Claude Code"], ["custom", "Custom"], ["anthropic", "API key"]]) {
+        const b = el("button", { type: "button", textContent: text });
+        b.setAttribute("aria-pressed", String((s.harness || "auto") === value));
+        b.onclick = async () => {
+          for (const x of seg.children) x.setAttribute("aria-pressed", String(x === b));
+          await setting("agent", "harness", value);
+          paintAgent();
+        };
+        seg.append(b);
+      }
+      wrap.append(seg);
+      ag.insertBefore(wrap, status);
+      ag.insertBefore(field("Command", s.command || "", "path of the agent, optional", async (v) => { await setting("agent", "command", v); paintAgent(); }), status);
+    }).catch(notifyError);
+    ag.append(status, onNote("agent", "Agent Connection"));
+    paintAgent();
+    return [gh, ag];
+  };
+
   const about = card("About Delphi", "Version, updates, logs and a read-only health check of this install.");
   const aboutDl = el("dl", { className: "kv" });
   about.append(aboutDl);
@@ -6975,6 +7063,7 @@ async function renderSettings(root) {
       cards: [...take("Appearance"), look, ...take("Animation", "Window behaviour")] },
     { id: "ai", title: "AI and agents", desc: "Which agent the chat talks to, the other agents you can run, and how they work with shared notes.", icon: "runs",
       cards: take("AI", "Agents", "Agent scratchpad", "Second opinion") },
+    { id: "integrations", title: "Integrations", desc: "The GitHub hosts and the agent that extensions use.", icon: "open", cards: integrationCards() },
     { id: "memory", title: "Memory bank", desc: "Protection, search and upkeep of what agents remember.", icon: "memory", cards: [memBox] },
     { id: "projects", title: "Projects and workbenches", desc: "Where agent work happens, and projects you have put away.", icon: "folder",
       cards: take("Workbenches", "Archived projects") },
