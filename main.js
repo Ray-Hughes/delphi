@@ -1059,6 +1059,7 @@ const extensions = require("./src/extensions/ipc").register({
   handle,
   send: (channel, payload) => { if (win && !win.isDestroyed()) win.webContents.send(channel, payload); },
   dbPath: paths.DB_PATH,
+  appVersion: app.getVersion(),
   // Reaches the MCP server's tools for ctx.tasks, ctx.memory and ctx.worktrees.
   callTool: async (name, args) => {
     if (!extensionServer) {

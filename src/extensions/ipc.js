@@ -15,11 +15,11 @@ const { createHost } = require("./index");
  * shutdown }. `callTool` reaches the MCP server's tools (tasks, memory, worktrees
  * for ctx); it is only called when an extension asks for one.
  */
-function register({ handle, send, env = process.env, dbPath, dirs, callTool, backend = {}, fetchImpl } = {}) {
+function register({ handle, send, env = process.env, dbPath, dirs, callTool, backend = {}, fetchImpl, appVersion } = {}) {
   const resolved = dirs || state.resolveDirs({ env });
   state.seed(resolved, { dbPath });
   const { host, installer } = createHost({
-    dirs: resolved, env, fetchImpl,
+    dirs: resolved, env, fetchImpl, appVersion,
     backend: { ...backend, callTool: callTool || (async () => { throw new Error("The Delphi server is not available."); }) },
     isCoreTool: () => false,
   });

@@ -64,7 +64,8 @@ const OUTSIDE_TOO = [
   // The memory bank's bundle store. Nothing requires it yet; the server will.
   "memory",
   // The extension host: the server and the delphi command line both load it.
-  "src/extensions", the installed delphi CLI's setup command.
+  "src/extensions",
+  // Read by the installed delphi CLI's setup command.
   "connectors",
 ];
 

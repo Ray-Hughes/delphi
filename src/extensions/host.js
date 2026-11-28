@@ -39,8 +39,11 @@ function readManifest(dir, builtin) {
   return validateManifest(json, { builtin });
 }
 
+// Read rather than required: outside the archive there is no package.json beside
+// the host, and a missing one means range checks are skipped, not a crash.
+// The app passes app.getVersion() and the server finds the file in a checkout.
 function appVersionOf() {
-  try { return require("../../package.json").version; } catch { return null; }
+  try { return JSON.parse(fs.readFileSync(path.join(__dirname, "..", "..", "package.json"), "utf8")).version; } catch { return null; }
 }
 
 class ExtensionHost extends EventEmitter {
