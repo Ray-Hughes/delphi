@@ -270,6 +270,20 @@ contextBridge.exposeInMainWorld("delphi", {
   recent: (limit) => call("recent", limit),
   search: (q) => call("search", q),
   stats: () => call("stats"),
+  memory: Object.fromEntries([
+    "status", "overview", "list", "detail", "improve", "verify", "forget", "edit", "bulk", "graph",
+    "jobs", "claim", "submit", "fail", "retry", "consolidate", "lastConsolidate", "revertTuning",
+    "cache", "cacheClear", "cacheSweep", "sweepStale", "auditShow", "auditVerify", "auditExport",
+    "setProfile", "setRedaction", "phrases", "encryption", "integrity", "vacuum", "erase", "footprintsAvailable",
+    "init", "bundleExport", "bundleImport",
+  ].map((name) => [name, (args) => call(`memory:${name}`, args)])),
+  footprints: {
+    list: (args) => call("memory:fp:list", args),
+    get: (id) => call("memory:fp:get", id),
+    verify: (id) => call("memory:fp:verify", id),
+    walk: (id, outcome) => call("memory:fp:walk", id, outcome),
+    forget: (id) => call("memory:fp:forget", id),
+  },
   settings: {
     get: () => call("settings:get"),
     set: (fields) => call("settings:set", fields),

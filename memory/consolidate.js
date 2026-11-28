@@ -131,9 +131,12 @@ function makeConsolidator({ store, getConfig, life, jobs, now = Date.now, curren
       `SELECT * FROM memory_items WHERE status = 'active' AND confidence > ?
          AND id NOT IN (SELECT item_id FROM memory_feedback WHERE signal IN ('used','helpful'))`
     ).all(c.confidence_floor);
+    // A pin (set from the console) is the person saying this one stays as it is.
+    let pinned = [];
+    try { pinned = JSON.parse(store.metaGet("pinned") || "[]"); } catch {}
     let n = 0;
     for (const r of rows) {
-      if (stamp(r) >= cutoff) continue;
+      if (pinned.includes(r.id) || stamp(r) >= cutoff) continue;
       n++;
       if (!dry) store.db.prepare("UPDATE memory_items SET confidence = ? WHERE id = ?").run(Math.max(c.confidence_floor, Math.round((r.confidence ?? 0.7) * c.decay_factor * 10000) / 10000), r.id);
     }

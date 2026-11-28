@@ -2119,6 +2119,59 @@ handle("app:dataInfo", () => {
     checkoutNoticeDue: Boolean(ignored) && settings.checkoutNoticeSeen !== ignored,
   };
 });
+// The memory console (memory/console.js). One method per channel, from an
+// allowlist, so the window can call only what the Memory page needs. Profile and
+// redaction changes carry the phrase the person typed and are checked again in
+// memory/admin.js; nothing here supplies a phrase. Anything that writes a file
+// asks through a native dialog, so the window never names a path itself.
+let memoryConsole = null;
+const memoryApi = () => {
+  if (!memoryConsole) {
+    memoryConsole = require("./memory/console").createConsole({ dataDir: paths.DATA_DIR, root: process.cwd() });
+  }
+  return memoryConsole;
+};
+const MEMORY_METHODS = [
+  "status", "overview", "list", "detail", "improve", "verify", "forget", "edit", "bulk", "graph",
+  "jobs", "claim", "submit", "fail", "retry", "consolidate", "lastConsolidate", "revertTuning",
+  "cache", "cacheClear", "cacheSweep", "sweepStale", "auditShow", "auditVerify",
+  "setProfile", "setRedaction", "phrases", "encryption", "integrity", "vacuum", "erase", "footprintsAvailable",
+];
+for (const name of MEMORY_METHODS) handle(`memory:${name}`, (args) => memoryApi()[name](args));
+for (const name of ["list", "get", "verify", "walk", "forget"]) {
+  handle(`memory:fp:${name}`, (a, b) => memoryApi().footprints[name](a, b));
+}
+handle("memory:init", () => { memoryApi().overview(); return memoryApi().status(); });
+handle("memory:auditExport", async (args = {}) => {
+  const out = memoryApi().auditExport({ format: args.format === "csv" ? "csv" : "jsonl", from: args.from, to: args.to });
+  const { canceled, filePath } = await dialog.showSaveDialog(win, {
+    title: "Export the memory audit log",
+    defaultPath: path.join(app.getPath("documents"), `delphi-memory-audit.${out.format}`),
+  });
+  if (canceled || !filePath) return { saved: false, rows: out.rows };
+  fs.writeFileSync(filePath, out.text);
+  return { saved: true, file: filePath, rows: out.rows };
+});
+handle("memory:bundleExport", async ({ project_id } = {}) => {
+  const { canceled, filePath } = await dialog.showSaveDialog(win, {
+    title: "Export a project's memory",
+    defaultPath: path.join(app.getPath("documents"), `project-${project_id}.delphi`),
+    filters: [{ name: "Delphi memory bundle", extensions: ["delphi"] }],
+  });
+  if (canceled || !filePath) return { saved: false };
+  return { saved: true, ...memoryApi().bundleExport({ project_id, out: filePath }) };
+});
+handle("memory:bundleImport", async () => {
+  const { canceled, filePaths } = await dialog.showOpenDialog(win, {
+    title: "Import a memory bundle",
+    properties: ["openFile"],
+    filters: [{ name: "Delphi memory bundle", extensions: ["delphi"] }],
+  });
+  if (canceled || !filePaths.length) return { imported: false };
+  return { imported: true, ...memoryApi().bundleImport({ file: filePaths[0] }) };
+});
+app.on("will-quit", () => { if (memoryConsole) memoryConsole.close(); });
+
 handle("settings:get", () => ({ ...settings, workbenchBranchPrefixDefault: require("./workbench/naming").defaultPrefix() }));
 handle("settings:set", (fields) => {
   if (fields.panelMode !== undefined) {

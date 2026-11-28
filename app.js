@@ -10978,7 +10978,8 @@ function renderToday(root) {
 
 /** The memory destination: the bank console when there is one, the mind map otherwise. */
 async function renderMemoryPage(root) {
-  await renderMindMap(root);
+  if (typeof renderMemoryConsole === "function") await renderMemoryConsole(root);
+  else await renderMindMap(root);
 }
 
 /** The title bar's line: how many agents are working and how many things wait on you. */
