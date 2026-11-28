@@ -1,5 +1,8 @@
 // Renderer. Talks to the main process through window.delphi only.
 
+// Last segment of a folder path, whichever separator the platform uses.
+const baseName = (p) => String(p || "").trim().replace(/[\\/]+$/, "").split(/[\\/]/).pop();
+
 const state = {
   projects: [],
   // The folders, and which one is open. null is the picker: every workspace
@@ -1025,7 +1028,7 @@ async function paintGit(box, folder) {
     commit.onclick = async () => {
       const message = await askText({
         title: "Commit",
-        label: `${g.changed} file${g.changed === 1 ? "" : "s"} in ${folder.split("/").pop()}. Everything changed is staged.`,
+        label: `${g.changed} file${g.changed === 1 ? "" : "s"} in ${baseName(folder)}. Everything changed is staged.`,
         placeholder: "What changed, and why",
         confirmLabel: "Commit",
       });
@@ -1505,7 +1508,7 @@ async function renderOverview(root) {
       pickFolder: true,
     });
     if (!path) return;
-    const name = path.trim().replace(/\/+$/, "").split("/").pop();
+    const name = baseName(path);
     await window.delphi.repos.create({
       projectId: project.id, name, path: path.trim(),
       isPrimary: state.repos.length === 0 ? 1 : 0,
@@ -2863,7 +2866,7 @@ function focusWorkspaceNode() {
   const workspace = state.workspaces.find((w) => w.id === state.workspaceId);
   if (!workspace) return;
 
-  const wanted = [workspace.name, workspace.path.split("/").pop()]
+  const wanted = [workspace.name, baseName(workspace.path)]
     .filter(Boolean).map((x) => x.toLowerCase());
   const hit = (mindMap.data.nodes || []).find((n) => wanted.includes(String(n.name).toLowerCase()));
   if (hit) mindMap.selected = hit.name;
@@ -6959,7 +6962,7 @@ async function renderSettings(root) {
   const appearance = el("div", { className: "setting" });
   appearance.append(el("h3", { textContent: "Appearance" }));
   appearance.append(el("p", {
-    textContent: "System follows whatever the Mac is set to and changes with it. Light and dark pin the window regardless.",
+    textContent: "System follows whatever the computer is set to and changes with it. Light and dark pin the window regardless.",
   }));
 
   const themes = el("div", { className: "seg", role: "group" });
@@ -13439,7 +13442,7 @@ const MODELS = [
 /** The folder a session runs in, named for a sentence. */
 function runningInLabel(session) {
   const folder = sessionFolder(session);
-  return folder ? folder.split("/").pop() : "this project";
+  return folder ? baseName(folder) : "this project";
 }
 
 
@@ -13515,9 +13518,9 @@ window.delphi.onTermEvent((event) => {
 /** ~/va/caseflow rather than the whole path, which is what a shell shows. */
 function shortPath(folder) {
   if (!folder) return "";
-  const home = "/Users/";
-  if (!folder.startsWith(home)) return folder;
-  const rest = folder.slice(home.length).split("/").slice(1).join("/");
+  const m = /^(?:\/Users\/|[A-Za-z]:[\\/]Users[\\/])/i.exec(folder);
+  if (!m) return folder;
+  const rest = folder.slice(m[0].length).split(/[\\/]/).slice(1).join("/");
   return rest ? `~/${rest}` : "~";
 }
 
@@ -13993,7 +13996,7 @@ function renderChat(root) {
   const meter = el("div", { className: "gmeter" });
   const runningIn = sessionFolder(session);
   meter.append(el("span", {
-    textContent: runningIn ? `${project.name} · ${runningIn.split("/").pop()}` : `${project.name} (no folder)`,
+    textContent: runningIn ? `${project.name} · ${baseName(runningIn)}` : `${project.name} (no folder)`,
     title: runningIn || "No folder linked, so an agent has no working directory",
   }));
   const right = el("div", { className: "ml" });

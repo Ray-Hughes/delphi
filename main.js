@@ -223,8 +223,8 @@ const darkNow = () =>
  */
 const overlay = () =>
   darkNow()
-    ? { color: "#171b23", symbolColor: "#98a1b2", height: 46 }
-    : { color: "#ffffff", symbolColor: "#5a6376", height: 46 };
+    ? { color: "#202124", symbolColor: "#a4a69d", height: 46 }
+    : { color: "#ffffff", symbolColor: "#5f6156", height: 46 };
 
 /**
  * Window chrome, which is the one place the two platforms cannot share a setting.
@@ -251,7 +251,7 @@ function createWindow() {
     minHeight: 560,
     show: !panel && !SMOKE,        // a normal app opens; a panel waits for the key
     icon: path.join(__dirname, "assets", "mark-64.png"),
-    backgroundColor: darkNow() ? "#0f1217" : "#f4f6f9",
+    backgroundColor: darkNow() ? "#1a1b1d" : "#fbfbfa",   // --bg, so first paint matches
     ...chromeFor(panel),
     // In panel mode it floats over the work and cannot be full screened, because
     // a full screen panel is just a window with extra rules.
@@ -383,7 +383,7 @@ function registerHotkey(accelerator) {
 function trayIcon() {
   const file = isMac
     ? "trayTemplate.png"
-    : nativeTheme.shouldUseDarkColors ? "tray-win-on-dark.png" : "tray-win-on-light.png";
+    : nativeTheme.shouldUseDarkColorsForSystemIntegratedUI ? "tray-win-on-dark.png" : "tray-win-on-light.png";
   const icon = nativeImage.createFromPath(path.join(__dirname, "assets", file));
   if (isMac) icon.setTemplateImage(true);
   return icon;
@@ -575,6 +575,7 @@ function refreshMenu() {
 
 function setTheme(choice) {
   settings.theme = choice;
+  nativeTheme.themeSource = choice;
   saveSettings();
   refreshMenu();
   if (win && !win.isDestroyed()) {
@@ -720,6 +721,9 @@ app.whenReady().then(() => {
       win.webContents.send("db-changed");
     }
   }, (error) => console.error("workbench housekeeping", error));
+  // Drives the page's prefers-color-scheme and the system controls, so Light and
+  // Dark pin the whole window and System follows the OS.
+  nativeTheme.themeSource = ["light", "dark"].includes(settings.theme) ? settings.theme : "system";
   createWindow();
   createTray();
   refreshMenu();
@@ -2265,6 +2269,7 @@ handle("settings:set", (fields) => {
   // painted by the system rather than by the stylesheet. Both are stale the moment
   // the theme is changed from inside the window instead of from the menu.
   if (fields.theme !== undefined) {
+    nativeTheme.themeSource = settings.theme;
     refreshMenu();
     if (win && !win.isDestroyed() && !isMac && settings.panelMode !== true && win.setTitleBarOverlay) {
       win.setTitleBarOverlay(overlay());

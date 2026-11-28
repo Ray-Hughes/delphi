@@ -115,9 +115,10 @@
        agents running in it. */
     --r-sm: 4px; --r: 6px; --r-lg: 9px;
 
-    --font:    'Inter', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
-    --display: 'Inter Tight', 'Inter', system-ui, sans-serif;
-    --mono:    'Sometype Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    --font:    'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+    --display: 'Inter Tight', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+    --mono:    'Sometype Mono', ui-monospace, SFMono-Regular, Menlo, 'Cascadia Mono', Consolas, monospace;
+    color-scheme: light;
 
     /* Almost nothing. Depth is carried by the chrome and canvas difference
        above, so a shadow on top of it is a second answer to a question already
@@ -138,6 +139,7 @@
      ground and the amber and slate labels were nearly unreadable. */
   @media (prefers-color-scheme: dark) {
     :root:not([data-theme="light"]) {
+      color-scheme: dark;
       --rad-bg:      #1a1b1d;
       --rad-surface: #202124;
       --rad-edge:    #313337;
@@ -192,6 +194,7 @@
   }
 
   :root[data-theme="dark"] {
+    color-scheme: dark;
     --rad-bg:      #1a1b1d;
     --rad-surface: #202124;
     --rad-edge:    #313337;
@@ -252,10 +255,10 @@
     line-height: 1.5;
     color: var(--ink);
     background: var(--bg);
-    -webkit-font-smoothing: antialiased;
     display: flex;
     flex-direction: column;
   }
+  body.mac { -webkit-font-smoothing: antialiased; }
   input, textarea, select, button { font: inherit; color: inherit; }
   ::-webkit-scrollbar { width: 10px; height: 10px; }
   ::-webkit-scrollbar-thumb { background: var(--line); border-radius: 6px; border: 3px solid transparent; background-clip: content-box; }
@@ -2609,7 +2612,7 @@
     display: inline-flex; align-items: center; justify-content: center;
     width: 14px; height: 14px; border-radius: 4px;
     border: 1px solid rgba(0,0,0,.12); background: #fff; flex: 0 0 auto;
-    font-size: 9px; font-weight: 700; color: #d97757; font-family: var(--font);
+    font-size: 9px; font-weight: 700; color: var(--agent-claude); font-family: var(--font);
   }
   .gconn .cv { font-size: 7px; color: var(--c-faint); opacity: .8; margin-left: 1px; }
   .gpill {
@@ -3581,6 +3584,30 @@
   input[type="text"], input[type="search"], input:not([type]), textarea, [contenteditable="true"] { cursor: text !important; }
   .board .tcard, .cal-day .tcard, .cal-tray-body .tcard, .run .grip { cursor: grab !important; }
   .board .tcard:active, .cal-day .tcard:active, .cal-tray-body .tcard:active { cursor: grabbing !important; }
+
+  /* Windows High Contrast. The system palette replaces the paper one, so the
+     tokens are pointed at system colours and the things that carried meaning
+     through a fill or a tint alone are given an edge. Last in the sheet so it
+     wins over the theme blocks above. */
+  @media (forced-colors: active) {
+    :root {
+      --bg: Canvas; --surface: Canvas; --raised: Canvas; --chrome: Canvas; --chrome-deep: Canvas;
+      --line: CanvasText; --line-soft: GrayText;
+      --ink: CanvasText; --ink-dim: CanvasText; --ink-faint: GrayText;
+      --accent: Highlight; --accent-ink: Highlight; --accent-soft: Canvas;
+      --btn-fg: ButtonText; --btn-fill: ButtonFace; --btn-layer-border: ButtonText; --btn-layer-shadow: none;
+      --c-bg: Canvas; --c-surf: Canvas; --c-edge: CanvasText; --c-edge2: CanvasText;
+      --c-ink: CanvasText; --c-mut: CanvasText; --c-faint: GrayText;
+      --c-acc: Highlight; --c-acc-ink: Highlight;
+      --shadow: none;
+    }
+    ::-webkit-scrollbar-thumb { background: CanvasText; }
+    .btn, .search input, .field, .seg button { border: 1px solid ButtonText; }
+    .btn:hover, .rail-tile:hover, .tb-live:hover { outline: 2px solid Highlight; }
+    .seg button[aria-pressed="true"], .seg-sm button[aria-pressed="true"],
+    .rail-tile.on, .rail-mark.on { outline: 2px solid Highlight; outline-offset: -2px; }
+    :focus-visible { outline: 2px solid Highlight; }
+  }
 </style>
 </head>
 <body>
