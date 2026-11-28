@@ -113,6 +113,7 @@ const HELP = {
     "see Copilot's commands, so Copilot with --auto needs --allow-unguarded.",
     "Uses the harness from Delphi's settings; DELPHI_CHAT_AGENT names a different binary.",
   ],
+  setup: ["delphi setup <status|questions|apply> [--json] [--agent claude] [--dry-run] [answers.json]", "Set up the memory bank: questions lists what to ask, apply writes delphi.toml and each IDE's MCP registration and instructions. Safe to re-run."],
   "shell-init": ["delphi shell-init [bash|zsh]", "Print a work function for your shell that really changes folder. Use: eval \"$(delphi shell-init)\""],
   mem: [
     "delphi mem <verb> [args]",
@@ -1260,6 +1261,11 @@ async function doctor(args) {
   else if (!cl.delphi[0].this_one) problems.push("The delphi first on PATH is " + cl.delphi[0].target + ", not this one (" + realOr(__filename) + ").");
   for (const e of report.agents.found) if (!e.ok) problems.push(e.agent + " (" + e.where + ", " + e.name + "): " + e.problems.join("; ") + ".");
   for (const u of report.agents.unreadable) problems.push(u.agent + ": could not read " + u.file + " (" + u.error + ").");
+  // Memory problems count only once setup has been run, so a machine without the
+  // memory bank keeps its old exit codes and doctor never writes config unasked.
+  const memCtx = require("../memory/connectors").resolveContext({ env: process.env });
+  report.memory = await require("../memory/doctor").check(memCtx, { repair: !parsed.flags.check });
+  for (const p of report.memory.problems) problems.push(p);
   report.problems = problems;
 
   if (parsed.flags.json) {
@@ -1297,6 +1303,20 @@ async function doctor(args) {
     line(m.agent, "not registered in " + m.file + ". It reaches Delphi only in sessions the app launches.");
   }
   for (const u of report.agents.unreadable) line(u.agent, "could not read " + u.file + ": " + u.error);
+  say("");
+  const m = report.memory;
+  say("Memory bank");
+  if (!m.configured) line("setup", "not set up. Run delphi setup questions --json");
+  else {
+    line("bundle", m.bundle.dir + (m.bundle.profile ? " (" + m.bundle.profile + ")" : ""));
+    for (const r of m.registrations) line(r.ide || r.id, r.connected ? "connected, " + r.tools + " tools" : r.state + (r.error ? ": " + r.error : ""));
+    line("search", m.search.keyword_only ? "keyword only" : m.search.provider);
+    line("curation", m.curation.mode + (m.curation.pending_jobs ? ", " + m.curation.pending_jobs + " pending" : ""));
+    line("test", m.test.ok ? "remember and recall worked" : m.test.skipped || "failed");
+    line("encryption", m.encryption.status + " (" + m.encryption.detail + ")");
+    for (const r of m.repaired) line("repaired", r.file);
+  }
+  for (const n of m.notices) say("  note: " + n);
   say("");
   if (problems.length) {
     say(problems.length + (problems.length === 1 ? " thing needs" : " things need") + " attention:");
@@ -1336,6 +1356,9 @@ async function main(argv) {
   }
   // Takes its own arguments (the memory tools' names, not the Sheet's flags), so
   // it is handled before parseArgs gets to them.
+  if (command === "setup") {
+    return require("../memory/setup_cli").runSetup(args);
+  }
   if (command === "mem") {
     const mem = require("../memory/cli");
     try {

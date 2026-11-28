@@ -1,0 +1,13 @@
+{
+  "agent": "claude",
+  "label": "Claude Code",
+  "actor": "claude",
+  "optional": true,
+  "mcp": [
+    { "id": "claude-user", "ide": "Claude Code", "label": "Claude Code user config", "file": "{home}/.claude.json", "key": "mcpServers" }
+  ],
+  "files": [
+    { "id": "claude-md-user", "kind": "section", "template": "claude-instructions.md", "file": "{home}/.claude/CLAUDE.md", "when": { "scope": "all" } },
+    { "id": "claude-md-repo", "kind": "section", "template": "claude-instructions.md", "file": "{repo}/CLAUDE.md", "when": { "scope": "repo" } }
+  ]
+}

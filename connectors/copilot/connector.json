@@ -1,0 +1,16 @@
+{
+  "agent": "copilot",
+  "label": "GitHub Copilot in VS Code and Visual Studio",
+  "actor": "copilot",
+  "always": true,
+  "mcp": [
+    { "id": "vscode-user", "ide": "VS Code", "label": "VS Code user config", "file": "{vscodeUser}/mcp.json", "key": "servers" },
+    { "id": "vscode-repo", "ide": "VS Code", "label": "VS Code repo config", "file": "{repo}/.vscode/mcp.json", "key": "servers" },
+    { "id": "visual-studio", "ide": "Visual Studio", "label": "Visual Studio user config", "file": "{home}/.mcp.json", "key": "servers" }
+  ],
+  "files": [
+    { "id": "copilot-instructions", "kind": "section", "template": "copilot-instructions.md", "file": "{repo}/.github/copilot-instructions.md" },
+    { "id": "curator-repo", "kind": "owned", "template": "delphi-curator.agent.md", "file": "{repo}/.github/agents/delphi-curator.agent.md", "when": { "curation": "curator_subagent", "scope": "repo" } },
+    { "id": "curator-user", "kind": "owned", "template": "delphi-curator.agent.md", "file": "{vscodeUser}/prompts/delphi-curator.agent.md", "when": { "curation": "curator_subagent", "scope": "all" } }
+  ]
+}

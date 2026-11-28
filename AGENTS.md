@@ -78,6 +78,21 @@ The memory tools have the same arguments from the shell: `delphi mem <verb>`
 network profile and the redaction level change with `delphi mem profile` and
 `delphi mem redaction` only, never through a tool.
 
+### Setting the memory bank up
+
+`delphi setup questions --json` lists the questions (the VA network one first) with
+options and a recommended answer each. Put the answers in a JSON file keyed by
+`key` and run `delphi setup apply answers.json` (`--agent claude` for only Claude
+Code, `--dry-run` to preview). `delphi setup status --json` shows what exists and
+what needs repair. Delphi writes `delphi.toml` in the bundle, registers its server
+in VS Code (user level, plus `.vscode/mcp.json` in a repo) and in Visual Studio
+(`~/.mcp.json`) every time, and adds a marked, versioned section to
+`.github/copilot-instructions.md` (and a Delphi Curator agent when that is chosen).
+It only adds or updates its own `delphi` entry and marked sections, backs up a file
+before changing it, and is safe to re-run. `delphi doctor` checks each IDE's
+registration separately, runs a test remember and recall, and repairs; add `--check`
+to only report.
+
 There is no tool to discard a Workbench, on purpose. See Safety.
 
 ### Memory is brief unless you ask

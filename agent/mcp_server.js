@@ -2667,7 +2667,11 @@ function memoryBank() {
     },
   });
   // The tracker's notes become memories once; the flag in the bank makes it a no-op after.
-  try { bank.store.importLegacy(DB); } catch (error) { process.stderr.write(`delphi: legacy notes were not imported: ${error.message}\n`); }
+  // Setup's "import existing memories?" answer of no is kept here.
+  const setup = bank.config().setup;
+  if (!(setup && setup.import_existing === false)) {
+    try { bank.store.importLegacy(DB); } catch (error) { process.stderr.write(`delphi: legacy notes were not imported: ${error.message}\n`); }
+  }
   return (MEMORY_BANK = bank);
 }
 

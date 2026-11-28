@@ -63,6 +63,8 @@ const OUTSIDE_TOO = [
   "items",
   // The memory bank's bundle store. Nothing requires it yet; the server will.
   "memory",
+  // Read by the installed delphi CLI's setup command.
+  "connectors",
 ];
 
 function resourcesDir(context) {
