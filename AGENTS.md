@@ -69,12 +69,13 @@ For how to work on delphi itself, see `CLAUDE.md`.
 | `memory_feedback` | Say whether a recalled memory was helpful, used, wrong or outdated |
 | `memory_context` | A ranked brief for a task: verified memories, stale ones flagged, and pending curation jobs |
 | `cache_put` / `cache_get` / `cache_clear` | Short-lived scratch values for this session. Not memory, never searched |
-| `curation_next` / `curation_submit` / `curation_status` | Claim a queued job (such as entity extraction), submit its structured result, see the counts |
+| `curation_next` / `curation_submit` / `curation_status` | Claim a queued job, submit its strict-schema result, see the counts. Kinds: `extract_entities`, `summarize_session`, `merge_duplicates`, `verify_stale`, `consolidate`, `describe_image`, `transcribe_audio`, `extract_pdf_text`. A result that does not fit is rejected with the field at fault and the job stays yours to retry |
+| `memory_consolidate` | Housekeeping with no model: fold duplicates, decay the unused, re-check every anchor, queue jobs, tune ranking weights from feedback (bounded; `revert_tune` undoes it). `memory_context` queues a `consolidate` job when it is due |
 
 The memory tools have the same arguments from the shell: `delphi mem <verb>`
 (`remember`, `recall`, `improve`, `forget`, `verify`, `feedback`, `context`,
 `cache-put`, `cache-get`, `cache-clear`, `curation-next`, `curation-submit`,
-`curation-status`), with JSON out. Writes are attributed to `DELPHI_ACTOR`. The
+`curation-status`, `consolidate`), with JSON out. Writes are attributed to `DELPHI_ACTOR`. The
 network profile and the redaction level change with `delphi mem profile` and
 `delphi mem redaction` only, never through a tool.
 

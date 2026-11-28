@@ -2647,7 +2647,7 @@ const MEMORY_METHODS = {
   memory_remember: "remember", memory_recall: "recall", memory_improve: "improve", memory_forget: "forget",
   memory_verify: "verify", memory_feedback: "feedback", cache_put: "cachePut", cache_get: "cacheGet",
   cache_clear: "cacheClear", memory_context: "context", curation_next: "curationNext",
-  curation_submit: "curationSubmit", curation_status: "curationStatus",
+  curation_submit: "curationSubmit", curation_status: "curationStatus", memory_consolidate: "consolidate",
 };
 let MEMORY_BANK = null;
 function memoryBank() {

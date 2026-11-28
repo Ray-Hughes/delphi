@@ -116,6 +116,7 @@ async function check(ctx, { repair = true, openServer = require("../sheet/client
     const fixed = setup.repair(ctx);
     report.repaired = [...fixed.changed.map((c) => ({ id: c.id, file: c.file, action: c.action, backup: c.backup || null }))];
     for (const r of fixed.refused) report.problems.push(`${r.file}: ${r.reason}`);
+    if (report.repaired.some((c) => c.backup)) report.notices.push("Repaired config files were backed up first. JSON and TOML rewrites do not keep comments; the backup copies have them.");
     st = setup.status(ctx);
   }
   for (const n of st.needs_repair) report.problems.push(`${n.id} (${n.file}) is ${n.state}${repair ? " and could not be repaired" : "; run delphi doctor without --check to repair it"}.`);

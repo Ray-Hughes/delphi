@@ -419,7 +419,7 @@ function apply(provided, ctx, { dryRun = false, agent = null } = {}) {
     fs.mkdirSync(bundleDir, { recursive: true });
     const kept = now.exists ? backupToml(now.file, ctx) : null;
     fs.writeFileSync(now.file, configs.stringifyToml(nextRaw));
-    results.push({ id: "delphi.toml", file: now.file, action: now.exists ? "updated" : "created", ...(kept ? { backup: kept } : {}) });
+    results.push({ id: "delphi.toml", file: now.file, action: now.exists ? "updated" : "created", ...(kept ? { backup: kept, note: "comments in delphi.toml are not kept when it is rewritten; the backup has them" } : {}) });
   }
 
   for (const item of buildPlan(ctx, a, bundleDir, { agent })) results.push(run(item, ctx, dryRun));

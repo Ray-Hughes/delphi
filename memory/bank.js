@@ -22,6 +22,7 @@ const { createChecker } = require("./anchors");
 const { makeLifecycle } = require("./lifecycle");
 const { makeCuration, makeCache } = require("./curation");
 const { makeJobs } = require("./jobs");
+const { makeConsolidator } = require("./consolidate");
 const { extractFile } = require("./extract");
 const { buildContext } = require("./context");
 
@@ -61,11 +62,29 @@ function openMemoryBank(dir, options = {}) {
   const actor = () => options.actor || process.env.DELPHI_ACTOR || "agent";
   const checker = createChecker({ root: options.root || process.cwd(), resolvers, now });
   const life = makeLifecycle({ store, getConfig: () => watch.get(), checker, now, actor });
-  const jobs = makeJobs({ store, now, actor });
+  const jobs = makeJobs({ store, now, actor, life });
   const curation = makeCuration({ store, getConfig: () => watch.get(), now, actor, jobs });
   const cache = makeCache({ store, getConfig: () => watch.get(), now, sessionId: options.sessionId || (() => null) });
   // Whatever expired while no server was running goes now, not on someone's next read.
   cache.sweep();
+
+  const consolidator = makeConsolidator({
+    store, getConfig: () => watch.get(), life, jobs, now,
+    currentEmbedder: (cfg) => currentEmbedder(cfg),
+    trackModel: (e) => trackModel(e),
+  });
+
+  // At session start an agent is told consolidation is due by a job it can see in
+  // memory_context; nothing runs on its own and no model is needed to do it.
+  function queueConsolidateIfDue(cfg) {
+    if (cfg.curation.consolidation !== "session_start") return;
+    const last = Date.parse(store.metaGet("consolidate_last_run") || "") || 0;
+    if (now() - last < cfg.consolidate.interval_hours * 3600000) return;
+    const active = store.db.prepare("SELECT COUNT(*) AS n FROM memory_items WHERE status = 'active'").get().n;
+    if (active < 2) return;
+    if (store.db.prepare("SELECT 1 FROM curation_jobs WHERE kind = 'consolidate' AND status IN ('pending','claimed') LIMIT 1").get()) return;
+    jobs.queue("consolidate", { note: "Run memory_consolidate (delphi mem consolidate), then submit {\"ran\": true}." });
+  }
 
   // The VA protected profile takes only embedders that cannot reach a network.
   function currentEmbedder(cfg) {
@@ -305,11 +324,16 @@ function openMemoryBank(dir, options = {}) {
     cacheClear: (args = {}) => { refuseSettings(args); return cache.clear(args); },
     async context(args = {}) {
       refuseSettings(args);
+      queueConsolidateIfDue(watch.get());
       return buildContext(store, watch.get(), life.assess, now, args, resolvers);
     },
     curationNext: (args = {}) => { refuseSettings(args); return curation.next(args); },
     curationSubmit: (args = {}) => { refuseSettings(args); return curation.submit(args); },
     curationStatus: () => curation.status(),
+    consolidate: (args = {}) => {
+      refuseSettings(args);
+      return consolidator.consolidate({ dry_run: args.dry_run, revert_tune: args.revert_tune, force: args.force, configFile: watch.file });
+    },
     endSession: () => cache.endSession(),
   close: () => store.close(),
   };

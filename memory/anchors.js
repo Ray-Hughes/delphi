@@ -100,7 +100,7 @@ function createChecker({ root = process.cwd(), resolvers = {}, now = Date.now } 
   };
 
   /** The value to store beside the anchor: what is true right now. Throws when it cannot be read. */
-  async function fingerprint({ kind, target }) {
+  function fingerprintSync({ kind, target }) {
     if (kind === "file_hash" || kind === "lockfile") {
       const sha = hashFile(locate(target));
       if (!sha) throw new Error(`${kind} anchor: ${target} is not a readable file`);
@@ -112,6 +112,13 @@ function createChecker({ root = process.cwd(), resolvers = {}, now = Date.now } 
       if (!head) throw new Error(`git_commit anchor: ${target} is not inside a git repository with a commit`);
       return head.trim();
     }
+    return undefined;
+  }
+
+  async function fingerprint(anchor) {
+    const { kind, target } = anchor;
+    const local = fingerprintSync(anchor);
+    if (local !== undefined) return local;
     if (kind === "task_status") {
       if (!resolvers.taskStatus) throw new Error("task_status anchor: this server cannot look up task status");
       const status = await resolvers.taskStatus(String(target));
@@ -202,7 +209,7 @@ function createChecker({ root = process.cwd(), resolvers = {}, now = Date.now } 
     return { state: "unchecked", reason: `unknown anchor kind ${kind}` };
   }
 
-  return { fingerprint, check, locate, locateInput, portable, hashFile };
+  return { fingerprint, fingerprintSync, check, locate, locateInput, portable, hashFile };
 }
 
 module.exports = { createChecker };

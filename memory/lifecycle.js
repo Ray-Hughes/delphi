@@ -173,7 +173,7 @@ function makeLifecycle({ store, getConfig, checker, now = Date.now, actor }) {
     }
     let blobs = 0;
     for (const id of ids) {
-      store.db.prepare("DELETE FROM curation_jobs WHERE json_extract(input, '$.item_id') = ?").run(id);
+      store.db.prepare("DELETE FROM curation_jobs WHERE json_extract(input, '$.item_id') = ? OR EXISTS (SELECT 1 FROM json_each(curation_jobs.input, '$.item_ids') WHERE value = ?)").run(id, id);
       if (store.deleteItem(id).blobRemoved) blobs++;
     }
     if (ids.length) {
@@ -189,7 +189,23 @@ function makeLifecycle({ store, getConfig, checker, now = Date.now, actor }) {
     return { removed: ids.length, hard: true, ids, blobs_removed: blobs };
   }
 
-  return { assess, verify, feedback, forget, decayed: (item, nowMs, positive) => decayed(item, getConfig(), nowMs, positive) };
+  /**
+   * Records what is true now as the anchors' fingerprints, after someone with
+   * judgment confirmed the memory still holds. Anchors that need a lookup
+   * (task status, url) cannot be read synchronously and are reported, not touched.
+   */
+  function refreshAnchors(itemId) {
+    let skipped = 0;
+    for (const a of store.db.prepare("SELECT rowid AS rid, * FROM memory_anchors WHERE item_id = ?").all(itemId)) {
+      let sha;
+      try { sha = checker.fingerprintSync(a); } catch { sha = undefined; }
+      if (sha === undefined) { skipped++; continue; }
+      store.db.prepare("UPDATE memory_anchors SET fingerprint = ? WHERE rowid = ?").run(sha, a.rid);
+    }
+    return skipped;
+  }
+
+  return { assess, verify, feedback, forget, refreshAnchors, decayed: (item, nowMs, positive) => decayed(item, getConfig(), nowMs, positive) };
 }
 
 module.exports = { makeLifecycle, decayed };

@@ -8,6 +8,8 @@
 // Every active item here has just been checked against its anchors, expiry and
 // decay, which is what "verified" means in the brief.
 
+const { loadFeedback, feedbackScore } = require("./feedback");
+
 const DAY_MS = 86400000;
 const MAX_ITEMS = 50;
 const SNIPPET = 500;
@@ -33,19 +35,14 @@ async function buildContext(store, cfg, assess, now, args, resolvers = {}) {
   const total = w.recency + w.confidence + w.feedback || 1;
   const nowMs = now();
   const halfLifeMs = cfg.recall.half_life_days * DAY_MS;
-  const feedback = new Map();
-  for (const r of store.db.prepare("SELECT item_id, signal, COUNT(*) AS n FROM memory_feedback GROUP BY item_id, signal").all()) {
-    const f = feedback.get(r.item_id) || { pos: 0, neg: 0 };
-    if (r.signal === "used" || r.signal === "helpful") f.pos += r.n; else f.neg += r.n;
-    feedback.set(r.item_id, f);
-  }
+  const feedback = loadFeedback(store, rows.map((r) => r.id));
 
   const shaped = rows.map((item) => {
     const v = verdicts.get(item.id);
     const touched = Math.max(Date.parse(item.created_at) || 0, Date.parse(item.verified_at) || 0);
     const recency = halfLifeMs > 0 ? Math.pow(0.5, Math.max(0, nowMs - touched) / halfLifeMs) : 0;
     const fb = feedback.get(item.id);
-    const fbScore = fb ? (fb.pos + 1) / (fb.pos + fb.neg + 2) : 0.5;
+    const fbScore = feedbackScore(fb);
     const score = (w.recency * recency + w.confidence * v.confidence + w.feedback * fbScore) / total;
     const text = item.content.length > SNIPPET ? `${item.content.slice(0, SNIPPET)}...` : item.content;
     return {

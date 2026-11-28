@@ -202,7 +202,8 @@ const NOW = Date.parse("2026-06-01T00:00:00Z");
 
     b.store.addFeedback(only.id, { agent: "x", signal: "helpful" });
     b.store.addFeedback(only.id, { agent: "x", signal: "used" });
-    check("feedback moves the score", (await b.recall({ query: "backoff" })).items[0].scores.feedback, 0.75);
+    // helpful counts 2 and used 1: (3 + 1) / (3 + 2)
+    check("feedback moves the score", (await b.recall({ query: "backoff" })).items[0].scores.feedback, 0.8);
 
     const old = await b.remember({ content: "Old backoff advice", ttl: 60 });
     const expired = openMemoryBank(b.dir, { now: () => NOW + 3600 * 1000 });

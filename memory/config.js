@@ -33,7 +33,13 @@ const DEFAULTS = {
   // (written, verified, or used); under stale_below it comes back flagged stale.
   decay: { half_life_days: 365, stale_below: 0.25 },
   weights: { semantic: 0.55, keyword: 0.15, recency: 0.10, confidence: 0.10, feedback: 0.10 },
-  curation: { queue_entity_extraction: true },
+  curation: { queue_entity_extraction: true, mode: "none", consolidation: "session_start" },
+  consolidate: {
+    interval_hours: 24, unused_after_days: 30, decay_factor: 0.95, confidence_floor: 0.4,
+    episode_chain: 5, near_jaccard: 0.8,
+  },
+  // Weights are tuned from the feedback log within [0.5x, 2x] of the defaults, a step at a time.
+  tune: { enabled: true, min_positive: 10, min_negative: 5, max_step: 0.05 },
   cache: { ttl_seconds: 3600 },
 };
 

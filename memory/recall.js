@@ -16,6 +16,7 @@
 // Staleness comes from the lifecycle's assess(): anchors, valid_until and decay.
 
 const MODES = ["keyword", "vector", "graph", "hybrid"];
+const { loadFeedback, feedbackScore } = require("./feedback");
 const MAX_LIMIT = 100;
 const POOL = 200;
 const DAY_MS = 86400000;
@@ -137,18 +138,18 @@ async function recall(store, cfg, embedder, args, now = Date.now, assess = null)
     const top = [...candidates].sort((a, b) => (semantic.get(b) ?? 0) + (keyword.get(b) ?? 0) - (semantic.get(a) ?? 0) - (keyword.get(a) ?? 0)).slice(0, 10);
     const hop = new Set([...entitiesOf(store, top), ...seedEntities(store, query)]);
     for (const id of mentionedBy(store, hop)) candidates.add(id);
+    // Memories that were useful together before come along with a strong hit.
+    if (top.length) {
+      const marks = top.map(() => "?").join(",");
+      for (const r of store.db.prepare(`SELECT src, dst FROM memory_edges WHERE rel = 'co_used' AND (src IN (${marks}) OR dst IN (${marks}))`).all(...top, ...top)) {
+        candidates.add(r.src);
+        candidates.add(r.dst);
+      }
+    }
   }
 
   const items = loadItems(store, candidates);
-  const feedback = new Map();
-  for (let i = 0; i < items.length; i += 400) {
-    const batch = items.slice(i, i + 400).map((r) => r.id);
-    for (const r of store.db.prepare(`SELECT item_id, signal, COUNT(*) AS n FROM memory_feedback WHERE item_id IN (${batch.map(() => "?").join(",")}) GROUP BY item_id, signal`).all(...batch)) {
-      const f = feedback.get(r.item_id) || { pos: 0, neg: 0 };
-      if (r.signal === "used" || r.signal === "helpful") f.pos += r.n; else f.neg += r.n;
-      feedback.set(r.item_id, f);
-    }
-  }
+  const feedback = loadFeedback(store, items.map((r) => r.id));
 
   const w = cfg.weights;
   const halfLifeMs = cfg.recall.half_life_days * DAY_MS;
@@ -175,7 +176,7 @@ async function recall(store, cfg, embedder, args, now = Date.now, assess = null)
     const recency = halfLifeMs > 0 ? Math.pow(0.5, Math.max(0, nowMs - touched) / halfLifeMs) : 0;
     const conf = clamp01(verdict ? verdict.confidence : item.confidence ?? 0.7);
     const fb = feedback.get(item.id);
-    const fbScore = fb ? (fb.pos + 1) / (fb.pos + fb.neg + 2) : 0.5;
+    const fbScore = feedbackScore(fb);
 
     const wSem = sem === null ? 0 : w.semantic;
     const wKw = w.keyword + (sem === null ? w.semantic : 0);

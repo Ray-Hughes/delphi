@@ -148,6 +148,15 @@ const VERBS = [
     description: "How many curation jobs are pending, claimed, done and failed.",
     properties: {},
   },
+  {
+    verb: "consolidate", tool: "memory_consolidate", positional: [],
+    description:
+      "Housekeeping, no model needed: fold duplicate memories, decay the unused, re-check every anchor, queue curation for what needs judgment, and tune ranking weights from feedback (bounded, kept in delphi.toml with the previous values). Safe to run any time.",
+    properties: {
+      dry_run: { type: "boolean", description: "Report what would change and change nothing." },
+      revert_tune: { type: "boolean", description: "Restore the ranking weights from before the last tune." },
+    },
+  },
 ];
 
 /** The MCP inputSchema for one verb. */
