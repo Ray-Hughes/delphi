@@ -419,6 +419,9 @@ Each note has a kind, which is the difference between a useful store and a pile 
 Pin the ones you reread. Notes are written as markdown and render as prose by default.
 Switch to **Raw markdown** to edit the source, or double click a rendered note.
 
+Agents also share a durable, local memory bank (recall, staleness checks, audit,
+sharing). It is described in [docs/memory-bank.md](docs/memory-bank.md).
+
 ---
 
 ## Connecting an AI agent

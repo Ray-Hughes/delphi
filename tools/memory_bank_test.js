@@ -57,7 +57,7 @@ const NOW = Date.parse("2026-06-01T00:00:00Z");
     const noFile = config.effective({});
     check("default is the VA protected profile, strict, no network", [noFile.profile, noFile.redaction, noFile.network, noFile.embedding.provider], ["va_protected", { level: "strict", internal: true }, false, "none"]);
     const lowered = config.effective({ redaction: { level: "standard", internal: false }, embedding: { provider: "ollama" } });
-    check("VA profile overrides a lowered file", [lowered.redaction, lowered.embedding.provider, lowered.locked], [{ level: "strict", internal: true }, "none", ["redaction.level", "redaction.internal", "embedding.provider"]]);
+    check("VA profile overrides a lowered file", [lowered.redaction, lowered.embedding.provider, lowered.locked], [{ level: "strict", internal: true }, "none", ["redaction.level", "redaction.internal", "embedding.provider", "audit.enabled"]]);
     check("standard profile keeps its settings", config.effective({ profile: "standard", redaction: { level: "standard" } }).redaction.level, "standard");
   }
 

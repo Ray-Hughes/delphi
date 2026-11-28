@@ -77,7 +77,9 @@ The memory tools have the same arguments from the shell: `delphi mem <verb>`
 `cache-put`, `cache-get`, `cache-clear`, `curation-next`, `curation-submit`,
 `curation-status`, `consolidate`), with JSON out. Writes are attributed to `DELPHI_ACTOR`. The
 network profile and the redaction level change with `delphi mem profile` and
-`delphi mem redaction` only, never through a tool.
+`delphi mem redaction` only, never through a tool. `delphi audit` and
+`delphi bundle` are CLI only (no MCP tools), and tuned ranking weights live in the
+bundle's `tuning.json`, never in `delphi.toml`. See `docs/memory-bank.md`.
 
 ### Setting the memory bank up
 

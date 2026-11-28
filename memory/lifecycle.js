@@ -205,7 +205,7 @@ function makeLifecycle({ store, getConfig, checker, now = Date.now, actor }) {
     return skipped;
   }
 
-  return { assess, verify, feedback, forget, refreshAnchors, decayed: (item, nowMs, positive) => decayed(item, getConfig(), nowMs, positive) };
+  return { assess, verify, feedback, forget, select, refreshAnchors, decayed: (item, nowMs, positive) => decayed(item, getConfig(), nowMs, positive) };
 }
 
 module.exports = { makeLifecycle, decayed };

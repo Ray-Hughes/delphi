@@ -25,6 +25,7 @@ const { makeJobs } = require("./jobs");
 const { makeConsolidator } = require("./consolidate");
 const { extractFile } = require("./extract");
 const { buildContext } = require("./context");
+const { makeAudit } = require("./audit");
 
 const FORBIDDEN_ARGS = ["profile", "redaction", "redaction_level", "config", "network"];
 
@@ -65,6 +66,12 @@ function openMemoryBank(dir, options = {}) {
   const jobs = makeJobs({ store, now, actor, life });
   const curation = makeCuration({ store, getConfig: () => watch.get(), now, actor, jobs });
   const cache = makeCache({ store, getConfig: () => watch.get(), now, sessionId: options.sessionId || (() => null) });
+  const audit = makeAudit({ store, getConfig: () => watch.get(), now, actor, ide: () => options.ide || process.env.DELPHI_IDE || null });
+  const projectOf = (id) => (store.getItem(id) || {}).project_id ?? null;
+  // A blocked write is logged by rule only; the refused text is never kept.
+  const logRefusal = (error, via) => {
+    if (error && error.code === "refused") audit.append({ action: "blocked_write", detail: { rule: error.rule, via } });
+  };
   // Whatever expired while no server was running goes now, not on someone's next read.
   cache.sweep();
 
@@ -128,7 +135,11 @@ function openMemoryBank(dir, options = {}) {
 
   async function remember(args = {}) {
     refuseSettings(args);
-    return rememberCore(args, {});
+    let out;
+    try { out = await rememberCore(args, {}); }
+    catch (error) { logRefusal(error, "remember"); throw error; }
+    for (const it of out.items) audit.append({ action: "remember", item_id: it.id, project_id: projectOf(it.id), detail: it.deduped ? { deduped: true } : null });
+    return out;
   }
 
   // internal: {dedupe: false, supersedes: item, reason, source, modality} for memory_improve.
@@ -274,6 +285,14 @@ function openMemoryBank(dir, options = {}) {
   }
 
   async function improve(args = {}) {
+    let out;
+    try { out = await improveCore(args); }
+    catch (error) { logRefusal(error, "improve"); throw error; }
+    audit.append({ action: "improve", item_id: out.id, project_id: projectOf(out.id), detail: { supersedes: out.superseded } });
+    return out;
+  }
+
+  async function improveCore(args = {}) {
     refuseSettings(args);
     const cfg = watch.get();
     const old = store.getItem(String(args.item_id || ""));
@@ -314,10 +333,19 @@ function openMemoryBank(dir, options = {}) {
     async recall(args = {}) {
       refuseSettings(args);
       const cfg = watch.get();
-      return recall(store, cfg, currentEmbedder(cfg), args, now, life.assess);
+      const out = await recall(store, cfg, currentEmbedder(cfg), args, now, life.assess);
+      if (cfg.audit.recall) audit.append({ action: "recall", project_id: args.project_id ?? null, detail: { mode: out.mode_used, results: (out.results || out.items || []).length } });
+      return out;
     },
     verify: (args = {}) => { refuseSettings(args); return life.verify(args); },
-    forget: (args = {}) => { refuseSettings(args); return life.forget(args); },
+    forget: (args = {}) => {
+      refuseSettings(args);
+      // Project ids are read first, because the items are gone afterwards.
+      const projects = new Map(life.select(args).map((id) => [id, projectOf(id)]));
+      const out = life.forget(args);
+      for (const id of out.ids) audit.append({ action: "forget", item_id: id, project_id: projects.get(id) ?? null, detail: { hard: out.hard } });
+      return out;
+    },
     feedback: (args = {}) => { refuseSettings(args); return life.feedback(args); },
     cachePut: (args = {}) => { refuseSettings(args); return cache.put(args); },
     cacheGet: (args = {}) => { refuseSettings(args); return cache.get(args); },
@@ -325,15 +353,39 @@ function openMemoryBank(dir, options = {}) {
     async context(args = {}) {
       refuseSettings(args);
       queueConsolidateIfDue(watch.get());
-      return buildContext(store, watch.get(), life.assess, now, args, resolvers);
+      const out = await buildContext(store, watch.get(), life.assess, now, args, resolvers);
+      if (watch.get().audit.recall) audit.append({ action: "context", project_id: args.project_id ?? null, detail: null });
+      return out;
     },
-    curationNext: (args = {}) => { refuseSettings(args); return curation.next(args); },
-    curationSubmit: (args = {}) => { refuseSettings(args); return curation.submit(args); },
-    curationStatus: () => curation.status(),
-    consolidate: (args = {}) => {
+    curationNext: (args = {}) => {
       refuseSettings(args);
-      return consolidator.consolidate({ dry_run: args.dry_run, revert_tune: args.revert_tune, force: args.force, configFile: watch.file });
+      const out = curation.next(args);
+      if (out.job) audit.append({ action: "curation_claim", detail: { job_id: out.job.id, kind: out.job.kind } });
+      return out;
     },
+    curationSubmit: (args = {}) => {
+      refuseSettings(args);
+      const job = store.db.prepare("SELECT id, kind FROM curation_jobs WHERE id = ?").get(String(args.job_id || ""));
+      try {
+        const out = curation.submit(args);
+        audit.append({ action: "curation_submit", detail: { job_id: job.id, kind: job.kind, result: "pass" } });
+        return out;
+      } catch (error) {
+        if (job) audit.append({ action: "curation_submit", detail: { job_id: job.id, kind: job.kind, result: "fail", code: error.code || "error", ...(error.rule ? { rule: error.rule } : {}) } });
+        throw error;
+      }
+    },
+    curationStatus: () => curation.status(),
+    consolidate: async (args = {}) => {
+      refuseSettings(args);
+      const out = await consolidator.consolidate({ dry_run: args.dry_run, revert_tune: args.revert_tune, force: args.force });
+      if (!args.dry_run) {
+        audit.append({ action: "consolidate", detail: { merged: (out.merged || []).length, decayed: out.decayed || 0, tuned: !!(out.tune && (out.tune.tuned || out.tune.reverted)) } });
+        audit.rollup();
+      }
+      return out;
+    },
+    audit,
     endSession: () => cache.endSession(),
   close: () => store.close(),
   };

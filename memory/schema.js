@@ -104,7 +104,7 @@ const STATEMENTS = [
   )`,
   `CREATE INDEX IF NOT EXISTS idx_memory_cache_expires ON memory_cache(expires_at)`,
 
-  // Append-only hash chain. Never stores content. Nothing here writes to it yet.
+  // Append-only hash chain (memory/audit.js). Never stores content.
   `CREATE TABLE IF NOT EXISTS memory_audit (
     id         TEXT PRIMARY KEY,
     at         TEXT,
@@ -162,6 +162,17 @@ const STATEMENTS = [
   `CREATE TRIGGER IF NOT EXISTS memory_items_cleanup AFTER DELETE ON memory_items BEGIN
     DELETE FROM memory_fts WHERE item_id = old.id;
     DELETE FROM memory_edges WHERE src = old.id OR dst = old.id;
+  END`,
+
+  // Only the retention roll-up in audit.js lifts this, inside its own transaction,
+  // by setting the meta flag. No memory API route can write meta.
+  `CREATE TRIGGER IF NOT EXISTS memory_audit_no_update BEFORE UPDATE ON memory_audit
+   WHEN COALESCE((SELECT value FROM meta WHERE key = 'audit_rollup'), '') <> '1' BEGIN
+    SELECT RAISE(ABORT, 'memory_audit is append-only');
+  END`,
+  `CREATE TRIGGER IF NOT EXISTS memory_audit_no_delete BEFORE DELETE ON memory_audit
+   WHEN COALESCE((SELECT value FROM meta WHERE key = 'audit_rollup'), '') <> '1' BEGIN
+    SELECT RAISE(ABORT, 'memory_audit is append-only');
   END`,
 ];
 

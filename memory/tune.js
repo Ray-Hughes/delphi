@@ -1,6 +1,7 @@
 // Ranking-weight tuning from the feedback log. No model, no learning library:
 // it nudges two of the five recall weights by a small step in the direction the
-// feedback points, and writes the result to delphi.toml.
+// feedback points, and writes the result to tuning.json in the bundle (the
+// server never rewrites delphi.toml).
 //
 // What it looks at: do memories agents marked used or helpful tend to be newer
 // and more confident than the ones marked wrong or ignored? If so, recency and
@@ -9,10 +10,9 @@
 // Bounded: each factor moves at most max_step per run and never leaves
 // [0.5x, 2x] of its default; the weights are renormalized to sum to 1 by moving
 // semantic and keyword. Reversible: the weights before a change are kept in
-// [weights_previous], and revert restores them.
+// weights_previous, and revert restores them.
 
-const fs = require("fs");
-const { DEFAULTS, parseToml, stringifyToml } = require("./config");
+const { DEFAULTS, readTuning, writeTuning } = require("./config");
 const { POSITIVE, NEGATIVE } = require("./feedback");
 
 const DAY_MS = 86400000;
@@ -21,13 +21,6 @@ const round4 = (x) => Math.round(x * 10000) / 10000;
 const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
 const mean = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length;
 
-function readRaw(file) {
-  try { return parseToml(fs.readFileSync(file, "utf8")); } catch { return {}; }
-}
-
-function writeRaw(file, raw) {
-  fs.writeFileSync(file, stringifyToml(raw));
-}
 
 function samples(store, cfg, nowMs) {
   const half = cfg.recall.half_life_days * DAY_MS;
@@ -69,7 +62,7 @@ function proposal(weights, pos, neg, tune) {
   return { next, moves };
 }
 
-function tuneWeights({ store, cfg, file, now = Date.now, dryRun = false }) {
+function tuneWeights({ store, cfg, dir, now = Date.now, dryRun = false }) {
   const tune = cfg.tune;
   if (!tune.enabled) return { tuned: false, reason: "tune.enabled is false" };
   const { pos, neg } = samples(store, cfg, now());
@@ -79,25 +72,21 @@ function tuneWeights({ store, cfg, file, now = Date.now, dryRun = false }) {
   const { next, moves } = proposal(cfg.weights, pos, neg, tune);
   if (!Object.keys(moves).length || KEYS.every((k) => next[k] === cfg.weights[k])) return { tuned: false, reason: "the feedback does not point anywhere yet", samples: { positive: pos.length, negative: neg.length } };
   if (!dryRun) {
-    const raw = readRaw(file);
-    raw.weights_previous = { ...cfg.weights };
-    raw.weights = next;
-    raw.tune = { ...(raw.tune || {}), last_at: new Date(now()).toISOString(), positive: pos.length, negative: neg.length };
-    writeRaw(file, raw);
+    writeTuning(dir, {
+      weights: next,
+      weights_previous: { ...cfg.weights },
+      last_at: new Date(now()).toISOString(), positive: pos.length, negative: neg.length,
+    });
   }
   return { tuned: !dryRun, weights: next, previous: { ...cfg.weights }, moves, samples: { positive: pos.length, negative: neg.length } };
 }
 
-function revertTune({ file, now = Date.now }) {
-  const raw = readRaw(file);
-  if (!raw.weights_previous) return { reverted: false, reason: "no previous weights are recorded" };
-  const restored = raw.weights_previous;
-  const replaced = raw.weights;
-  raw.weights = restored;
-  delete raw.weights_previous;
-  raw.tune = { ...(raw.tune || {}), reverted_at: new Date(now()).toISOString() };
-  writeRaw(file, raw);
-  return { reverted: true, weights: restored, replaced };
+function revertTune({ dir, now = Date.now }) {
+  const t = readTuning(dir);
+  if (!t.weights_previous) return { reverted: false, reason: "no previous weights are recorded" };
+  const restored = t.weights_previous;
+  writeTuning(dir, { weights: restored, reverted_at: new Date(now()).toISOString(), replaced: t.weights });
+  return { reverted: true, weights: restored, replaced: t.weights };
 }
 
 module.exports = { tuneWeights, revertTune };

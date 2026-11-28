@@ -41,7 +41,26 @@ const DEFAULTS = {
   // Weights are tuned from the feedback log within [0.5x, 2x] of the defaults, a step at a time.
   tune: { enabled: true, min_positive: 10, min_negative: 5, max_step: 0.05 },
   cache: { ttl_seconds: 3600 },
+  // enabled is forced on by va_protected. retention_days 0 means the profile's
+  // default (365 days VA, 90 standard). recall also logs recall and context calls.
+  audit: { enabled: false, recall: false, retention_days: 0 },
 };
+
+// Weights the server tunes live here, not in delphi.toml, so the server never
+// rewrites the file a person edits.
+const TUNING_FILE = "tuning.json";
+
+function readTuning(dir) {
+  try {
+    const t = JSON.parse(fs.readFileSync(path.join(dir, TUNING_FILE), "utf8"));
+    return t && typeof t === "object" ? t : {};
+  } catch { return {}; }
+}
+
+function writeTuning(dir, tuning) {
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, TUNING_FILE), JSON.stringify(tuning, null, 2) + "\n");
+}
 
 function parseValue(raw, lineNo) {
   const v = raw.trim();
@@ -139,6 +158,8 @@ function effective(raw) {
     cfg.redaction = { ...cfg.redaction, level: "strict", internal: true };
     if (!OFFLINE_EMBEDDERS.includes(cfg.embedding.provider)) cfg.embedding = { ...cfg.embedding, provider: "none" };
     cfg.network = false;
+    if (!cfg.audit.enabled) cfg.locked.push("audit.enabled");
+    cfg.audit = { ...cfg.audit, enabled: true };
   } else {
     cfg.network = !OFFLINE_EMBEDDERS.includes(cfg.embedding.provider);
   }
@@ -159,9 +180,12 @@ function watchConfig(dir) {
     get() {
       let key = "absent";
       try { const st = fs.statSync(file); key = `${st.mtimeMs}:${st.size}`; } catch {}
+      try { const st = fs.statSync(path.join(dir, TUNING_FILE)); key += `|${st.mtimeMs}:${st.size}`; } catch {}
       if (key !== stamp || !current) {
-        const raw = key === "absent" ? {} : parseToml(fs.readFileSync(file, "utf8"));
-        current = effective(raw);
+        const text = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : null;
+        current = effective(text === null ? {} : parseToml(text));
+        const tuned = readTuning(dir);
+        if (tuned.weights) current.weights = { ...current.weights, ...tuned.weights };
         stamp = key;
       }
       return current;
@@ -171,5 +195,6 @@ function watchConfig(dir) {
 
 module.exports = {
   CONFIG_FILE, PROFILES, REDACTION_LEVELS, OFFLINE_EMBEDDERS, DEFAULTS,
+  TUNING_FILE, readTuning, writeTuning,
   parseToml, stringifyToml, effective, watchConfig, merge,
 };

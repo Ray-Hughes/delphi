@@ -21,27 +21,36 @@ function write(file, raw) {
 
 const phrase = (what, value) => `change ${what} to ${value}`;
 
+function record(dir, key, oldValue, newValue, wasAudited) {
+  // Lowering the VA profile is logged even though the log stops being mandatory after it.
+  require("./audit").recordAt(dir, { action: "config_change", agent: process.env.DELPHI_ACTOR || "cli", detail: { key, old: oldValue, new: newValue } }, { force: wasAudited });
+}
+
 function setProfile(dir, profile, { confirmation } = {}) {
   if (!config.PROFILES.includes(profile)) throw new Error(`profile must be one of ${config.PROFILES.join(", ")}`);
   if (confirmation !== phrase("profile", profile)) {
     throw new Error(`type the confirmation exactly: ${phrase("profile", profile)}`);
   }
   const { file, raw } = readRaw(dir);
+  const was = config.effective(raw).profile;
   raw.profile = profile;
   write(file, raw);
+  record(dir, "profile", was, profile, was === "va_protected");
   return { profile };
 }
 
 function setRedactionLevel(dir, level, { confirmation } = {}) {
   if (!config.REDACTION_LEVELS.includes(level)) throw new Error(`level must be one of ${config.REDACTION_LEVELS.join(", ")}`);
   const { file, raw } = readRaw(dir);
-  const profile = config.effective(raw).profile;
+  const now = config.effective(raw);
+  const profile = now.profile;
   if (profile === "va_protected" && level !== "strict") {
     throw new Error("the VA protected profile locks redaction at strict; change the profile first");
   }
   if (confirmation !== phrase("redaction", level)) throw new Error(`type the confirmation exactly: ${phrase("redaction", level)}`);
   raw.redaction = { ...(raw.redaction || {}), level };
   write(file, raw);
+  record(dir, "redaction.level", now.redaction.level, level, profile === "va_protected");
   return { level };
 }
 

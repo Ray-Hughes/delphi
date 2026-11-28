@@ -167,6 +167,12 @@ async function check(ctx, { repair = true, openServer = require("../sheet/client
     if (report.encryption.status === "not_encrypted") report.problems.push(`The bundle is on an unencrypted drive (${report.encryption.detail}). The VA protected profile relies on device encryption.`);
     else if (report.encryption.status === "unknown") report.notices.push(`Encryption could not be read without admin rights (${report.encryption.detail}). Please confirm that this GFE's drive is encrypted.`);
   }
+  if (st.bundle.exists) {
+    const audit = require("./audit");
+    const who = process.env.DELPHI_ACTOR || "cli";
+    audit.recordAt(dir, { action: "doctor", agent: who, detail: { problems: report.problems.length, repaired: report.repaired.length } });
+    for (const r of report.repaired) audit.recordAt(dir, { action: "doctor_repair", agent: who, detail: { id: r.id, result: r.action } });
+  }
   return report;
 }
 

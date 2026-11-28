@@ -259,8 +259,8 @@ function makeConsolidator({ store, getConfig, life, jobs, now = Date.now, curren
    */
   async function consolidate(args = {}) {
     const cfg = getConfig();
-    const file = args.configFile;
-    if (args.revert_tune) return { tune: revertTune({ file, now }) };
+    const dir = store.dir;
+    if (args.revert_tune) return { tune: revertTune({ dir, now }) };
     const dry = !!args.dry_run;
     const t = iso();
     const before = store.db.prepare("SELECT COUNT(*) AS n FROM memory_items WHERE status = 'active'").get().n;
@@ -277,10 +277,10 @@ function makeConsolidator({ store, getConfig, life, jobs, now = Date.now, curren
     if (!dry) {
       await reembed(cfg, report);
       report.blobs_removed = store.sweepBlobs();
-      report.tune = tuneWeights({ store, cfg, file, now });
+      report.tune = tuneWeights({ store, cfg, dir: store.dir, now });
       store.metaSet("consolidate_last_run", iso());
     } else {
-      report.tune = tuneWeights({ store, cfg, file, now, dryRun: true });
+      report.tune = tuneWeights({ store, cfg, dir: store.dir, now, dryRun: true });
     }
     report.active_before = before;
     report.active_after = store.db.prepare("SELECT COUNT(*) AS n FROM memory_items WHERE status = 'active'").get().n;

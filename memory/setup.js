@@ -387,6 +387,22 @@ function backupToml(file, ctx) {
   return target;
 }
 
+/** Settings that differ between two delphi.toml objects, as {key, old, new}; settings only, never content. */
+function settingChanges(before, after) {
+  const flat = (o, prefix = "", out = {}) => {
+    for (const [k, v] of Object.entries(o || {})) {
+      if (v && typeof v === "object" && !Array.isArray(v)) flat(v, `${prefix}${k}.`, out);
+      else out[`${prefix}${k}`] = v;
+    }
+    return out;
+  };
+  const a = flat(before);
+  const b = flat(after);
+  return [...new Set([...Object.keys(a), ...Object.keys(b)])]
+    .filter((k) => JSON.stringify(a[k]) !== JSON.stringify(b[k]))
+    .map((key) => ({ key, old: a[key] === undefined ? null : a[key], new: b[key] === undefined ? null : b[key] }));
+}
+
 function apply(provided, ctx, { dryRun = false, agent = null } = {}) {
   const first = bundleFor(ctx);
   let existingDir = first.dir;
@@ -424,6 +440,14 @@ function apply(provided, ctx, { dryRun = false, agent = null } = {}) {
 
   for (const item of buildPlan(ctx, a, bundleDir, { agent })) results.push(run(item, ctx, dryRun));
 
+  if (!dryRun) {
+    const audit = require("./audit");
+    const changes = settingChanges(now.raw, nextRaw);
+    const force = wasVa || nextRaw.profile === "va_protected";
+    for (const c of changes) audit.recordAt(bundleDir, { action: "config_change", agent: process.env.DELPHI_ACTOR || "cli", detail: c }, { force });
+    const touched = results.filter((x) => ["created", "added", "updated"].includes(x.action)).map((x) => x.id);
+    if (touched.length) audit.recordAt(bundleDir, { action: "setup", agent: process.env.DELPHI_ACTOR || "cli", detail: { changed: touched } }, { force });
+  }
   const pick = (set) => results.filter((x) => set.includes(x.action));
   return {
     ok: !results.some((x) => x.action === "refused"),
