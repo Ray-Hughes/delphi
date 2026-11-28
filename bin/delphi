@@ -117,9 +117,15 @@ const HELP = {
   audit: ["delphi audit <verify|show|export|rollup>", "The memory bank's audit log: verify checks the hash chain and names the first broken row; show filters by --from --to --agent --action --project; export --format jsonl|csv writes it with no memory content. Command line only."],
   bundle: ["delphi bundle <export --project <id> --out file.delphi | import file.delphi>", "Share a project's memories. Export re-runs strict redaction and leaves out cache, feedback, jobs and private items; import checks checksums and merges by id. Command line only."],
   "shell-init": ["delphi shell-init [bash|zsh]", "Print a work function for your shell that really changes folder. Use: eval \"$(delphi shell-init)\""],
+  activate: [
+    "delphi activate <project> [--task-id <id>] [--detail full] [--budget <tokens>]",
+    "Open a project and print one compact brief: open tasks, decisions and gotchas, the memories worth knowing, footprints already",
+    "verified, curation jobs, locks and workbenches in play, and a suggested next step. <project> is its key, id or name.",
+    "--detail full prints the structured data as JSON. Same as the project_activate tool.",
+  ],
   mem: [
     "delphi mem <verb> [args]",
-    "Verbs: remember recall improve forget verify feedback context cache-put cache-get cache-clear curation-next curation-submit curation-status.",
+    "Verbs: remember recall improve forget verify feedback context activate footprint <record|list|verify|walk|forget> cache-put cache-get cache-clear curation-next curation-submit curation-status.",
     "The memory bank, as JSON, with the same arguments as the MCP tools (delphi mem help <verb> lists them). Writes are attributed to DELPHI_ACTOR.",
     "forget needs --yes and is refused in an agent's session. delphi mem config shows the settings; delphi mem profile and redaction change",
     "the network profile and redaction level, here only, with a typed --confirm phrase.",
@@ -1372,14 +1378,15 @@ async function main(argv) {
       return 1;
     }
   }
-  if (command === "mem") {
+  if (command === "mem" || command === "activate") {
     const mem = require("../memory/cli");
     try {
-      return await mem.run(args, {
+      return await mem.run(command === "activate" ? ["activate", ...args] : args, {
         connect: () => connect({ timeoutMs: 120000 }),
         bundleDir: () => require("../memory/store").defaultBundleDir(locate.resolve().dataDir),
         out: (text) => process.stdout.write(text),
         pretty: tty,
+        text: command === "activate",
       });
     } catch (error) {
       process.stderr.write(`delphi: ${error.message}\n`);

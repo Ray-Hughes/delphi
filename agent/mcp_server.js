@@ -2648,6 +2648,8 @@ const MEMORY_METHODS = {
   memory_verify: "verify", memory_feedback: "feedback", cache_put: "cachePut", cache_get: "cacheGet",
   cache_clear: "cacheClear", memory_context: "context", curation_next: "curationNext",
   curation_submit: "curationSubmit", curation_status: "curationStatus", memory_consolidate: "consolidate",
+  footprint_record: "footprintRecord", footprint_list: "footprintList", footprint_verify: "footprintVerify",
+  footprint_walk: "footprintWalk", footprint_forget: "footprintForget", project_activate: "activate",
 };
 let MEMORY_BANK = null;
 function memoryBank() {
@@ -2664,6 +2666,7 @@ function memoryBank() {
     resolvers: {
       taskStatus: (id) => (sql("SELECT status FROM tasks WHERE id = :p1", [id])[0] || {}).status ?? null,
       task: (id) => sql("SELECT id, project_id FROM tasks WHERE id = :p1", [id])[0] || null,
+      tracker: require("../memory/tracker_view").makeTrackerView(sql),
     },
   });
   // The tracker's notes become memories once; the flag in the bank makes it a no-op after.
@@ -2685,6 +2688,9 @@ for (const entry of memoryApi.VERBS) {
       for (const key of Object.keys(entry.properties)) if (a[key] !== undefined) args[key] = a[key];
       for (const key of FORBIDDEN_ARGS) if (a[key] !== undefined) args[key] = a[key];
       // Connectors never delete on their own; the person says so, or uses the command line.
+      if (entry.tool === "footprint_forget" && a.approved_by_user !== true) {
+        throw new Error("footprint_forget deletes for good, and an agent does not decide that. Ask the person; once they say yes, call it again with approved_by_user: true.");
+      }
       if (entry.tool === "memory_forget" && a.approved_by_user !== true) {
         throw new Error("memory_forget deletes for good, and an agent does not decide that. Ask the person; once they say yes, call it again with approved_by_user: true. To fix a wrong memory use memory_improve instead.");
       }

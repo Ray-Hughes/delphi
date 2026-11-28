@@ -18,7 +18,7 @@ const os = require("os");
 const path = require("path");
 const { execFileSync } = require("child_process");
 
-const SECTION_VERSION = 1;
+const SECTION_VERSION = 2;
 const ENTRY_NAME = "delphi";
 const BEGIN_RE = /<!-- delphi:memory-bank:begin v(\d+) -->/g;
 const END_MARK = "<!-- delphi:memory-bank:end -->";

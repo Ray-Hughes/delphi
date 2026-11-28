@@ -70,7 +70,13 @@ For how to work on delphi itself, see `CLAUDE.md`.
 | `memory_context` | A ranked brief for a task: verified memories, stale ones flagged, and pending curation jobs |
 | `cache_put` / `cache_get` / `cache_clear` | Short-lived scratch values for this session. Not memory, never searched |
 | `curation_next` / `curation_submit` / `curation_status` | Claim a queued job, submit its strict-schema result, see the counts. Kinds: `extract_entities`, `summarize_session`, `merge_duplicates`, `verify_stale`, `consolidate`, `describe_image`, `transcribe_audio`, `extract_pdf_text`. A result that does not fit is rejected with the field at fault and the job stays yours to retry |
-| `memory_consolidate` | Housekeeping with no model: fold duplicates, decay the unused, re-check every anchor, queue jobs, tune ranking weights from feedback (bounded; `revert_tune` undoes it). `memory_context` queues a `consolidate` job when it is due |
+| `memory_consolidate` | Housekeeping with no model: fold duplicates, decay the unused, re-check every anchor, queue jobs, tune ranking weights from feedback (bounded; `revert_tune` undoes it). `memory_context` queues a `consolidate` job when it is due. Also sweeps footprint wear |
+| `project_activate` | Call first on any task. One compact brief for a project, name or task id: open tasks (doing and blocked first), decisions and gotchas, memories (stale flagged), footprints already verified, curation jobs, locks and workbenches, and a suggested next step. Text within a token budget; `detail: "full"` for JSON. Shell: `delphi activate <project>` |
+| `footprint_record` | Record a route through finished multi-step work: title, goal, ordered steps (`read_file`, `edit_file`, `run_command`, `query`, `decision`, `tool_call`), anchors fingerprinted now, outcome |
+| `footprint_list` | Footprints for a project or status (`new`, `worn`, `faded`, `overgrown`) with `worn_score` |
+| `footprint_verify` | Check a footprint is still safe: `{safe, reasons, drifted_anchors, suggestion}` where suggestion is `walk`, `re-walk with checks` or `new trek`. Verify before reusing one |
+| `footprint_walk` | Record that you walked it, with `outcome` (`success`, `partial`, `failed`) and notes; `rebaseline: true` accepts the changed anchors |
+| `footprint_forget` | Delete a footprint for good. Needs `approved_by_user: true`, so ask the person first |
 
 The memory tools have the same arguments from the shell: `delphi mem <verb>`
 (`remember`, `recall`, `improve`, `forget`, `verify`, `feedback`, `context`,

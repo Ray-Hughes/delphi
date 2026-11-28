@@ -41,6 +41,9 @@ const DEFAULTS = {
   // Weights are tuned from the feedback log within [0.5x, 2x] of the defaults, a step at a time.
   tune: { enabled: true, min_positive: 10, min_negative: 5, max_step: 0.05 },
   cache: { ttl_seconds: 3600 },
+  // A footprint's wear halves for every half_life_days since it was last walked.
+  // Under faded_below the path is faded and under overgrown_below it is overgrown.
+  footprints: { half_life_days: 60, faded_below: 0.35, overgrown_below: 0.1 },
   // enabled is forced on by va_protected. retention_days 0 means the profile's
   // default (365 days VA, 90 standard). recall also logs recall and context calls.
   audit: { enabled: false, recall: false, retention_days: 0 },
