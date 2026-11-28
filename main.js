@@ -255,7 +255,9 @@ function createWindow() {
   win = new BrowserWindow({
     width: Math.min(1320, Math.round(width * 0.85)),
     height: Math.min(880, Math.round(height * 0.88)),
-    minWidth: 860,
+    // The layout reflows down to an icon rail (the narrow-window rules at the
+    // end of index.html's stylesheet), so the window may be as narrow as that.
+    minWidth: 640,
     minHeight: 560,
     show: !panel && !SMOKE,        // a normal app opens; a panel waits for the key
     icon: path.join(__dirname, "assets", "mark-64.png"),
@@ -515,8 +517,9 @@ function buildMenu() {
       { type: "separator" },
       {
         label: "Appearance",
-        submenu: ["system", "light", "dark"].map((choice) => ({
-          label: choice[0].toUpperCase() + choice.slice(1),
+        // Light is shown as Paper, its name in the window; the value is unchanged.
+        submenu: [["system", "System"], ["light", "Paper"], ["dark", "Dark"]].map(([choice, label]) => ({
+          label,
           type: "radio",
           checked: settings.theme === choice,
           click: () => setTheme(choice),

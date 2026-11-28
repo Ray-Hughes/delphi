@@ -27,6 +27,8 @@ const MEM_TABS = [
 ];
 
 const MC = () => window.delphi.memory;
+// The preload puts footprints beside memory, not inside it.
+const FP = () => window.delphi.footprints;
 const mcAgo = (iso) => {
   const t = Date.parse(iso || "");
   if (!t) return "never";
@@ -809,7 +811,7 @@ async function paintFootprints(pane, repaint) {
   const bar = el("div", { className: "mc-toolbar" });
   bar.append(mcSelect([["", "All projects"], ...Object.keys(o.by_project).filter((k) => k !== "none").map((k) => [k, mcProject(k)])], mem.fpProject, (v) => { mem.fpProject = v; repaint(); }, { label: "Project" }));
   pane.append(bar);
-  const list = (await MC().footprints.list(mem.fpProject ? { project_id: mem.fpProject } : {})) || [];
+  const list = (await FP().list(mem.fpProject ? { project_id: mem.fpProject } : {})) || [];
   if (!list.length) { pane.append(el("div", { className: "mc-empty big", textContent: "No footprints yet. They appear after an agent walks a path more than once." })); return; }
   const grid = el("div", { className: "mc-fps" });
   for (const fp of list) {
@@ -822,18 +824,18 @@ async function paintFootprints(pane, repaint) {
     const out = el("div", { className: "mc-verdict", hidden: true });
     const acts = el("div", { className: "mc-actions" });
     const verify = el("button", { className: "btn sm", type: "button", textContent: "Is it safe?" });
-    verify.onclick = async () => { const r = await mcSafe(() => MC().footprints.verify(fp.id)); if (!r) return; out.hidden = false; out.className = "mc-verdict " + (r.safe ? "ok" : "bad"); out.textContent = r.safe ? "Safe to follow." : `Not safe: ${(r.reasons || []).join("; ")}${r.suggestion ? `. Suggested: ${r.suggestion}.` : ""}`; };
+    verify.onclick = async () => { const r = await mcSafe(() => FP().verify(fp.id)); if (!r) return; out.hidden = false; out.className = "mc-verdict " + (r.safe ? "ok" : "bad"); out.textContent = r.safe ? "Safe to follow." : `Not safe: ${(r.reasons || []).join("; ")}${r.suggestion ? `. Suggested: ${r.suggestion}.` : ""}`; };
     const walk = el("button", { className: "btn sm", type: "button", textContent: "Record a walk" });
     walk.onclick = async () => {
       const outcome = await mcOutcome();
       if (!outcome) return;
-      if (await mcSafe(() => MC().footprints.walk(fp.id, { outcome }))) { notify("Walk recorded."); repaint(); }
+      if (await mcSafe(() => FP().walk(fp.id, { outcome }))) { notify("Walk recorded."); repaint(); }
     };
     const forget = el("button", { className: "btn sm danger", type: "button", textContent: "Forget" });
-    forget.onclick = async () => { if (!await mcConfirm({ title: "Forget this footprint?", message: "The path is removed. The memories it was made from are not touched.", confirm: "Forget", danger: true })) return; if (await mcSafe(() => MC().footprints.forget(fp.id)) !== undefined) repaint(); };
+    forget.onclick = async () => { if (!await mcConfirm({ title: "Forget this footprint?", message: "The path is removed. The memories it was made from are not touched.", confirm: "Forget", danger: true })) return; if (await mcSafe(() => FP().forget(fp.id)) !== undefined) repaint(); };
     const view = el("button", { className: "btn sm", type: "button", textContent: "Steps" });
     view.onclick = async () => {
-      const full = (await mcSafe(() => MC().footprints.get(fp.id))) || fp;
+      const full = (await mcSafe(() => FP().get(fp.id))) || fp;
       const d = mcDrawer(full.title || full.id, full.id);
       d.body.append(el("ol", { className: "mc-history" }, (full.steps || []).map((s, i) => el("li", {}, fpStepText(s, i), s.expected ? el("div", { className: "mc-hint", textContent: `Expect: ${s.expected}` }) : null))), el("h4", { textContent: "Anchors" }),
         (full.anchors || []).length ? el("div", { className: "mc-list" }, full.anchors.map((a) => el("div", { className: "mc-li" }, el("b", { textContent: a.kind || "" }), el("code", { textContent: a.target || JSON.stringify(a) })))) : el("div", { className: "mc-empty", textContent: "None." }));
