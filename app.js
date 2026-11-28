@@ -370,6 +370,48 @@ function applyTheme(theme) {
   state.theme = choice;
   if (choice === "system") document.documentElement.removeAttribute("data-theme");
   else document.documentElement.setAttribute("data-theme", choice);
+  for (const b of document.querySelectorAll(".theme-btn")) paintThemeButton(b);
+  for (const b of document.querySelectorAll("button[data-theme-choice]")) b.setAttribute("aria-pressed", String(b.dataset.themeChoice === choice));
+}
+
+// The light theme is the original paper look, and is called Paper wherever a
+// person picks it. The stored value stays "light" so a saved setting, the
+// menu and nativeTheme all keep working unchanged.
+const THEMES = [
+  { value: "system", label: "System", icon: "auto", hint: "Follows the computer, light or dark, and changes with it" },
+  { value: "light", label: "Paper", icon: "sun", hint: "The original warm paper look, whatever the computer is set to" },
+  { value: "dark", label: "Dark", icon: "moon", hint: "Dark, whatever the computer is set to" },
+];
+const themeOf = (value) => THEMES.find((t) => t.value === value) || THEMES[0];
+
+/**
+ * Applies and saves a theme. Saving goes through settings:set, which is also
+ * what moves nativeTheme and repaints the Windows title bar overlay, so the
+ * window buttons match whichever theme this lands on.
+ */
+async function chooseTheme(value, { announce = false } = {}) {
+  applyTheme(value);
+  if (announce) {
+    const t = themeOf(state.theme);
+    const now = t.value === "system" ? (window.matchMedia("(prefers-color-scheme: dark)").matches ? ", dark right now" : ", Paper right now") : "";
+    notify(`Theme: ${t.label}${now}`);
+  }
+  try { await window.delphi.settings.set({ theme: state.theme }); } catch {}
+}
+
+/** System, then Paper, then Dark, then round again. */
+function cycleTheme() {
+  const at = THEMES.findIndex((t) => t.value === state.theme);
+  return chooseTheme(THEMES[(at + 1) % THEMES.length].value, { announce: true });
+}
+
+function paintThemeButton(button) {
+  const t = themeOf(state.theme);
+  const next = THEMES[(THEMES.indexOf(t) + 1) % THEMES.length];
+  button.textContent = "";
+  button.append(homeIcon(t.icon));
+  button.title = `Theme: ${t.label}. Click for ${next.label}`;
+  button.setAttribute("aria-label", button.title);
 }
 
 /**
@@ -1282,7 +1324,10 @@ function render() {
   const previousScroll = staying ? previous.scrollTop : 0;
   lastRenderedPosition = position();
 
-  const content = el("div", { className: previous.className, id: "content" });
+  // Always the bare class. Copying the old one carried the Extensions page's
+  // ex-page (a flex column) onto every page after it, where it stopped wide
+  // grids shrinking and gave the Memory page a horizontal scrollbar.
+  const content = el("div", { className: "content", id: "content" });
   previous.replaceWith(content);
   const view = ({
     new: renderWhatsNew,
@@ -7171,21 +7216,21 @@ async function renderSettingsSections(root) {
   const appearance = el("div", { className: "setting" });
   appearance.append(el("h3", { textContent: "Appearance" }));
   appearance.append(el("p", {
-    textContent: "System follows whatever the computer is set to and changes with it. Light and dark pin the window regardless.",
+    textContent: "Paper is the original light look. System follows whatever the computer is set to and changes with it, so on a dark computer it is dark. Paper and Dark pin the window regardless. The sun or moon button beside Settings at the foot of the sidebar switches between all three in one click.",
   }));
 
   const themes = el("div", { className: "seg", role: "group" });
   themes.setAttribute("aria-label", "Theme");
-  for (const [value, label] of [["system", "System"], ["light", "Light"], ["dark", "Dark"]]) {
-    const button = el("button", { type: "button", textContent: label });
-    button.setAttribute("aria-pressed", String(state.theme === value));
+  for (const t of THEMES) {
+    const button = el("button", { type: "button", textContent: t.label, title: t.hint });
+    button.dataset.themeChoice = t.value;
+    button.setAttribute("aria-pressed", String(state.theme === t.value));
     button.onclick = async () => {
       // Applied before the write so the window changes on the click rather than
       // after a round trip, and left applied if the write fails: the setting
       // not persisting is a smaller problem than the button looking dead.
-      applyTheme(value);
-      for (const b of themes.children) b.setAttribute("aria-pressed", String(b.textContent.toLowerCase() === value));
-      try { await window.delphi.settings.set({ theme: value }); } catch {}
+      for (const b of themes.children) b.setAttribute("aria-pressed", String(b.dataset.themeChoice === t.value));
+      await chooseTheme(t.value);
     };
     themes.append(button);
   }
@@ -10484,6 +10529,8 @@ function runStateChip(run, tag = "span") {
 // Fixed markup only, never anything from the database.
 const HOME_ICONS = {
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  moon: '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>',
+  auto: '<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/>',
   inbox: '<path d="M3 13h5l1.5 3h5L16 13h5"/><path d="M5.5 5h13L21 13v6H3v-6z"/>',
   runs: '<rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><path d="M7 7h.01M7 17h.01"/>',
   list: '<path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/>',
@@ -13069,6 +13116,7 @@ function paintSidebar() {
   const navRow = (key, icon, label, right, go) => {
     const row = el("div", { className: "proj" + (place === key ? " active" : ""), tabIndex: 0, role: "button" });
     row.dataset.row = "nav-" + key;
+    row.title = label;
     if (place === key) row.setAttribute("aria-current", "page");
     row.append(el("span", { className: "ico" }, homeIcon(icon)), el("span", { className: "proj-name", textContent: label }));
     if (right) row.append(right);
@@ -13188,7 +13236,12 @@ function paintSidebar() {
   const gear = el("button", { className: "btn gear", type: "button", title: state.projectId ? "Settings for this project" : "Settings" }, homeIcon("gear"));
   gear.setAttribute("aria-label", gear.title);
   gear.onclick = () => navigate(state.projectId ? { view: "project" } : { projectId: null, view: "settings", query: "" });
-  foot.append(customizations(), add, gear);
+  // One click through System, Paper and Dark, beside the gear, because the
+  // paper look was otherwise three levels down in Settings.
+  const theme = el("button", { className: "btn gear theme-btn", type: "button" });
+  paintThemeButton(theme);
+  theme.onclick = () => cycleTheme();
+  foot.append(customizations(), add, theme, gear);
 }
 
 /**

@@ -67,8 +67,9 @@ function paletteEntries() {
   act("Go back", "Previous place", () => goBack(), `${MOD} [`);
   act("Go forward", "Next place", () => goForward(), `${MOD} ]`);
   act("Show keyboard shortcuts", "The cheat sheet", () => openShortcuts(), "?");
-  for (const t of ["system", "light", "dark"]) {
-    act(`Theme: ${t}`, "Appearance", async () => { applyTheme(t); try { await window.delphi.settings.set({ theme: t }); } catch {} render(); });
+  act("Switch theme", "System, Paper, Dark", () => cycleTheme(), null);
+  for (const t of THEMES) {
+    act(`Theme: ${t.label}`, t.hint, () => chooseTheme(t.value, { announce: true }));
   }
   for (const d of ["comfortable", "compact"]) {
     act(`Density: ${d}`, "Appearance", async () => { state.settings.density = d; applyLook(state.settings); try { await window.delphi.settings.set({ density: d }); } catch {} });

@@ -623,7 +623,7 @@
   .mm-foot { margin-top: var(--s2); }
 
   /* Dashboard ------------------------------------------------------------ */
-  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: var(--s3); margin-bottom: var(--s5); }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr)); gap: var(--s3); margin-bottom: var(--s5); }
   .stat {
     background: var(--surface); border: 1px solid var(--line-soft);
     border-radius: var(--r); padding: var(--s4) var(--s4) var(--s3);
@@ -659,7 +659,7 @@
   /* Segmented control ------------------------------------------------------
      Used where a setting has three or fewer states and seeing the alternatives
      matters as much as seeing the current one. */
-  .seg { display: inline-flex; padding: 3px; gap: 2px; background: var(--raised); border-radius: var(--r-sm); border: 1px solid var(--line-soft); }
+  .seg { display: inline-flex; flex-wrap: wrap; max-width: 100%; padding: 3px; gap: 2px; background: var(--raised); border-radius: var(--r-sm); border: 1px solid var(--line-soft); }
   .seg button {
     background: transparent; border: 1px solid transparent; color: var(--ink-dim);
     padding: 5px 12px; border-radius: 5px; cursor: default;
@@ -747,9 +747,9 @@
   .card-body { padding: var(--s4); }
   .card-body.flush { padding: 0; }
 
-  .kv { display: grid; grid-template-columns: 108px 1fr; gap: var(--s3) var(--s4); align-items: baseline; }
+  .kv { display: grid; grid-template-columns: 108px minmax(0, 1fr); gap: var(--s3) var(--s4); align-items: baseline; }
   .kv dt { color: var(--ink-faint); font-size: 12px; }
-  .kv dd { margin: 0; }
+  .kv dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
   /* A path with its Copy button. Wraps anywhere, because a real data folder is
      longer than the column and clipping it would hide the part that differs. */
   .kv dd.data-path { display: flex; align-items: baseline; gap: var(--s2); min-width: 0; }
@@ -1252,7 +1252,7 @@
   .cal-tray-head { display: flex; align-items: center; gap: 7px; padding: 4px 2px var(--s2); }
   .cal-hint { font-size: 11px; color: var(--ink-faint); }
   .cal-tray-body {
-    display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr));
     gap: var(--s2); align-items: start;
   }
   .cal-tray-body .tcard { cursor: grab; }
@@ -1552,7 +1552,7 @@
      A subtask is a task, and a row said otherwise: it had room for a title and
      nothing that makes a subtask worth having. */
   .sub-grid {
-    display: grid; grid-template-columns: repeat(auto-fill, minmax(236px, 1fr));
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 236px), 1fr));
     gap: var(--s3); margin-top: var(--s3);
   }
   .subcard {
@@ -2774,7 +2774,7 @@
 
   /* Icon picker, in the workspace settings. */
   .icon-grid {
-    display: grid; grid-template-columns: repeat(auto-fill, minmax(40px, 1fr));
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 40px), 1fr));
     gap: var(--s2); max-width: 420px;
   }
   .icon-opt {
@@ -3112,7 +3112,7 @@
   .ctx-note { max-width: 240px; padding: 6px 10px; font-size: 11.5px; line-height: 1.4; color: var(--ink-dim); white-space: normal; }
   .sidebar-foot.home { display: flex; gap: 6px; }
   .sidebar-foot.home .btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 32px; padding: 0 12px; }
-  .sidebar-foot.home .btn.wide { flex: 1; }
+  .sidebar-foot.home .btn.wide { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .sidebar-foot.home .btn.gear { width: 34px; padding: 0; flex: 0 0 34px; }
   .sidebar-foot.home svg { width: 14px; height: 14px; }
 
@@ -3646,27 +3646,50 @@
   .sx-label { flex: 0 0 90px; font-size: 12.5px; color: var(--ink-dim); }
   .sx-doctor { margin: var(--s3) 0 0; padding: 10px 12px; background: var(--bg); border: 1px solid var(--line-soft); border-radius: var(--r); font: 11.5px/1.5 var(--mono); max-height: 320px; overflow: auto; white-space: pre-wrap; }
   .sx-doctor[hidden] { display: none; }
-  @media (max-width: 860px) { .sx { grid-template-columns: 1fr; } .sx-nav { position: static; flex-direction: row; flex-wrap: wrap; } .sx-link span { display: none; } }
+  @media (max-width: 1080px) {
+    /* Below this the pane is too narrow for a 210px nav and a readable card
+       beside it, so the nav becomes a strip across the top, held under the
+       header as the page scrolls and scrolling sideways inside itself. */
+    .sx { grid-template-columns: minmax(0, 1fr); gap: var(--s4); }
+    .sx-nav {
+      top: calc(-1 * var(--s5)); z-index: 3; flex-direction: row; gap: 2px;
+      overflow-x: auto; overflow-y: hidden; scrollbar-width: none;
+      margin: 0 calc(-1 * var(--s6)); padding: var(--s2) 0 var(--s2) var(--s6);
+      background: var(--bg); box-shadow: inset 0 -1px 0 var(--line-soft);
+    }
+    .sx-nav::after { content: ""; flex: none; width: 28px; margin-left: -2px; position: sticky; right: 0; pointer-events: none; background: linear-gradient(to right, transparent, var(--bg)); }
+    .sx-link { flex: none; white-space: nowrap; border-left: 0; padding: 6px 10px; }
+    .sx-link[aria-current="true"] { box-shadow: inset 0 -2px 0 var(--accent); }
+  }
   /* The Memory page (memory-ui.js). Every colour is a token, so it follows the
      theme; the status dots and bars use the semantic four. */
   .mc-page { max-width: 1320px; margin: 0 auto; }
-  .mc-tabs { display: flex; align-items: center; gap: 2px; border-bottom: 1px solid var(--line); margin-bottom: var(--s4); position: sticky; top: 0; background: var(--bg); z-index: 2; padding-top: 2px; }
-  .mc-tab { padding: 9px 13px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--ink-dim); font-size: 13px; font-weight: 520; margin-bottom: -1px; white-space: nowrap; }
+  /* Sticky against the scroller's content edge, which Chromium measures inside
+     .content's top padding, so top: 0 left a gap of that padding above the strip
+     with the cards scrolling through it. The negative offset puts it flush with
+     the top of the pane. It scrolls sideways inside itself when the tabs outgrow
+     a narrow window, so the page never does; the hairline is an inset shadow
+     rather than a border because a scroller clips its children at the border,
+     which would cut the selected tab's underline in half. */
+  .mc-tabs { display: flex; align-items: center; gap: 2px; box-shadow: inset 0 -1px 0 var(--line); margin-bottom: var(--s4); position: sticky; top: calc(-1 * var(--s5)); background: var(--bg); z-index: 3; padding-top: 2px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+  .mc-tab { padding: 9px 13px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--ink-dim); font-size: 13px; font-weight: 520; white-space: nowrap; flex: none; }
   .mc-tab:hover { color: var(--ink); }
   .mc-tab[aria-selected="true"] { color: var(--accent); border-bottom-color: var(--accent); font-weight: 650; }
   .mc-tabs .grow { flex: 1; }
-  .mc-path { max-width: 26%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 11px var(--mono); color: var(--ink-faint); direction: rtl; }
+  .mc-path { max-width: 26%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 11px var(--mono); color: var(--ink-faint); direction: rtl; }
   .mc-pane { animation: mc-in .18s ease-out; }
   @keyframes mc-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
   @media (prefers-reduced-motion: reduce) { .mc-pane, .mc-drawer, .mc-scrim { animation: none !important; transition: none !important; } }
-  .mc-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: var(--s3); margin-bottom: var(--s4); }
+  .mc-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 110px), 1fr)); gap: var(--s3); margin-bottom: var(--s4); }
   .mc-tile { display: flex; flex-direction: column; gap: 2px; padding: 14px 16px; text-align: left; border: 1px solid var(--line-soft); background: var(--surface); border-radius: var(--r-lg); color: var(--ink-dim); transition: border-color .12s, transform .12s; }
   .mc-tile:hover { border-color: var(--accent); transform: translateY(-1px); }
   .mc-tile b { font-size: 26px; font-weight: 700; letter-spacing: -.02em; color: var(--ink); font-variant-numeric: tabular-nums; }
   .mc-tile.ok b { color: var(--good); }
   .mc-tile.warn b { color: var(--warn); }
-  .mc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: var(--s4); align-items: start; }
-  .mc-grid.wide { grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); }
+  /* min(100%, ...) so a pane narrower than one column gets one full width
+     column instead of a fixed one hanging off the edge. */
+  .mc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: var(--s4); align-items: start; }
+  .mc-grid.wide { grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); }
   .mc-card { border: 1px solid var(--line-soft); background: var(--surface); border-radius: var(--r-lg); padding: 14px 16px 16px; min-width: 0; }
   .mc-card > header { display: flex; align-items: baseline; gap: 8px; margin-bottom: 10px; }
   .mc-card h3 { margin: 0; font-size: 13.5px; font-weight: 650; }
@@ -3676,9 +3699,9 @@
   .mc-card.danger h3 { color: var(--crit); }
   .mc-dz { display: flex; align-items: center; justify-content: space-between; gap: var(--s4); padding: 10px 0; border-top: 1px solid var(--line-soft); }
   .mc-dz:first-of-type { border-top: 0; }
-  .mc-kv { display: grid; grid-template-columns: max-content 1fr; gap: 7px 14px; margin: 0; font-size: 12.5px; }
+  .mc-kv { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 7px 14px; margin: 0; font-size: 12.5px; }
   .mc-kv dt { color: var(--ink-faint); }
-  .mc-kv dd { margin: 0; min-width: 0; }
+  .mc-kv dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
   .mc-kv code.wrap { word-break: break-all; font-size: 11.5px; }
   .mc-chip { display: inline-block; padding: 1px 8px; border-radius: 99px; font-size: 11px; font-weight: 560; background: var(--raised); color: var(--ink-dim); border: 1px solid var(--line-soft); white-space: nowrap; }
   .mc-chip.ok { color: var(--good); background: color-mix(in srgb, var(--good) 12%, transparent); border-color: transparent; }
@@ -3756,7 +3779,7 @@
   .mc-verdict.bad { background: color-mix(in srgb, var(--crit) 12%, transparent); color: var(--crit); }
   .mc-scrim { position: fixed; inset: 0; background: var(--scrim); opacity: 0; transition: opacity .18s; z-index: 40; }
   .mc-scrim.on { opacity: 1; }
-  .mc-drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(560px, 94vw); background: var(--surface); border-left: 1px solid var(--line); box-shadow: -12px 0 40px rgba(0, 0, 0, .25); transform: translateX(24px); opacity: 0; transition: transform .2s ease-out, opacity .2s; z-index: 41; display: flex; flex-direction: column; }
+  .mc-drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(560px, 94vw); background: var(--surface); border-left: 1px solid var(--line); box-shadow: var(--shadow); transform: translateX(24px); opacity: 0; transition: transform .2s ease-out, opacity .2s; z-index: 41; display: flex; flex-direction: column; }
   .mc-drawer.on { transform: none; opacity: 1; }
   .mc-drawer > header { display: flex; justify-content: space-between; gap: 12px; padding: 14px 18px; border-bottom: 1px solid var(--line-soft); align-items: flex-start; }
   .mc-drawer h3 { margin: 0; font-size: 15px; }
@@ -3790,8 +3813,17 @@
   .mc-gside h4 { margin: 0; font-size: 13.5px; }
   .mc-legend { display: flex; flex-wrap: wrap; gap: 6px 12px; font-size: 11.5px; color: var(--ink-dim); }
   .mc-legend i { display: inline-block; width: 9px; height: 9px; border-radius: 99px; margin-right: 5px; }
-  @media (max-width: 900px) { .mc-graph { grid-template-columns: 1fr; } .mc-row { grid-template-columns: 24px minmax(0, 1fr) 90px; } .mc-row > :nth-child(n+4) { display: none; } }
-  .mc-fps { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: var(--s4); }
+  /* Viewport widths, with the sidebar taken off: below 1000 the pane is under
+     about 700px, which the six column item table and the graph beside its
+     side panel do not fit. The audit table is wider still, so it folds earlier
+     and keeps its Detail column, the one a person reads. */
+  @media (max-width: 1000px) { .mc-graph { grid-template-columns: minmax(0, 1fr); } .mc-row { grid-template-columns: 24px minmax(0, 1fr) 90px; } .mc-row > :nth-child(n+4) { display: none; } }
+  @media (max-width: 1100px) {
+    .mc-table.audit .mc-row { grid-template-columns: 76px minmax(0, 100px) minmax(0, 120px) minmax(0, 1fr); }
+    .mc-table.audit .mc-row > * { display: revert; }
+    .mc-table.audit .mc-row > :nth-child(4), .mc-table.audit .mc-row > :nth-child(5), .mc-table.audit .mc-row > :nth-child(7) { display: none; }
+  }
+  .mc-fps { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); gap: var(--s4); }
   .mc-fp { border: 1px solid var(--line-soft); background: var(--surface); border-radius: var(--r-lg); padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; }
   .mc-fp.overgrown { background: color-mix(in srgb, var(--good) 5%, var(--surface)); }
   .mc-fp header { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
@@ -3848,22 +3880,22 @@
   .cmdk-none { padding: var(--s5); text-align: center; color: var(--ink-faint); }
   .cmdk-foot { display: flex; gap: var(--s4); align-items: center; padding: var(--s2) var(--s4); border-top: 1px solid var(--line); font-size: 11.5px; color: var(--ink-faint); }
   .ask.keys-sheet { width: min(760px, 100%); }
-  .keys-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: var(--s5); }
+  .keys-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: var(--s5); }
   .keys-grid h4 { margin: 0 0 var(--s2); font-size: 12px; color: var(--ink-dim); text-transform: uppercase; letter-spacing: .05em; }
   .keys-row { display: flex; justify-content: space-between; align-items: center; gap: var(--s3); padding: 5px 0; font-size: 13px; border-bottom: 1px solid var(--line-soft); }
   @media (prefers-reduced-motion: reduce) { .ask.cmdk { animation: none; } }
   :root[data-motion="off"] .ask.cmdk { animation: none; }
   /* Extensions page ----------------------------------------------------------- */
   .ex-page { display: flex; flex-direction: column; gap: var(--s4); padding: var(--s5); }
-  .ex-head, .ex-bar { display: flex; align-items: center; gap: var(--s3); }
+  .ex-head, .ex-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3); }
   .ex-head .grow { flex: 1; }
   .ex-bar .field { flex: 1; max-width: 420px; }
   .ex-tabs { display: inline-flex; gap: 2px; padding: 3px; background: var(--raised); border: 1px solid var(--line); border-radius: var(--r); }
   .ex-tab { border: 0; background: transparent; color: var(--ink-dim); font: inherit; padding: 5px 14px; border-radius: var(--r-sm); cursor: pointer; display: inline-flex; gap: 6px; align-items: center; }
-  .ex-tab.on { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.15); }
+  .ex-tab.on { background: var(--surface); color: var(--ink); box-shadow: var(--shadow); }
   .ex-tab .count { font-size: 11px; color: var(--ink-faint); }
   .ex-lede { margin: 0; color: var(--ink-dim); max-width: 70ch; }
-  .ex-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: var(--s4); align-items: start; }
+  .ex-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: var(--s4); align-items: start; }
   .ex-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); padding: var(--s4); display: flex; flex-direction: column; gap: var(--s3); transition: border-color 160ms ease, transform 160ms ease; }
   .ex-card:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
   .ex-card.on { border-left: 3px solid var(--accent); }
@@ -3889,7 +3921,7 @@
   .ex-plist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
   .ex-plist li { display: grid; grid-template-columns: auto 1fr auto; gap: var(--s3); align-items: center; font-size: 13px; padding: 6px 8px; border-radius: var(--r-sm); background: var(--raised); }
   .ex-plist li.new { outline: 1px solid var(--warn); }
-  .ex-skel { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: var(--s4); }
+  .ex-skel { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: var(--s4); }
   .skel { height: 120px; border-radius: var(--r-lg); background: linear-gradient(100deg, var(--raised) 30%, var(--surface) 50%, var(--raised) 70%); background-size: 200% 100%; animation: skel 1.2s linear infinite; }
   @keyframes skel { to { background-position: -200% 0; } }
   @media (prefers-reduced-motion: reduce) { .skel { animation: none; } .ex-switch, .ex-switch i, .ex-card { transition: none; } }
@@ -3908,6 +3940,67 @@
   .ring-text b { font-size: 17px; }
   .ring-text span { font-size: 11.5px; color: var(--ink-faint); }
   @media (prefers-reduced-motion: reduce) { .ring-fg { transition: none; } }
+
+  /* Narrow windows ------------------------------------------------------------
+     Everything above is drawn for a full screen window, and that look is the
+     one to keep. These only take effect as the window narrows, so a page
+     reflows instead of growing a sideways scrollbar. The rule throughout: a
+     strip of tabs may scroll sideways inside itself, a page never does. Widths
+     are the viewport's, so each breakpoint is chosen with the sidebar's width
+     taken off. */
+  select.field { max-width: 100%; }
+  .pulse-card { min-width: min(220px, 100%); }
+  .mc-dz, .mc-card > header { flex-wrap: wrap; }
+  .ex-skel { grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); }
+  .head h1 { overflow-wrap: anywhere; }
+
+  @media (max-width: 1100px) {
+    /* The project and All work tabs. Their underline overlaps the header's
+       hairline by a pixel, which a scroller would clip, so the strip takes the
+       overlap instead of each tab. */
+    .tabs { overflow-x: auto; overflow-y: hidden; scrollbar-width: none; margin-bottom: -1px; }
+    .tab { flex: none; white-space: nowrap; margin-bottom: 0; }
+    /* The scrollbar is hidden, so a fade held at the right edge is what says
+       there is more of the strip. It is a sticky end piece, not a mask, so the
+       strip's own background stays opaque over the cards scrolling under it. */
+    .tabs::after, .mc-tabs::after { content: ""; flex: none; width: 28px; position: sticky; right: 0; pointer-events: none; background: linear-gradient(to right, transparent, var(--bg)); }
+    .setting .row { flex-wrap: wrap; }
+    .mc-path { display: none; }
+  }
+
+  @media (max-width: 1000px) {
+    .sidebar { width: 220px; flex-basis: 220px; }
+    .sidebar-foot.home .btn.wide { padding: 0 8px; gap: 5px; }
+    .content { padding-left: var(--s5); padding-right: var(--s5); }
+    .head { padding-left: var(--s5); padding-right: var(--s5); }
+    .sx-nav { margin: 0 calc(-1 * var(--s5)); padding-left: var(--s5); }
+  }
+
+  /* An icon rail. Below this a 220px list of names would leave the page less
+     room than the list, so the places keep their icons, projects keep their
+     colour dots, and every name is still there as the row's tooltip. */
+  @media (max-width: 760px) {
+    .sidebar { width: 60px; flex-basis: 60px; }
+    .sidebar-scroll.home { padding: 8px 6px; }
+    .sidebar .proj { justify-content: center; padding: 9px 0; gap: 0; position: relative; }
+    .sidebar .proj-name, .sidebar .proj .count, .sidebar .proj .fold, .sidebar .proj .od,
+    .sidebar .proj .ag, .sidebar .proj .open-tag, .sidebar .proj-more,
+    .sidebar .side-label, .sidebar .fold-row, .sidebar .sb-kids, .sidebar .pp-empty, .sidebar .cust { display: none; }
+    .sidebar .proj .dot { width: 9px; height: 9px; flex-basis: 9px; }
+    /* Waiting and running counts still matter folded, so they shrink to a
+       corner mark rather than going. */
+    .sidebar .proj .badge { position: absolute; top: 2px; right: 4px; min-width: 16px; height: 15px; padding: 0 4px; font-size: 9.5px; }
+    .sidebar .proj .badge .live-dot { display: none; }
+    .sidebar-foot.home { flex-direction: column; align-items: center; padding: 8px 6px; }
+    .sidebar-foot.home .btn, .sidebar-foot.home .btn.wide { flex: none; width: 34px; padding: 0; gap: 0; font-size: 0; }
+    .titlebar { padding-left: var(--s4); gap: var(--s2); }
+    .titlebar .wordmark { display: none; }
+    .search-key { display: none; }
+    .mc-tab { padding-left: 9px; padding-right: 9px; }
+    .content { padding-left: var(--s4); padding-right: var(--s4); }
+    .head { padding-left: var(--s4); padding-right: var(--s4); }
+    .sx-nav { margin: 0 calc(-1 * var(--s4)); padding-left: var(--s4); }
+  }
 </style>
 
 </head>
