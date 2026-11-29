@@ -1016,6 +1016,59 @@ const TOOLS = {
            FROM projects p WHERE p.status != 'archived' ORDER BY p.sort_order`),
   },
 
+  list_project_repos: {
+    description:
+      "List the folders attached to each project (its repos, workspace folders and legacy project folder), " +
+      "primary first, deduplicated by path. A folder that is gone is still listed, with exists: false.",
+    schema: {
+      type: "object",
+      properties: { project: { type: ["string", "integer"], description: "Project id or key. Omit for every project." } },
+    },
+    run: (a) => {
+      let projects;
+      if (a.project !== undefined && a.project !== null && a.project !== "") {
+        const wanted = String(a.project).trim();
+        const found = (/^\d+$/.test(wanted) ? sql("SELECT id, key, name, path FROM projects WHERE id = :p1", [Number(wanted)])[0] : null)
+          || sql("SELECT id, key, name, path FROM projects WHERE key = :p1", [wanted])[0];
+        if (!found) throw new Error(`No project with the id or key '${wanted}'. Call list_projects to see them.`);
+        projects = [found];
+      } else {
+        projects = sql("SELECT id, key, name, path FROM projects WHERE status != 'archived' ORDER BY sort_order");
+      }
+      const isDir = (p) => { try { return fs.statSync(p).isDirectory(); } catch { return false; } };
+      // Two spellings of one folder (symlink, case on Windows) are one repo.
+      const identity = (p) => {
+        let real = p;
+        try { real = fs.realpathSync.native(p); } catch { /* a missing folder keeps its resolved path */ }
+        return process.platform === "win32" ? real.toLowerCase() : real;
+      };
+      return projects.map((p) => {
+        const found = [];
+        for (const r of sql("SELECT name, path, is_primary FROM repos WHERE project_id = :p1 ORDER BY is_primary DESC, id", [p.id])) {
+          found.push({ path: r.path, name: r.name, primary: Boolean(r.is_primary), source: "repo" });
+        }
+        for (const w of sql(
+          `SELECT w.name, w.path, pw.is_primary FROM project_workspaces pw JOIN workspaces w ON w.id = pw.workspace_id
+            WHERE pw.project_id = :p1 ORDER BY pw.is_primary DESC, w.sort_order, w.id`, [p.id])) {
+          found.push({ path: w.path, name: w.name, primary: Boolean(w.is_primary), source: "workspace" });
+        }
+        if (p.path) found.push({ path: p.path, name: null, primary: false, source: "project" });
+        const byPath = new Map();
+        for (const f of found) {
+          if (!f.path) continue;
+          const resolved = path.resolve(String(f.path));
+          const key = identity(resolved);
+          const have = byPath.get(key);
+          if (have) { have.primary = have.primary || f.primary; continue; }
+          byPath.set(key, { path: resolved, name: f.name || path.basename(resolved), primary: f.primary, source: f.source, exists: isDir(resolved) });
+        }
+        const repos = [...byPath.values()];
+        repos.sort((x, y) => Number(y.primary) - Number(x.primary));
+        return { project_id: p.id, key: p.key, name: p.name, repos };
+      });
+    },
+  },
+
   add_project: {
     description:
       "Create a project for work no existing one fits (check list_projects first), rather than filing it under General.",

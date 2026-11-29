@@ -51,6 +51,7 @@ function buildCtx({ info, call, register, mode, settings: initialSettings = {} }
       onChange: (fn) => { watchers.add(fn); return () => watchers.delete(fn); },
     },
     tasks: group("tasks", ["list", "get", "create", "update"]),
+    projects: group("projects", ["list", "repos"]),
     memory: { ...group("memory", ["remember", "recall"]), footprints: group("memory.footprints", ["record", "list", "verify", "walk"]) },
     worktrees: group("worktrees", ["list", "create", "remove"]),
     agent: group("agent", ["run", "cancel", "status", "startSession", "resumeSession", "stopSession"]),
@@ -73,7 +74,11 @@ function buildCtx({ info, call, register, mode, settings: initialSettings = {} }
       registerTool: (name, spec, handler) => addTool(name, { description: spec && spec.description, inputSchema: spec && spec.inputSchema }, handler),
     },
     audit: { write: (action, detail) => call("audit.write", { action, detail }) },
-    network: { mode, fetch: (url, init) => call("network.fetch", { url, init }) },
+    network: {
+      mode,
+      fetch: (url, init) => call("network.fetch", { url, init }),
+      download: (url, options) => call("network.download", { url, ...(options || {}) }),
+    },
   };
 
   return {

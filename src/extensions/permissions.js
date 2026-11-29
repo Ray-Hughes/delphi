@@ -10,6 +10,7 @@
 const FIXED = {
   "tasks:read": "Read your tasks",
   "tasks:write": "Create and change your tasks",
+  "projects:read": "See your projects and the folders attached to them",
   "memory:read": "Search Delphi memory",
   "memory:write": "Save to Delphi memory",
   "fs:workspace": "Create, list and remove git worktrees",

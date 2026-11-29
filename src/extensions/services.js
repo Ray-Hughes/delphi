@@ -28,6 +28,8 @@ const checkout = require("./checkout");
 const state = require("./state");
 
 const MAX_BODY = 10 * 1024 * 1024;
+const DOWNLOAD_DEFAULT = 100 * 1024 * 1024;
+const DOWNLOAD_CAP = 512 * 1024 * 1024;
 const LOOPBACK = new Set(["localhost", "127.0.0.1", "::1", "[::1]"]);
 
 class Services {
@@ -129,12 +131,11 @@ class Services {
   /** The folder of a Delphi project whose origin remote is owner/name, so an extension can name a repo without knowing paths. */
   async projectFolderFor(name) {
     let projects;
-    try { projects = await this.tool("list_projects", {}); } catch { return null; }
+    try { projects = await this.tool("list_project_repos", {}); } catch { return null; }
     const list = Array.isArray(projects) ? projects : (projects && projects.projects) || [];
     const wanted = name.toLowerCase();
-    for (const p of list) {
-      const folder = p && (p.folder || p.path || p.dir);
-      if (!folder || !fs.existsSync(folder)) continue;
+    const folders = list.flatMap((p) => (p && Array.isArray(p.repos) ? p.repos : []).filter((r) => r && r.exists).map((r) => r.path));
+    for (const folder of new Set(folders)) {
       const url = await new Promise((resolve) => require("child_process").execFile("git", ["remote", "get-url", "origin"], { cwd: folder, windowsHide: true, timeout: 10000 }, (e, out) => resolve(e ? "" : String(out).trim())));
       if (url.replace(/\.git$/i, "").toLowerCase().endsWith(`/${wanted}`) || url.replace(/\.git$/i, "").toLowerCase().endsWith(`:${wanted}`)) return folder;
     }
@@ -208,6 +209,68 @@ class Services {
     throw new ExtensionError("Too many redirects.", "BAD_REQUEST");
   }
 
+  /**
+   * Streams a file into the extension's storage (downloads/<name>), under the same
+   * host allowlist, https rule and redirect handling as fetch. The bytes never sit
+   * in memory, so the 10 MB fetch limit does not apply; a cap does, and so does the
+   * optional sha256, checked before the file is moved into place. Audited without
+   * the query string.
+   */
+  async download(record, { url, sha256, maxBytes, name, timeoutMs } = {}) {
+    const impl = this.host.fetchImpl || globalThis.fetch;
+    const allowed = this.allowedHosts(record);
+    const limit = Math.min(Number.isFinite(maxBytes) && maxBytes > 0 ? maxBytes : DOWNLOAD_DEFAULT, DOWNLOAD_CAP);
+    if (sha256 != null && !/^[a-f0-9]{64}$/i.test(String(sha256))) throw new ExtensionError("sha256 must be 64 hex characters.", "BAD_REQUEST");
+    let first;
+    try { first = new URL(String(url)); } catch { throw new ExtensionError(`Not a URL: ${url}`, "BAD_REQUEST"); }
+    const label = String(name || decodeURIComponent(path.posix.basename(first.pathname)) || "download");
+    if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(label)) throw new ExtensionError("The file name may use letters, digits, dot, dash and underscore only.", "BAD_REQUEST");
+    const write = this.auditFor(record, { action: "network.download" });
+    const dir = path.join(this.storageDir(record.id), "downloads");
+    fs.mkdirSync(dir, { recursive: true });
+    const dest = path.join(dir, label);
+    const part = `${dest}.${process.pid}.part`;
+    const audit = { host: first.hostname.toLowerCase(), path: first.pathname, file: label };
+    let out = null;
+    try {
+      let target = first.href;
+      let response;
+      for (let hop = 0; ; hop++) {
+        if (hop > 5) throw new ExtensionError("Too many redirects.", "BAD_REQUEST");
+        const u = new URL(target);
+        const hostname = u.hostname.toLowerCase();
+        if (!allowed.has(hostname)) throw new PermissionError(record.id, `net:${hostname}`, `reach ${hostname} (declare and be granted net:${hostname})`);
+        if (u.protocol !== "https:" && !(u.protocol === "http:" && LOOPBACK.has(hostname))) throw new ExtensionError(`Only https is allowed (${u.protocol}//${hostname}).`, "BAD_REQUEST");
+        response = await impl(u.href, { method: "GET", redirect: "manual", signal: AbortSignal.timeout(timeoutMs || 10 * 60 * 1000) });
+        if (response.status >= 300 && response.status < 400 && response.headers.get("location")) { target = new URL(response.headers.get("location"), u).href; continue; }
+        break;
+      }
+      if (!response.ok) throw new ExtensionError(`${new URL(target).hostname} answered ${response.status}.`, "DOWNLOAD_FAILED");
+      const declared = Number(response.headers.get("content-length"));
+      if (declared > limit) throw new ExtensionError(`The file is ${declared} bytes, over the limit of ${limit}.`, "TOO_LARGE");
+      const hash = require("crypto").createHash("sha256");
+      let bytes = 0;
+      out = fs.openSync(part, "w");
+      for await (const chunk of response.body) {
+        bytes += chunk.length;
+        if (bytes > limit) throw new ExtensionError(`The download passed the limit of ${limit} bytes and was stopped.`, "TOO_LARGE");
+        hash.update(chunk);
+        fs.writeSync(out, chunk);
+      }
+      fs.closeSync(out); out = null;
+      const actual = hash.digest("hex");
+      if (sha256 && actual !== String(sha256).toLowerCase()) throw new ExtensionError(`The download does not match its checksum, so it was discarded.\n  expected ${String(sha256).toLowerCase()}\n  got      ${actual}`, "CHECKSUM_MISMATCH");
+      fs.renameSync(part, dest);
+      write({ ok: true, ...audit, bytes, sha256: actual, verified: Boolean(sha256) });
+      return { path: dest, bytes, sha256: actual };
+    } catch (error) {
+      if (out !== null) { try { fs.closeSync(out); } catch { /* already closed */ } }
+      try { fs.rmSync(part, { force: true }); } catch { /* a leftover .part is overwritten next time */ }
+      write({ ok: false, ...audit, code: error && error.code });
+      throw error;
+    }
+  }
+
   /** Runs one ctx call. Throws on a missing permission or a disabled dependency. */
   async call(record, method, args = {}) {
     switch (method) {
@@ -226,6 +289,9 @@ class Services {
         this.writeStore(record.id, data);
         return had;
       }
+
+      case "projects.list": this.need(record, "projects:read", "see your projects"); this.requireBuiltin("tasks", "ctx.projects"); return this.tool("list_projects", {});
+      case "projects.repos": this.need(record, "projects:read", "see the folders attached to your projects"); this.requireBuiltin("tasks", "ctx.projects"); return this.tool("list_project_repos", args && args.project != null ? { project: args.project } : {});
 
       case "tasks.list": this.need(record, "tasks:read", "read tasks"); return this.tool("list_tasks", args);
       case "tasks.get": this.need(record, "tasks:read", "read tasks"); return this.tool("get_task", args);
@@ -340,6 +406,7 @@ class Services {
       }
 
       case "network.fetch": return this.fetch(record, args);
+      case "network.download": return this.download(record, args);
 
       default:
         throw new ExtensionError(`Unknown ctx call ${method}.`, "UNKNOWN_METHOD");
