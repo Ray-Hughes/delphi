@@ -2,7 +2,7 @@
 
 **Tracker**
 
-You have a project tracker available through the `brain` MCP tools. Use it
+You have a project tracker available through the `vesra` MCP tools. Use it
 without being asked. Keeping it current is part of the work, not an extra step
 that waits for an instruction.
 

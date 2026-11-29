@@ -1,8 +1,8 @@
-# Delphi extensions
+# Vesra extensions
 
-Delphi's features are extensions. Eight ship inside the app (the built-ins) and
+Vesra's features are extensions. Eight ship inside the app (the built-ins) and
 more can be installed from a library or from a local file. Both kinds describe
-themselves with a `delphi-extension.json` manifest and are turned on and off
+themselves with a `vesra-extension.json` manifest and are turned on and off
 the same way.
 
 - [The built-ins](#the-built-ins)
@@ -21,7 +21,7 @@ the same way.
 
 ## The built-ins
 
-Each lives in `src/extensions/<id>/` with its own `delphi-extension.json` and a
+Each lives in `src/extensions/<id>/` with its own `vesra-extension.json` and a
 small `main.js`. The features themselves (MCP tools, CLI commands) are still
 implemented where they always were; the manifest says which belong to the
 extension, and the host leaves them out when it is off.
@@ -29,29 +29,29 @@ extension, and the host leaves them out when it is off.
 | id | name | default | owns |
 | --- | --- | --- | --- |
 | `tasks` | Tasks | on, core, cannot be turned off | projects, tasks, notes, Sheets, scratchpads, the Oracle, flags (every tool and command not claimed below) |
-| `memory` | Memory | off | the `memory_*`, `cache_*` and `curation_*` tools; `delphi mem`, `audit`, `bundle` |
-| `worktrees` | Worktree Manager | off | the `workbench_*` tools; `delphi work`, `benches`, `status`, `update`, `park`, `finish`, `discard` |
+| `memory` | Memory | off | the `memory_*`, `cache_*` and `curation_*` tools; `vesra mem`, `audit`, `bundle` |
+| `worktrees` | Worktree Manager | off | the `workbench_*` tools; `vesra work`, `benches`, `status`, `update`, `park`, `finish`, `discard` |
 | `agent` | Agent Connection (Copilot) | off | `handoff_send`, `handoff_status`, `second_opinion`, `list_agents`; the `ctx.agent` service |
 | `github` | GitHub Connection | off | the `host` setting (`github.com` or an Enterprise host); the `ctx.github` service |
 | `planner` | Overnight Planner | off | the `queue_*` tools |
 | `audit` | Audit Log | off, forced on in VA mode | `recent_activity`; the extension audit log |
 | `text-layer` | Text Layer | off | reserved: nothing is wired to it yet |
 
-Disabling Memory removes its MCP tools from `tools/list`, makes `delphi mem`
-answer "part of the memory extension, which is off. Turn it on with: delphi ext
-enable memory", and removes its views from `window.delphi.extensions.contributions()`.
-`delphi setup` stays available whatever is on: it is how the first run is
+Disabling Memory removes its MCP tools from `tools/list`, makes `vesra mem`
+answer "part of the memory extension, which is off. Turn it on with: vesra ext
+enable memory", and removes its views from `window.vesra.extensions.contributions()`.
+`vesra setup` stays available whatever is on: it is how the first run is
 configured.
 
 **Upgrades.** On the first run after this lands, `extensions.json` does not
 exist. If a database already exists the install is an upgrade, and memory,
 worktrees, agent, planner and audit are seeded on so nothing disappears; a new
-install gets the defaults above. `DELPHI_EXT_DEFAULTS=legacy` makes those five
+install gets the defaults above. `VESRA_EXT_DEFAULTS=legacy` makes those five
 default to on when nothing is recorded (the test runner sets it).
 
 ## Writing an extension
 
-A package is a `.tgz` whose root holds `delphi-extension.json` and the files it
+A package is a `.tgz` whose root holds `vesra-extension.json` and the files it
 names (an npm style `package/` top folder is stripped). No `npm install`
 happens: ship what you need, bundled. Plain Node, no build step required.
 
@@ -62,7 +62,7 @@ happens: ship what you need, bundled. Plain Node, no build step required.
   "version": "0.1.0",
   "description": "Says hello.",
   "author": "you",
-  "delphi": ">=1.8.0",
+  "vesra": ">=1.8.0",
   "main": "main.js",
   "requires": [],
   "permissions": ["tasks:read"],
@@ -92,29 +92,34 @@ Return values must be JSON. Logs: anything the extension writes to stdout or
 stderr goes to `<data>/extension-data/<id>/extension.log` (stdout is the wire,
 so `console.log` is safe: it is redirected).
 
-Build the package however you like. `delphi-pr-review-seed/scripts/pack.js` is a
+Build the package however you like. `vesra-pr-review-seed/scripts/pack.js` is a
 dependency free example that writes `release/<id>-<version>.tgz` and a
 `.sha256` beside it.
 
-Try it: `delphi ext install ./hello-0.1.0.tgz`.
+Try it: `vesra ext install ./hello-0.1.0.tgz`.
 
 ## The manifest
 
 Validated by hand (`src/extensions/manifest.js`); unknown fields are errors.
+
+Packages built before the rename ship `delphi-extension.json` with a `delphi` engine
+field. The host reads `vesra-extension.json` first and then that file, and a legacy
+range that allows any 1.x release counts as compatible with 2.x until the package is
+rebuilt. Both go away in 2.2.
 
 | field | |
 | --- | --- |
 | `id` | lowercase letters, digits, `-`; starts with a letter; at most 64 |
 | `name`, `description`, `author` | text |
 | `version` | semver |
-| `delphi` | semver range of Delphi versions it works with (`^ ~ >= <= > < =`, `1.x`, spaces for and, `\|\|` for or) |
+| `vesra` | semver range of Vesra versions it works with (`^ ~ >= <= > < =`, `1.x`, spaces for and, `\|\|` for or) |
 | `main` | file in the package; may not climb out of it |
 | `requires` | ids of extensions that must be on (built-ins or installed). Install refuses unless they exist; `--with-requires` switches off built-ins on |
 | `permissions` | what it may do; shown for confirmation. See [Permissions](#permissions) |
 | `repo` | optional https URL |
 | `contributes.views` | `{ id, title, icon? }`; id is prefixed `<extension id>.` |
 | `contributes.commands` | `{ id, title }`; prefixed the same way |
-| `contributes.cli` | `{ name, description }`; may not take a name Delphi already uses |
+| `contributes.cli` | `{ name, description }`; may not take a name Vesra already uses |
 | `contributes.mcpTools` | a name, or `{ name, description, inputSchema }` |
 | `contributes.settings` | `{ key, type: string\|boolean\|number, default, description? }` |
 
@@ -132,7 +137,7 @@ permissions the user granted, in the host, on every call. The types are in
 | `ctx.tasks` | `list(args)`, `get(args)` need `tasks:read`; `create(args)`, `update(args)` need `tasks:write`. Arguments are those of the MCP tools `list_tasks`, `get_task`, `add_task`, `update_task` |
 | `ctx.projects` | `list()` and `repos({ project? })` need `projects:read`. `list()` is the MCP tool `list_projects`. `repos()` is `list_project_repos` (owned by the Tasks core extension, so it is always on and also an MCP tool): for each non-archived project (or the one named by id or key) `{ project_id, key, name, repos: [{ path, name, primary, source, exists }] }`. It is the union of the `repos` table (`source: "repo"`), the project's workspace folders (`"workspace"`) and the legacy `projects.path` (`"project"`), deduplicated by resolved absolute path (a symlink or, on Windows, a different case is the same repo), primary first. A folder that is gone is kept with `exists: false`. There is no change event: an extension that needs to notice a repo being attached or detached polls `repos()` (every few minutes is plenty) |
 | `ctx.memory` | `recall(args)` needs `memory:read`; `remember(args)` needs `memory:write`; the Memory built-in must be on. `footprints.list(args)` and `footprints.verify(args)` need `memory:read`; `footprints.record(args)` and `footprints.walk(args)` need `memory:write` (walking opens a trail, so it writes). Arguments are those of the MCP tools `footprint_list`, `footprint_verify`, `footprint_record`, `footprint_walk`. Each call is audited as `memory.footprint.<verb>`. `footprint_forget` is not offered: an extension cannot delete footprints |
-| `ctx.worktrees` | `list`, `create`, `remove` need `fs:workspace`; the Worktrees built-in must be on. With a `task_id` (or `taskId`) they use the Workbench tools (`workbench_list`, `workbench_start`, `workbench_finish`). Without one, `create` makes a throwaway detached checkout under the extension's storage, tied to no task. `repo` is a folder, or `owner/name` of a project Delphi knows (matched on its `origin` remote; otherwise `NOT_FOUND`). `ref: "pull/N/head"` (or `refs/pull/N/head`, or `pr: N`) fetches the pull request head; a `sha` alone is fetched and checked out. `sha` (or `expectSha`) guards against a head that moved (`STALE_HEAD`). `list({ checkouts: true })` lists them, and `remove({ path })` removes only a checkout the extension made, refusing (`WORKTREE_DIRTY`) when it holds changes or commits. Checkouts and removals are audited |
+| `ctx.worktrees` | `list`, `create`, `remove` need `fs:workspace`; the Worktrees built-in must be on. With a `task_id` (or `taskId`) they use the Workbench tools (`workbench_list`, `workbench_start`, `workbench_finish`). Without one, `create` makes a throwaway detached checkout under the extension's storage, tied to no task. `repo` is a folder, or `owner/name` of a project Vesra knows (matched on its `origin` remote; otherwise `NOT_FOUND`). `ref: "pull/N/head"` (or `refs/pull/N/head`, or `pr: N`) fetches the pull request head; a `sha` alone is fetched and checked out. `sha` (or `expectSha`) guards against a head that moved (`STALE_HEAD`). `list({ checkouts: true })` lists them, and `remove({ path })` removes only a checkout the extension made, refusing (`WORKTREE_DIRTY`) when it holds changes or commits. Checkouts and removals are audited |
 | `ctx.agent` | `run({ prompt, system?, schema?, model?, cwd?, timeoutMs?, runId? })` runs one turn without tools and returns `{ text, data?, usage, attempts, harness }`; with a JSON `schema` the reply is validated and retried once (`INVALID_OUTPUT`). `cancel(runId)`, `status()`. Need `agent:session`. `startSession`, `resumeSession`, `stopSession` still throw `NOT_CONFIGURED` (long-lived sessions are not built) |
 | `ctx.github` | `request({ method, path, body, params })` or `request({ route: "GET /repos/{owner}/{repo}", params })` needs `github:read`, or `github:review` for writes; `graphql({ query, variables })` (a mutation needs `github:review`); `paginate(args)`; `pr.get/files/diff/commits/comments/reviews/checks/list({ owner, repo, number })`; `test()`; `config()`. All take an optional `host` and need `net:github` for it |
 | `ctx.ui` | `registerView(id, handler)`, `notify(message, options)`, `openDialog(spec)` |
@@ -171,7 +176,7 @@ Hosts: `github.com` uses `https://api.github.com` and `/graphql`; any other host
 default is the `host` setting of the github built-in, more are in its `hosts`
 setting (comma separated), and a call to a host outside that list is `BAD_HOST`.
 
-Tokens are never stored by Delphi. For each call the token is, in order:
+Tokens are never stored by Vesra. For each call the token is, in order:
 `GH_TOKEN` or `GITHUB_TOKEN` (the default host only, so it is never sent
 elsewhere), `GH_ENTERPRISE_TOKEN` or `GITHUB_ENTERPRISE_TOKEN` (other hosts),
 then `git credential fill` for the host (Git Credential Manager, `gh auth
@@ -205,8 +210,8 @@ audit entry holds counts and cost, never the prompt or the answer.
 | `tasks:read` | Read your tasks |
 | `tasks:write` | Create and change your tasks |
 | `projects:read` | See your projects and the folders attached to them |
-| `memory:read` | Search Delphi memory |
-| `memory:write` | Save to Delphi memory |
+| `memory:read` | Search Vesra memory |
+| `memory:write` | Save to Vesra memory |
 | `fs:workspace` | Create, list and remove git worktrees |
 | `agent:session` | Start and resume agent sessions |
 | `github:read` | Read from GitHub |
@@ -237,28 +242,28 @@ declares a new permission asks again; one that does not installs without asking.
 ## Command line
 
 ```
-delphi ext list                        what is installed and what is on
-delphi ext search [text]               browse the library
-delphi ext install <id|./file.tgz>     [--version v] [--sha256 hex] [--yes] [--with-requires]
-delphi ext enable <id> [--with-requires]
-delphi ext disable <id> [--cascade]
-delphi ext update [id] [--yes]
-delphi ext rollback <id>
-delphi ext remove <id> [--keep-data]
-delphi ext library [url|--reset]       show or set the library address
+vesra ext list                        what is installed and what is on
+vesra ext search [text]               browse the library
+vesra ext install <id|./file.tgz>     [--version v] [--sha256 hex] [--yes] [--with-requires]
+vesra ext enable <id> [--with-requires]
+vesra ext disable <id> [--cascade]
+vesra ext update [id] [--yes]
+vesra ext rollback <id>
+vesra ext remove <id> [--keep-data]
+vesra ext library [url|--reset]       show or set the library address
 ```
 
 `--json` prints machine readable output. Install lists the permissions and the
 SHA-256 and asks; `--yes` accepts. Without a terminal and without `--yes`
-nothing is installed. An extension's own CLI subcommand (`delphi review ...`)
+nothing is installed. An extension's own CLI subcommand (`vesra review ...`)
 runs when it is on.
 
 ## Library and installing
 
-The library is a static `registry.json` (see `delphi-extensions-seed/README.md`
+The library is a static `registry.json` (see `vesra-extensions-seed/README.md`
 for the format and the publish-by-PR flow). The address is
-`https://ray-hughes.github.io/vesra-extensions/registry.json` (the old `delphi-extensions` address is tried when it does not answer, and a stored copy of it follows the default) unless
-`DELPHI_LIBRARY_URL`, `delphi ext library <url>` or the `ext:setLibrary` IPC
+`https://ray-hughes.github.io/vesra-extensions/registry.json` (the old `vesra-extensions` address is tried when it does not answer, and a stored copy of it follows the default) unless
+`VESRA_LIBRARY_URL`, `vesra ext library <url>` or the `ext:setLibrary` IPC
 changes it. `file://` paths and loopback http work too.
 
 Install steps (`src/extensions/installer.js`):
@@ -270,24 +275,24 @@ Install steps (`src/extensions/installer.js`):
 3. Unpack with `node:zlib` and a small tar reader into
    `<extensions>/.staging/` (links, special files, absolute paths and `..` are
    refused; size and count are capped). No `npm install`.
-4. Validate the manifest; check the `delphi` range (the release's and the
+4. Validate the manifest; check the `vesra` range (the release's and the
    manifest's) and `requires`.
 5. Show the permissions and require confirmation.
 6. Move to `<extensions>/<id>/<version>/`, record it in `extensions.json`,
    switch it on.
 
-`<extensions>` is `%APPDATA%/Delphi/extensions` on Windows and
-`~/.delphi/extensions` elsewhere (inside the data folder when `DELPHI_DATA_DIR`
-is set; `DELPHI_EXTENSIONS_DIR` overrides). Update installs beside the old
+`<extensions>` is `%APPDATA%/Vesra/extensions` on Windows and
+`~/.vesra/extensions` elsewhere (inside the data folder when `VESRA_DATA_DIR`
+is set; `VESRA_EXTENSIONS_DIR` overrides). Update installs beside the old
 version, keeps it, and rolls back automatically if a `verify` step fails (the
 app verifies the new version starts). Uninstall removes the code and, unless
-`--keep-data`, the extension's data. There is no telemetry: Delphi fetches the
+`--keep-data`, the extension's data. There is no telemetry: Vesra fetches the
 registry and the asset and nothing else.
 
 ## VA mode
 
-On when `extensions.json` says so, or `DELPHI_VA_MODE=1`, or the memory bundle's
-`delphi.toml` has `profile = "va_protected"`. In VA mode:
+On when `extensions.json` says so, or `VESRA_VA_MODE=1`, or the memory bundle's
+`vesra.toml` has `profile = "va_protected"`. In VA mode:
 
 - the Audit built-in is forced on and cannot be turned off;
 - the default library offers only `vaApproved` entries (a custom library URL is
@@ -300,14 +305,14 @@ On when `extensions.json` says so, or `DELPHI_VA_MODE=1`, or the memory bundle's
 
 For the Extensions screen. Every channel is wrapped by `main.js`'s `handle`, so
 a call resolves to the data or rejects with `{ message, code? }`. Renderer
-names are on `window.delphi.extensions`.
+names are on `window.vesra.extensions`.
 
 | renderer | channel | arguments | returns |
 | --- | --- | --- | --- |
 | `list()` | `ext:list` | | `[{ id, name, version, description, author, repo, kind: "builtin"\|"installed", core, forcedOn, enabled, active, status, reason, requires, permissions, granted, contributes, settings, previousVersion, autoDisabled, source }]`. `status` is `active`, `enabled`, `disabled`, `blocked` (a requirement is off), `incompatible`, `invalid` or `restarting`/`failed` |
 | `contributions()` | `ext:contributions` | | `{ views, commands, cli, mcpTools, settings }` for what is on, each item carrying `extension`; the UI's registry |
 | `toggle(id, enabled, { enableRequires?, cascade? })` | `ext:toggle` | | the extension's row. Throws on core, unmet requirements, VA audit |
-| `library(search?)` | `ext:library` | | `[{ id, name, description, repo, author, latest, vaApproved, delphi, installed, updateAvailable }]` |
+| `library(search?)` | `ext:library` | | `[{ id, name, description, repo, author, latest, vaApproved, vesra, installed, updateAvailable }]` |
 | `plan({ id, version? } \| { file, sha256? })` | `ext:plan` | | the confirmation: `{ token, id, name, version, author, sha256, checksumVerified, permissions: [{ permission, description }], newPermissions, requires, missingRequires, current }` |
 | `install(token, confirmed, { enableRequires? })` | `ext:install` | | `{ id, version, enabled }`. `confirmed` must be `true` |
 | `cancel(token)` | `ext:cancel` | | drops a plan |
@@ -317,7 +322,7 @@ names are on `window.delphi.extensions`.
 | `setLibrary(url\|null)` | `ext:setLibrary` | | the address now in use |
 | `getSettings(id)` / `setSetting(id, key, value)` | `ext:settings:get` / `ext:settings:set` | | the extension's settings |
 | `runCommand(id, args)` / `runView(id, args)` | `ext:command` / `ext:view` | | what the extension's handler returned |
-| `frame(html)` | `ext:frame` | | `{ url }` of a `delphi-ext:` page for a view's HTML; used by the app, not by extensions |
+| `frame(html)` | `ext:frame` | | `{ url }` of a `vesra-ext:` page for a view's HTML; used by the app, not by extensions |
 | `logs(id)` | `ext:logs` | | the tail of its log |
 | `grant(id, permissions)` | `ext:grant` | | |
 | `vaMode(value?)` | `ext:vaMode` | | whether VA mode is on (sets it when a boolean is given) |
@@ -336,13 +341,13 @@ Ctrl+K palette (as do its `contributes.commands`). Opening it calls
 `runView(id, { action: "ui", theme: "light" | "dark" })`; the handler answers
 `{ html }`, one self-contained page. The host shows it in a frame with
 `sandbox="allow-scripts"` (no same origin, so no access to the app, its storage or
-`window.delphi`), served from the `delphi-ext:` scheme with a policy that allows
+`window.vesra`), served from the `vesra-ext:` scheme with a policy that allows
 no network: `default-src 'none'`, inline script and style, `data:` images and
 fonts. The scheme is needed because a `srcdoc` or `data:` frame inherits the
 app's `script-src 'self'` and would run none of the page's scripts. The frame is
 kept while the person is elsewhere in the app, so state in it survives.
 
-The page gets `window.delphi.extensions` over `postMessage`:
+The page gets `window.vesra.extensions` over `postMessage`:
 
 | call | allowed when |
 | --- | --- |
@@ -377,7 +382,7 @@ or call and sends `notifications/tools/list_changed` when it changes.
 | `<data>/extensions.json` | state: which are on, versions, grants, settings, `vaMode`, `libraryUrl` |
 | `<data>/extensions-audit.jsonl` | the audit log |
 | `<data>/extension-data/<id>/` | `ctx.storage` and `extension.log` |
-| `DELPHI_EXTENSIONS_DIR`, `DELPHI_LIBRARY_URL`, `DELPHI_VA_MODE`, `DELPHI_EXT_DEFAULTS` | overrides described above |
+| `VESRA_EXTENSIONS_DIR`, `VESRA_LIBRARY_URL`, `VESRA_VA_MODE`, `VESRA_EXT_DEFAULTS` | overrides described above |
 
 ## Tests
 
@@ -388,4 +393,4 @@ local git repo, the update rollback check),
 `ext_projects_test.js` (`ctx.projects` and `list_project_repos` on both SQLite routes, `ctx.network.download` against a local server),
 `ext_mcp_test.js`, `ext_frame_test.js` (the frame document, the bridge allowlist, the renderer wiring) and `ext_e2e_test.js` (all run in plain Node, no network; the
 registry is served from a local http server). The end to end test needs
-`../delphi-pr-review-seed` (or `DELPHI_PR_REVIEW_SEED`) and skips without it.
+`../vesra-pr-review-seed`, or the old `../delphi-pr-review-seed` (or `VESRA_PR_REVIEW_SEED`) and skips without it.

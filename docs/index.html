@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Delphi</title>
+<title>Vesra</title>
 <meta name="description" content="A project tracker with a knowledge graph, that your AI agents keep current themselves. Free for macOS and Windows." />
 <link rel="icon" href="favicon.png" />
 
-<meta property="og:title" content="Delphi" />
+<meta property="og:title" content="Vesra" />
 <meta property="og:description" content="A project tracker with a knowledge graph, that your AI agents keep current themselves." />
-<meta property="og:image" content="https://ray-hughes.github.io/delphi/icon.png" />
+<meta property="og:image" content="https://ray-hughes.github.io/vesra/icon.png" />
 <meta property="og:type" content="website" />
 
 <script>
@@ -18,7 +18,7 @@
   // white flash in the face.
   (function () {
     try {
-      var saved = localStorage.getItem("delphi-theme");
+      var saved = localStorage.getItem("vesra-theme");
       if (saved === "light" || saved === "dark") {
         document.documentElement.setAttribute("data-theme", saved);
       }
@@ -26,7 +26,16 @@
   })();
 </script>
 
+<!--
+  Redirect-ready: this site moves with the repository to ray-hughes.github.io/vesra/.
+  The last Delphi build of the old address should carry only a meta refresh and a
+  canonical link to the new one; this page keeps its own canonical below so the new
+  address is the one search engines keep.
+-->
+<link rel="canonical" href="https://ray-hughes.github.io/vesra/" />
+
 <style>
+  .formerly { margin: 0 0 14px; font-size: 14px; color: var(--ink-soft); }
   /* Tokens ---------------------------------------------------------------
      Taken from the icon: the navy it sits on, the cyan of the flame. Light is
      the base set and dark redefines the same names, twice on purpose, so the
@@ -357,7 +366,7 @@
 <body>
 
 <header class="bar">
-  <a class="brand" href="#top"><img src="icon.png" alt="" /><b>Delphi</b></a>
+  <a class="brand" href="#top"><img src="icon.png" alt="" /><b>Vesra</b></a>
   <button class="icon-btn" id="menu-btn" aria-label="Sections" aria-expanded="false">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
   </button>
@@ -367,7 +376,7 @@
     <a href="#using">Using it</a>
     <a href="#agents">Agents</a>
     <a href="#data">Your data</a>
-    <a href="https://github.com/Ray-Hughes/delphi">GitHub</a>
+    <a href="https://github.com/Ray-Hughes/vesra">GitHub</a>
   </nav>
   <button class="icon-btn" id="theme-btn" aria-label="Switch theme">
     <svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 17a5 5 0 110-10 5 5 0 010 10zm0-13a1 1 0 011 1v1a1 1 0 11-2 0V5a1 1 0 011-1zm0 14a1 1 0 011 1v1a1 1 0 11-2 0v-1a1 1 0 011-1zM4 12a1 1 0 011-1h1a1 1 0 110 2H5a1 1 0 01-1-1zm14 0a1 1 0 011-1h1a1 1 0 110 2h-1a1 1 0 01-1-1zM6.3 6.3a1 1 0 011.4 0l.8.8a1 1 0 01-1.4 1.4l-.8-.8a1 1 0 010-1.4zm9.2 9.2a1 1 0 011.4 0l.8.8a1 1 0 01-1.4 1.4l-.8-.8a1 1 0 010-1.4zm2.2-9.2a1 1 0 010 1.4l-.8.8a1 1 0 01-1.4-1.4l.8-.8a1 1 0 011.4 0zM8.5 15.5a1 1 0 010 1.4l-.8.8a1 1 0 01-1.4-1.4l.8-.8a1 1 0 011.4 0z"/></svg>
@@ -379,7 +388,7 @@
 <div class="shell">
   <aside class="side" id="side">
     <h4>Getting started</h4>
-    <a href="#top">What Delphi is</a>
+    <a href="#top">What Vesra is</a>
     <a href="#install">Install</a>
     <a href="#first-launch">The first launch</a>
     <a href="#opening">Opening it</a>
@@ -408,6 +417,7 @@
   <main>
     <section class="hero" id="top">
       <p class="eyebrow">Free and open source</p>
+      <p class="formerly">Formerly Delphi. Same app, same data: version 2.0 copies your Delphi data across on first launch.</p>
       <h1>A project tracker your AI agents keep current themselves</h1>
       <p class="lede">
         Projects hold tasks, memory notes and links. Claude Code and GitHub Copilot
@@ -415,14 +425,14 @@
         still there for the next session. A local <a href="#memory-bank">memory
         bank</a> gives them a durable memory of their own.
       </p>
-      <p class="aside">The app is Delphi. The thing you ask is the Oracle.</p>
+      <p class="aside">The app is Vesra. The thing you ask is the Oracle.</p>
 
       <div class="cta">
         <a class="btn big" id="primary" href="#install">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16l-6-6h4V3h4v7h4l-6 6zm-8 2h16v3H4v-3z"/></svg>
           <span id="primary-label">Download</span>
         </a>
-        <a class="btn big ghost" href="https://github.com/Ray-Hughes/delphi">View source</a>
+        <a class="btn big ghost" href="https://github.com/Ray-Hughes/vesra">View source</a>
       </div>
       <div class="alt-links" id="alt"></div>
       <p class="meta" id="meta" style="margin-top:12px">macOS 11 or newer. Windows 10 and 11. MIT licensed.</p>
@@ -430,7 +440,7 @@
       <div class="shot">
         <div class="shot-bar"><i></i><i></i><i></i></div>
         <img id="shot-main" src="shot-home.png" width="1140" height="768"
-             alt="Delphi 1.9: the sidebar with Today, Needs you, Runs, All work, Memory, Extensions and Settings, a project's Overview with its progress ring and memory health, and the Customizations rail." />
+             alt="Vesra 1.9: the sidebar with Today, Needs you, Runs, All work, Memory, Extensions and Settings, a project's Overview with its progress ring and memory health, and the Customizations rail." />
       </div>
     </section>
 
@@ -447,17 +457,17 @@
           <tbody>
             <tr>
               <td>macOS, Apple Silicon</td>
-              <td><a href="https://github.com/Ray-Hughes/delphi/releases/latest/download/Delphi-mac-arm64.dmg">Delphi-mac-arm64.dmg</a></td>
+              <td><a href="https://github.com/Ray-Hughes/vesra/releases/latest/download/Vesra-mac-arm64.dmg">Vesra-mac-arm64.dmg</a></td>
               <td>Any Mac since 2020</td>
             </tr>
             <tr>
               <td>macOS, Intel</td>
-              <td><a href="https://github.com/Ray-Hughes/delphi/releases/latest/download/Delphi-mac-x64.dmg">Delphi-mac-x64.dmg</a></td>
+              <td><a href="https://github.com/Ray-Hughes/vesra/releases/latest/download/Vesra-mac-x64.dmg">Vesra-mac-x64.dmg</a></td>
               <td>macOS 11 or newer</td>
             </tr>
             <tr>
               <td>Windows</td>
-              <td><a href="https://github.com/Ray-Hughes/delphi/releases/latest/download/Delphi-Setup.exe">Delphi-Setup.exe</a></td>
+              <td><a href="https://github.com/Ray-Hughes/vesra/releases/latest/download/Vesra-Setup.exe">Vesra-Setup.exe</a></td>
               <td>64 bit, Windows 10 or 11</td>
             </tr>
           </tbody>
@@ -479,7 +489,7 @@
     <section id="first-launch">
       <h2>The first launch</h2>
       <p>
-        Delphi is not signed with a paid developer certificate yet, so both
+        Vesra is not signed with a paid developer certificate yet, so both
         systems stop you once and ask. This is expected, and it happens once:
         after the first launch it opens like anything else.
       </p>
@@ -491,14 +501,14 @@
 
       <div class="pane" id="pane-mac" role="tabpanel" aria-labelledby="tab-mac">
         <ol>
-          <li>Open the <code>.dmg</code> and drag <strong>Delphi</strong> into Applications.</li>
+          <li>Open the <code>.dmg</code> and drag <strong>Vesra</strong> into Applications.</li>
           <li>
-            Open it. macOS says it "could not verify Delphi is free of malware".
+            Open it. macOS says it "could not verify Vesra is free of malware".
             Click <strong>Done</strong>.
           </li>
           <li>
             Open <strong>System Settings</strong>, then <strong>Privacy and
-            Security</strong>. Scroll down to Security, where it now says Delphi
+            Security</strong>. Scroll down to Security, where it now says Vesra
             was blocked. Click <strong>Open Anyway</strong> and confirm with your
             password or Touch ID.
           </li>
@@ -515,7 +525,7 @@
           If you would rather do it in one line, this clears the quarantine flag
           and the app then opens normally:
         </p>
-        <pre><code>xattr -dr com.apple.quarantine /Applications/Delphi.app</code></pre>
+        <pre><code>xattr -dr com.apple.quarantine /Applications/Vesra.app</code></pre>
         <p>
           Older advice for unsigned apps is to right click and choose Open. Apple
           removed that route in macOS 15, so on a current Mac it does nothing that
@@ -525,7 +535,7 @@
 
       <div class="pane" id="pane-win" role="tabpanel" aria-labelledby="tab-win" hidden>
         <ol>
-          <li>Run <code>Delphi-Setup.exe</code>.</li>
+          <li>Run <code>Vesra-Setup.exe</code>.</li>
           <li>
             SmartScreen shows a blue box saying it protected your PC. Click
             <strong>More info</strong>, then <strong>Run anyway</strong>. That
@@ -552,7 +562,7 @@
       </p>
       <h3>Panel mode</h3>
       <p>
-        By default Delphi is an ordinary window you can full screen and switch to
+        By default Vesra is an ordinary window you can full screen and switch to
         like anything else. Turn on <strong>panel mode</strong> in Settings, or in
         the <strong>View</strong> menu, and it floats above your work and
         disappears the moment you click away.
@@ -595,7 +605,7 @@
       </p>
       <h3>Customizations</h3>
       <p>
-        The folded section at the foot of the sidebar counts what Delphi has been
+        The folded section at the foot of the sidebar counts what Vesra has been
         given to work with, each a doorway to where it is set up: Agents,
         Extensions, Memory, Workbenches and Projects.
       </p>
@@ -691,12 +701,12 @@
             <tr><td>Staleness</td><td>A memory can be anchored to a file, commit, lockfile or task, and is flagged stale, with the reason, when that changes</td></tr>
             <tr><td>Corrections</td><td>Improving a memory supersedes it. The old one is never edited and never returned again</td></tr>
             <tr><td>Redaction</td><td>Secrets and hostnames are redacted by level. The VA protected profile also refuses SSNs, claim and file numbers, ICNs, EDIPIs and dates of birth, and turns the audit log on</td></tr>
-            <tr><td>Curation queue</td><td>Judgment calls (entities, summaries, duplicates, stale checks, describing media) become jobs your own Copilot or Claude does. Delphi adds no AI of its own</td></tr>
-            <tr><td>Audit log</td><td>A hash chain of actions that never holds content. <code>delphi audit verify</code> names the first broken row</td></tr>
-            <tr><td>Sharing</td><td><code>delphi bundle export</code> and <code>import</code> move a project's memories as one checksummed file</td></tr>
+            <tr><td>Curation queue</td><td>Judgment calls (entities, summaries, duplicates, stale checks, describing media) become jobs your own Copilot or Claude does. Vesra adds no AI of its own</td></tr>
+            <tr><td>Audit log</td><td>A hash chain of actions that never holds content. <code>vesra audit verify</code> names the first broken row</td></tr>
+            <tr><td>Sharing</td><td><code>vesra bundle export</code> and <code>import</code> move a project's memories as one checksummed file</td></tr>
             <tr><td>Media</td><td>Text, code (symbols are indexed), text based PDFs, images and audio. An agent describes or transcribes the last two through curation</td></tr>
             <tr><td>Footprints</td><td>A route an agent took through finished work, with anchors (file hashes, the git commit, a lockfile, a task status). Each has a wear score and a status of new, worn, faded or overgrown, and <code>footprint_verify</code> says walk, re-walk with checks, or new trek before one is followed</td></tr>
-            <tr><td>Activation</td><td><code>project_activate</code>, or <code>delphi activate &lt;project&gt;</code>, is the first call on a task: one brief of open tasks, decisions, memories and verified footprints inside a token budget</td></tr>
+            <tr><td>Activation</td><td><code>project_activate</code>, or <code>vesra activate &lt;project&gt;</code>, is the first call on a task: one brief of open tasks, decisions, memories and verified footprints inside a token budget</td></tr>
           </tbody>
         </table>
       </div>
@@ -721,28 +731,28 @@
       </div>
       <h3>Set it up</h3>
       <p>
-        Nothing needs administrator rights: install Delphi for your user, and setup
+        Nothing needs administrator rights: install Vesra for your user, and setup
         writes only to your user profile and the bundle folder. In Copilot in VS
-        Code or Visual Studio, tell the agent <strong>find Delphi and set it
+        Code or Visual Studio, tell the agent <strong>find Vesra and set it
         up</strong>. It runs these, and they are safe to repeat:
       </p>
-      <pre><code>delphi setup questions --json
-delphi setup apply answers.json
-delphi doctor</code></pre>
+      <pre><code>vesra setup questions --json
+vesra setup apply answers.json
+vesra doctor</code></pre>
       <p>
         For Claude, add <code>--agent claude</code> to the apply step. The same
-        tools are on the command line as <code>delphi mem</code>. Doctor checks the
+        tools are on the command line as <code>vesra mem</code>. Doctor checks the
         bundle and each registration, and makes a test remember and recall.
       </p>
-      <p><a href="https://github.com/Ray-Hughes/delphi/blob/main/docs/memory-bank.md">The memory bank in full: profiles, curation, the CLI, sharing and limits</a></p>
+      <p><a href="https://github.com/Ray-Hughes/vesra/blob/main/docs/memory-bank.md">The memory bank in full: profiles, curation, the CLI, sharing and limits</a></p>
     </section>
 
     <section id="extensions">
       <h2>Extensions</h2>
       <p>
-        Delphi's features are extensions. Eight ship inside the app, and more can
+        Vesra's features are extensions. Eight ship inside the app, and more can
         be installed from a library or from a local file. Each describes itself
-        with a <code>delphi-extension.json</code> manifest and is switched on and
+        with a <code>vesra-extension.json</code> manifest and is switched on and
         off the same way, from the <strong>Extensions</strong> page (Installed and
         Library tabs, and Install from file) or the command line. Turning one off
         removes its pages, commands and MCP tools.
@@ -752,7 +762,7 @@ delphi doctor</code></pre>
           <thead><tr><th>Built-in</th><th>Default</th><th>Owns</th></tr></thead>
           <tbody>
             <tr><td>Tasks</td><td>On, core</td><td>Projects, tasks, notes, Sheets, scratchpads, the Oracle, flags</td></tr>
-            <tr><td>Memory</td><td>Off</td><td>The <code>memory_*</code>, <code>cache_*</code> and <code>curation_*</code> tools; <code>delphi mem</code>, <code>audit</code>, <code>bundle</code></td></tr>
+            <tr><td>Memory</td><td>Off</td><td>The <code>memory_*</code>, <code>cache_*</code> and <code>curation_*</code> tools; <code>vesra mem</code>, <code>audit</code>, <code>bundle</code></td></tr>
             <tr><td>Worktree Manager</td><td>Off</td><td>The <code>workbench_*</code> tools and the Workbench commands</td></tr>
             <tr><td>Agent Connection (Copilot)</td><td>Off</td><td>Handoffs, <code>second_opinion</code>, <code>list_agents</code></td></tr>
             <tr><td>GitHub Connection</td><td>Off</td><td>The GitHub host setting</td></tr>
@@ -766,11 +776,11 @@ delphi doctor</code></pre>
         An install that already has a database counts as an upgrade, so what was
         working stays on.
       </p>
-      <pre><code>delphi ext list                       what is installed and what is on
-delphi ext search [text]              browse the library
-delphi ext install &lt;id|./file.tgz&gt;    shows permissions and the SHA-256, then asks
-delphi ext enable &lt;id&gt;  |  delphi ext disable &lt;id&gt;
-delphi ext update [id]  |  delphi ext rollback &lt;id&gt;  |  delphi ext remove &lt;id&gt;</code></pre>
+      <pre><code>vesra ext list                       what is installed and what is on
+vesra ext search [text]              browse the library
+vesra ext install &lt;id|./file.tgz&gt;    shows permissions and the SHA-256, then asks
+vesra ext enable &lt;id&gt;  |  vesra ext disable &lt;id&gt;
+vesra ext update [id]  |  vesra ext rollback &lt;id&gt;  |  vesra ext remove &lt;id&gt;</code></pre>
       <p>
         The installer checks the package's SHA-256, unpacks it without running
         <code>npm</code>, lists the permissions it asks for and needs your
@@ -785,14 +795,14 @@ delphi ext update [id]  |  delphi ext rollback &lt;id&gt;  |  delphi ext remove 
                alt="The Extensions page, showing built-in extensions as cards with an on and off switch, their status and the permissions each asks for." />
         </div>
       </figure>
-      <p><a href="https://github.com/Ray-Hughes/delphi/blob/main/docs/extensions.md">Extensions in full: the manifest, the API, permissions, VA mode and the installer</a></p>
+      <p><a href="https://github.com/Ray-Hughes/vesra/blob/main/docs/extensions.md">Extensions in full: the manifest, the API, permissions, VA mode and the installer</a></p>
     </section>
 
     <section id="search">
       <h2>Search and the Oracle</h2>
       <p>
         Type in the box at the top, or press <kbd>Cmd</kbd> <kbd>F</kbd>, and
-        Delphi searches tasks and notes together. Behind it sits a knowledge graph:
+        Vesra searches tasks and notes together. Behind it sits a knowledge graph:
         notes and tasks are indexed as entities and the relationships between them,
         so an agent can ask what connects to a thing rather than only what reads
         similarly to it.
@@ -857,24 +867,24 @@ delphi ext update [id]  |  delphi ext rollback &lt;id&gt;  |  delphi ext remove 
       <h3>From a terminal</h3>
       <p>
         The same Sheets work from a shell. From a checkout, <code>make cli</code>
-        puts a <code>delphi</code> command on your PATH. It talks to the same MCP
+        puts a <code>vesra</code> command on your PATH. It talks to the same MCP
         server agents use, so it follows the same rules and leaves the same History.
       </p>
-      <pre><code>delphi cat 42                  the Sheet, clean when piped
-delphi say 42 "the retry storm starts at 09:00"
-delphi run 42 -- npm test      run it, record it, keep the log
-delphi ask 42 "retry or drop?" "retry" "drop to the DLQ"
-delphi decide 809 b --why "the alarm pages someone"
-delphi file 806 gotcha</code></pre>
+      <pre><code>vesra cat 42                  the Sheet, clean when piped
+vesra say 42 "the retry storm starts at 09:00"
+vesra run 42 -- npm test      run it, record it, keep the log
+vesra ask 42 "retry or drop?" "retry" "drop to the DLQ"
+vesra decide 809 b --why "the alarm pages someone"
+vesra file 806 gotcha</code></pre>
       <p>
-        <code>delphi open 42</code> is the Sheet full screen and live. Type to add
+        <code>vesra open 42</code> is the Sheet full screen and live. Type to add
         to it: plain text says something, <code>$</code> runs, <code>!</code> notes,
         <code>?</code> asks. <kbd>Esc</kbd> walks the entries: <kbd>y</kbd> copies
         one, <kbd>p</kbd> promotes, <kbd>f</kbd> files, <kbd>a</kbd> to
         <kbd>d</kbd> answers a question, <kbd>q</kbd> quits.
       </p>
       <p>
-        <code>delphi chat 42</code> puts Claude Code or Copilot on the task. What it
+        <code>vesra chat 42</code> puts Claude Code or Copilot on the task. What it
         says, the commands it runs and the files it edits are written onto the Sheet
         as it goes, under its own name, and a later chat picks the same conversation
         up.
@@ -922,7 +932,7 @@ delphi file 806 gotcha</code></pre>
     <section id="agents">
       <h2>Connect an AI agent</h2>
       <p>
-        Delphi ships an MCP server, so any agent that speaks MCP can use it, and
+        Vesra ships an MCP server, so any agent that speaks MCP can use it, and
         several agents can share one store, because none of them talk to each other.
         They all talk to this.
       </p>
@@ -938,11 +948,11 @@ Windows    powershell -ExecutionPolicy Bypass -File install\mcp.ps1</code></pre>
         </p>
       </div>
       <p>
-        Give each agent a different <code>DELPHI_ACTOR</code>. That name is recorded
+        Give each agent a different <code>VESRA_ACTOR</code>. That name is recorded
         against every change it makes, which is what makes the History tab readable
         when more than one agent is working.
       </p>
-      <p><a href="https://github.com/Ray-Hughes/delphi#connecting-an-ai-agent">Full instructions, and how to register it by hand</a></p>
+      <p><a href="https://github.com/Ray-Hughes/vesra#connecting-an-ai-agent">Full instructions, and how to register it by hand</a></p>
     </section>
 
     <section id="tools">
@@ -982,7 +992,7 @@ Windows    powershell -ExecutionPolicy Bypass -File install\mcp.ps1</code></pre>
       <h2>Making it automatic</h2>
       <p>
         Connecting the server is not enough on its own. Paste the prompt from
-        <a href="https://github.com/Ray-Hughes/delphi/blob/main/AGENTS.md">AGENTS.md</a>
+        <a href="https://github.com/Ray-Hughes/vesra/blob/main/AGENTS.md">AGENTS.md</a>
         into your agent's standing instructions, whether that is
         <code>CLAUDE.md</code>, <code>.github/copilot-instructions.md</code>, or
         wherever yours reads from.
@@ -997,15 +1007,15 @@ Windows    powershell -ExecutionPolicy Bypass -File install\mcp.ps1</code></pre>
     <section id="data">
       <h2>Where your data lives</h2>
       <p>
-        One SQLite file, <code>delphi.db</code>. Nothing is sent anywhere, there is
+        One SQLite file, <code>vesra.db</code>. Nothing is sent anywhere, there is
         no account, and search runs against a model on your own machine.
       </p>
       <div class="tablewrap">
         <table>
           <thead><tr><th>Install</th><th>Database and settings</th><th>Markdown vault</th></tr></thead>
           <tbody>
-            <tr><td>macOS</td><td><code>~/Library/Application Support/Delphi</code></td><td><code>~/Documents/Delphi</code></td></tr>
-            <tr><td>Windows</td><td><code>%APPDATA%\Delphi</code></td><td><code>Documents\Delphi</code></td></tr>
+            <tr><td>macOS</td><td><code>~/Library/Application Support/Vesra</code></td><td><code>~/Documents/Vesra</code></td></tr>
+            <tr><td>Windows</td><td><code>%APPDATA%\Vesra</code></td><td><code>Documents\Vesra</code></td></tr>
             <tr><td>From source</td><td>The same per-user folder</td><td>The same Documents folder</td></tr>
           </tbody>
         </table>
@@ -1021,7 +1031,7 @@ Windows    powershell -ExecutionPolicy Bypass -File install\mcp.ps1</code></pre>
         <strong>File</strong>, then <strong>Back Up Database</strong>. That runs
         <code>VACUUM INTO</code> rather than copying the file, which matters: the
         database uses write-ahead logging, so recent rows can still be sitting in
-        <code>delphi.db-wal</code> and a plain copy produces a backup quietly
+        <code>vesra.db-wal</code> and a plain copy produces a backup quietly
         missing the last session.
       </p>
       <h3>The markdown mirror</h3>
@@ -1040,7 +1050,7 @@ Windows    powershell -ExecutionPolicy Bypass -File install\mcp.ps1</code></pre>
         <table>
           <thead><tr><th>Keys</th><th>Does</th></tr></thead>
           <tbody>
-            <tr><td><kbd>Ctrl</kbd> <kbd>T</kbd></td><td>Show or hide Delphi, from anywhere</td></tr>
+            <tr><td><kbd>Ctrl</kbd> <kbd>T</kbd></td><td>Show or hide Vesra, from anywhere</td></tr>
             <tr><td><kbd>Cmd</kbd> <kbd>K</kbd></td><td>Command palette</td></tr>
             <tr><td><kbd>g</kbd> then <kbd>t</kbd> <kbd>i</kbd> <kbd>r</kbd> <kbd>a</kbd> <kbd>m</kbd> <kbd>s</kbd></td><td>Go to Today, Needs you, Runs, All work, Memory, Settings</td></tr>
             <tr><td><kbd>?</kbd></td><td>The shortcut sheet</td></tr>
@@ -1060,7 +1070,7 @@ Windows    powershell -ExecutionPolicy Bypass -File install\mcp.ps1</code></pre>
 
     <section id="trouble">
       <h2>Troubleshooting</h2>
-      <h3>My agent cannot see Delphi</h3>
+      <h3>My agent cannot see Vesra</h3>
       <p>
         Restart the editor. MCP servers are loaded at startup and one registered
         mid session will not appear until then. If it still does not, check the
@@ -1070,12 +1080,12 @@ Windows    powershell -ExecutionPolicy Bypass -File install\mcp.ps1</code></pre>
       <h3>macOS says the app is damaged</h3>
       <p>
         It is not. The quarantine flag survived the copy. Run
-        <code>xattr -dr com.apple.quarantine /Applications/Delphi.app</code>
+        <code>xattr -dr com.apple.quarantine /Applications/Vesra.app</code>
       </p>
       <h3>The shortcut does nothing</h3>
       <p>
         Another application already owns that combination. Open Settings, click the
-        recorder and choose a different one. Delphi tells you when a combination is
+        recorder and choose a different one. Vesra tells you when a combination is
         taken rather than failing silently.
       </p>
       <h3>Search results seem shallow</h3>
@@ -1092,14 +1102,14 @@ Windows    powershell -ExecutionPolicy Bypass -File install\mcp.ps1</code></pre>
         For the development copy, which is also the only way to get the
         <code>make</code> targets and the Desktop launcher.
       </p>
-      <pre><code>git clone https://github.com/Ray-Hughes/delphi.git ~/delphi
-cd ~/delphi
+      <pre><code>git clone https://github.com/Ray-Hughes/vesra.git ~/vesra
+cd ~/vesra
 make setup     # dependencies, AI agents, Desktop icon
 make start</code></pre>
       <p>
         A checkout uses the same database as an installed copy, and only one app
         runs per database. <code>make dev</code> runs the checkout on a separate
-        database in <code>~/.delphi-dev</code>, beside the installed one.
+        database in <code>~/.vesra-dev</code>, beside the installed one.
       </p>
       <p>
         Building the installers needs <code>npm run dist:mac</code> or
@@ -1108,9 +1118,9 @@ make start</code></pre>
       </p>
 
       <footer>
-        <a href="https://github.com/Ray-Hughes/delphi">Source on GitHub</a>
-        <a href="https://github.com/Ray-Hughes/delphi/issues">Report an issue</a>
-        <a href="https://github.com/Ray-Hughes/delphi/releases">Releases</a>
+        <a href="https://github.com/Ray-Hughes/vesra">Source on GitHub</a>
+        <a href="https://github.com/Ray-Hughes/vesra/issues">Report an issue</a>
+        <a href="https://github.com/Ray-Hughes/vesra/releases">Releases</a>
         <span>MIT licensed</span>
       </footer>
     </section>
@@ -1120,11 +1130,11 @@ make start</code></pre>
 <script>
   // Stable file names, so these addresses keep working across every release and
   // this page never needs editing on release day.
-  const BASE = "https://github.com/Ray-Hughes/delphi/releases/latest/download/";
+  const BASE = "https://github.com/Ray-Hughes/vesra/releases/latest/download/";
   const BUILDS = {
-    "mac-arm64": { file: "Delphi-mac-arm64.dmg", label: "Download for Mac", note: "Apple Silicon" },
-    "mac-x64":   { file: "Delphi-mac-x64.dmg",   label: "Download for Mac", note: "Intel" },
-    "win":       { file: "Delphi-Setup.exe",     label: "Download for Windows", note: "64 bit" },
+    "mac-arm64": { file: "Vesra-mac-arm64.dmg", label: "Download for Mac", note: "Apple Silicon" },
+    "mac-x64":   { file: "Vesra-mac-x64.dmg",   label: "Download for Mac", note: "Intel" },
+    "win":       { file: "Vesra-Setup.exe",     label: "Download for Windows", note: "64 bit" },
   };
 
   /**
@@ -1181,7 +1191,7 @@ make start</code></pre>
    * left alone, because they almost certainly work and a working download matters
    * more than an accurate byline.
    */
-  fetch("https://api.github.com/repos/Ray-Hughes/delphi/releases/latest")
+  fetch("https://api.github.com/repos/Ray-Hughes/vesra/releases/latest")
     .then((r) => {
       if (r.status === 404) throw new Error("none published");
       return r.ok ? r.json() : Promise.reject(new Error("unavailable"));
@@ -1194,7 +1204,7 @@ make start</code></pre>
     })
     .catch((error) => {
       if (error.message !== "none published") return;
-      const releases = "https://github.com/Ray-Hughes/delphi/releases";
+      const releases = "https://github.com/Ray-Hughes/vesra/releases";
       for (const node of document.querySelectorAll('a[href^="' + BASE + '"]')) {
         node.href = releases;
       }
@@ -1218,7 +1228,7 @@ make start</code></pre>
   document.getElementById("theme-btn").addEventListener("click", () => {
     const next = current() === "dark" ? "light" : "dark";
     document.documentElement.setAttribute("data-theme", next);
-    try { localStorage.setItem("delphi-theme", next); } catch (e) {}
+    try { localStorage.setItem("vesra-theme", next); } catch (e) {}
     paintShots();
   });
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", paintShots);
