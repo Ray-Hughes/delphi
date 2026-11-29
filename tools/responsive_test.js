@@ -63,5 +63,11 @@ check("the sidebar has a theme button", /theme-btn/.test(app) && /cycleTheme\(\)
 check("the palette can switch theme", /act\("Switch theme"/.test(shell));
 check("the menu shows light as Paper", /\["light",\s*"Paper"\]/.test(main));
 
+// Paper is Muster's warm beige. The window chrome Windows draws itself has to
+// match the page's title bar, which in Paper is --bg.
+check("Paper --bg is the warm beige", /--rad-bg:\s*#f3f0e8/.test(html));
+check("Paper content is the lightest surface", /--pane-content:\s*var\(--surface\)/.test(html) && /--rad-surface:\s*#fbf9f4/.test(html));
+check("the caption overlay matches the Paper title bar", /color:\s*"#f3f0e8"/.test(main) && /"#f3f0e8"/.test(main));
+
 console.log(`${checks - failures}/${checks} checks passed`);
 process.exit(failures ? 1 : 0);

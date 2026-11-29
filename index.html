@@ -16,23 +16,24 @@
        restyles the whole window rather than only what has been rewritten. The
        --rad-* originals are kept alongside for anything built against them
        directly. */
-    --rad-bg:          #fbfbfa;
-    --rad-surface:     #ffffff;
-    --rad-edge:        #e2e2de;
-    --rad-edge-strong: #d3d3cd;
-    --rad-ink:         #14150f;
-    --rad-ink-muted:   #5f6156;
-    --rad-ink-faint:   #8e9086;
-    --rad-accent:      #c2410c;
-    --rad-accent-ink:  #9a3412;
+    --rad-bg:          #f3f0e8;
+    --rad-surface:     #fbf9f4;
+    --rad-edge:        #d9d2c3;
+    --rad-edge-strong: #b9b09d;
+    --rad-ink:         #1c232c;
+    --rad-ink-muted:   #4a525c;
+    --rad-ink-faint:   #5e636a;
+    --rad-accent:      #b03a0a;
+    --rad-accent-ink:  #8f2f0b;
     --rad-danger:      #b4283f;
-    --rad-success:     #1a7a48;
+    --rad-success:     #176b3f;
 
+    /* Paper is Muster's warm beige: bg #f3f0e8, surface #fbf9f4, sunk #ebe6da. */
     --bg:        var(--rad-bg);
     --surface:   var(--rad-surface);
-    --raised:    #f2f2f0;
+    --raised:    #ebe6da;
     --line:      var(--rad-edge);
-    --line-soft: #ebebe7;
+    --line-soft: #e2dccd;
 
     /* Chrome, and the canvas it frames.
        The one structural idea in this palette: everything that is the
@@ -40,8 +41,12 @@
        darkest, the sidebar next, the content is the brightest thing on screen.
        Without it a window like this reads as one undifferentiated sheet with
        lines drawn on it, and nothing tells your eye where the work is. */
-    --chrome:      #f4f4f1;
-    --chrome-deep: #eeeee9;
+    --chrome:      #f3f0e8;
+    --chrome-deep: #ebe6da;
+    /* Which token each pane paints with. Paper steps from the rail (darkest)
+       through the sidebar to the content (lightest); dark keeps its own order. */
+    --pane-title: var(--chrome); --pane-side: var(--chrome); --pane-rail: var(--chrome-deep);
+    --pane-head: var(--surface); --pane-content: var(--surface);
 
     --ink:       var(--rad-ink);
     --ink-dim:   var(--rad-ink-muted);
@@ -51,9 +56,9 @@
     --accent-ink:  var(--rad-accent-ink);
     /* The orange at 8%, which is the tint Rad uses behind a selected row. A flat
        pastel would fight the accent rather than belong to it. */
-    --accent-soft: #fff1e9;
+    --accent-soft: #f8e5d3;
     --good:      var(--rad-success);
-    --warn:      #a8700f;
+    --warn:      #8f5405;
     --crit:      var(--rad-danger);
 
     /* The gradient primary button, lifted whole: a fill, a border that darkens
@@ -67,26 +72,26 @@
        four above. Each is dark enough to read as text on --surface here and is
        replaced by a lighter one in the dark set, which is the whole reason a
        task stores the name and not the hex. */
-    --tc-blue:   #2c6bd8;
-    --tc-teal:   #0f7a80;
-    --tc-green:  #2f8757;
-    --tc-amber:  #8a6a00;
-    --tc-orange: #b4581f;
-    --tc-red:    #c04a41;
-    --tc-purple: #7b4bd1;
+    --tc-blue:   #2159bd;
+    --tc-teal:   #0d6f75;
+    --tc-green:  #26774b;
+    --tc-amber:  #7d5f00;
+    --tc-orange: #a34c17;
+    --tc-red:    #ad3b33;
+    --tc-purple: #6a3cc0;
     --tc-slate:  #5a6376;
 
     /* The Sheet's entry kinds, one hue each, so a glance down the sigil column
        says who did what. Close to the --tc-* set but not referenced from it:
        decide and the run states needed more contrast on the light ground than
        the task colours carry. Repeated in both dark blocks below. */
-    --kind-say:    #5f6156;
-    --kind-agent:  #7b4bd1;
+    --kind-say:    #4a525c;
+    --kind-agent:  #6a3cc0;
     --kind-run:    #0b6a70;
     --kind-ask:    #7a5d00;
-    --kind-decide: #25754c;
-    --kind-note:   #c2410c;
-    --kind-ledger: #c2410c;
+    --kind-decide: #1f6b43;
+    --kind-note:   #a8360a;
+    --kind-ledger: #a8360a;
     --run-ok:      #166a3f;
     --run-fail:    #b4283f;
     --run-busy:    #845508;
@@ -95,7 +100,7 @@
     --on-decide:   #fff;
     /* The scrim a dialog puts over the task panel: dim enough to separate
        them, light enough that the panel still says which task it is. */
-    --scrim:       rgba(16, 20, 14, 0.22);
+    --scrim:       rgba(28, 35, 44, 0.24);
     /* Each agent's own mark, so a column of runs says at a glance who is on
        what. Close to the colours the agents use for themselves; Codex's near
        black turns near white on the dark ground, so it carries its own ink. */
@@ -123,7 +128,7 @@
     /* Almost nothing. Depth is carried by the chrome and canvas difference
        above, so a shadow on top of it is a second answer to a question already
        answered. What is left is only enough to lift a menu off the page. */
-    --shadow: 0 1px 2px rgba(16, 20, 14, 0.06), 0 6px 20px rgba(16, 20, 14, 0.10);
+    --shadow: 0 1px 2px rgba(28, 35, 44, 0.07), 0 6px 20px rgba(28, 35, 44, 0.11);
   }
 
   /* The dark set applies in two cases: when the system asks for dark and the
@@ -140,6 +145,8 @@
   @media (prefers-color-scheme: dark) {
     :root:not([data-theme="light"]) {
       color-scheme: dark;
+      --pane-title: var(--surface); --pane-side: var(--surface); --pane-rail: var(--surface);
+      --pane-head: var(--surface); --pane-content: var(--bg);
       --rad-bg:      #1a1b1d;
       --rad-surface: #202124;
       --rad-edge:    #313337;
@@ -195,6 +202,8 @@
 
   :root[data-theme="dark"] {
     color-scheme: dark;
+    --pane-title: var(--surface); --pane-side: var(--surface); --pane-rail: var(--surface);
+    --pane-head: var(--surface); --pane-content: var(--bg);
     --rad-bg:      #1a1b1d;
     --rad-surface: #202124;
     --rad-edge:    #313337;
@@ -280,7 +289,7 @@
     padding: 0 var(--s5);
     transition: padding 120ms ease;
     border-bottom: 1px solid var(--line-soft);
-    background: var(--surface);
+    background: var(--pane-title);
   }
   /* Room for the window buttons, on whichever side the platform puts them.
      macOS insets its traffic lights into the left of this bar. Windows draws its
@@ -339,7 +348,7 @@
   /* Sidebar -------------------------------------------------------------- */
   .sidebar {
     width: 254px; flex: 0 0 254px;
-    background: var(--surface);
+    background: var(--pane-side);
     border-right: 1px solid var(--line-soft);
     display: flex; flex-direction: column; min-height: 0;
   }
@@ -420,7 +429,7 @@
 
   /* Main ----------------------------------------------------------------- */
   .main { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
-  .head { padding: var(--s5) var(--s6) 0; background: var(--surface); border-bottom: 1px solid var(--line-soft); }
+  .head { padding: var(--s5) var(--s6) 0; background: var(--pane-head); border-bottom: 1px solid var(--line-soft); }
   .head-top { display: flex; align-items: flex-start; gap: var(--s4); }
   .head h1 {
     margin: 0; font-size: 24px; font-weight: 650; letter-spacing: -0.02em;
@@ -472,7 +481,7 @@
   .tab.active { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
   .tab .n { color: var(--ink-faint); font-variant-numeric: tabular-nums; font-weight: 400; margin-left: 3px; }
 
-  .content { flex: 1; overflow-y: auto; padding: var(--s5) var(--s6) var(--s7); min-height: 0; }
+  .content { flex: 1; overflow-y: auto; padding: var(--s5) var(--s6) var(--s7); min-height: 0; background: var(--pane-content); }
 
   /* Oracle --------------------------------------------------------------- */
   .oracle-bar {
@@ -2436,16 +2445,16 @@
     --c-ok:      #96e3a6;
   }
   :root[data-theme="light"], :root:not([data-theme="dark"]) {
-    --c-bg:      #ffffff;
-    --c-surf:    #fafafa;
-    --c-edge:    #e8e8e9;
-    --c-edge2:   #d9d9db;
-    --c-ink:     #1b1c1e;
-    --c-mut:     #5d5e61;
-    --c-faint:   #8a8b8e;
-    --c-acc:     #ff5800;
-    --c-acc-ink: #c84400;
-    --c-ok:      #1d8a4e;
+    --c-bg:      #fbf9f4;
+    --c-surf:    #f3f0e8;
+    --c-edge:    #d9d2c3;
+    --c-edge2:   #b9b09d;
+    --c-ink:     #1c232c;
+    --c-mut:     #4a525c;
+    --c-faint:   #5e636a;
+    --c-acc:     #b03a0a;
+    --c-acc-ink: #a8360a;
+    --c-ok:      #176b3f;
   }
   @media (prefers-color-scheme: dark) {
     :root:not([data-theme="light"]) {
@@ -2481,7 +2490,7 @@
     width: 48px; flex: 0 0 48px;
     display: flex; flex-direction: column; align-items: stretch; gap: 8px;
     padding: 12px 6px;
-    background: var(--surface);
+    background: var(--pane-rail);
     border-right: 1px solid var(--line-soft);
     /* The titlebar is a drag region and this sits under it. Without this a
        click on a project tile moves the window instead of opening it. */
@@ -2611,7 +2620,7 @@
   .gconn .mk {
     display: inline-flex; align-items: center; justify-content: center;
     width: 14px; height: 14px; border-radius: 4px;
-    border: 1px solid rgba(0,0,0,.12); background: #fff; flex: 0 0 auto;
+    border: 1px solid rgba(28,35,44,.14); background: var(--surface); flex: 0 0 auto;
     font-size: 9px; font-weight: 700; color: var(--agent-claude); font-family: var(--font);
   }
   .gconn .cv { font-size: 7px; color: var(--c-faint); opacity: .8; margin-left: 1px; }
@@ -3282,7 +3291,7 @@
     color: var(--ink-dim); cursor: default;
   }
   .seg-sm button:hover { color: var(--ink); }
-  .seg-sm button[aria-pressed="true"] { background: var(--surface); color: var(--ink); font-weight: 600; box-shadow: 0 1px 2px rgba(16, 20, 14, 0.08); }
+  .seg-sm button[aria-pressed="true"] { background: var(--surface); color: var(--ink); font-weight: 600; box-shadow: 0 1px 2px rgba(28, 35, 44, 0.10); }
 
   /* How many at once: a stepper per agent. */
   .lim-row { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 10px; align-items: center; font-size: 13px; padding: 4px 0; }
