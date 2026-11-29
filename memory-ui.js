@@ -155,6 +155,7 @@ async function renderMemoryConsole(root) {
   const tabs = el("nav", { className: "mc-tabs", role: "tablist" });
   const body = el("div", { className: "mc-body" });
   const paint = async () => {
+    renderSidebar();
     for (const t of tabs.children) t.setAttribute("aria-selected", String(t.dataset.tab === mem.tab));
     body.textContent = "";
     body.append(el("div", { className: "mc-skeleton" }, el("i"), el("i"), el("i")));

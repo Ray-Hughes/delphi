@@ -113,6 +113,7 @@ async function renderExtensionsPage(root) {
 
 function exPaint() {
   const root = exs.root;
+  if (typeof renderSidebar === "function") renderSidebar();
   root.textContent = "";
   const rows = exs.rows || [];
   const tabs = el("div", { className: "ex-tabs", role: "tablist" });

@@ -59,9 +59,12 @@ check("the window can be made narrow enough to reach the rail",
 // The light theme is the Paper look. Its stored value stays "light" so saved
 // settings keep working; only the label changed.
 check("THEMES names light Paper", /value:\s*"light",\s*label:\s*"Paper"/.test(app));
-check("the rail has the one theme button", /rail-btn/.test(fs.readFileSync(path.join(ROOT, "chrome-ui.js"), "utf8")) && !/theme-btn/.test(app.slice(app.indexOf('"New project"') - 200, app.indexOf('"New project"') + 800)));
-check("the sidebar foot has no gear of its own", !/homeIcon\("gear"\)/.test(app.slice(app.indexOf('"New project"') - 200, app.indexOf('"New project"') + 800)));
-check("Home has a house icon and is the opening view", /house:\s*'/.test(app) && /navRow\("today", "house"/.test(app) && /view: "today",/.test(app));
+check("the rail has the one theme button", /rail-btn/.test(fs.readFileSync(path.join(ROOT, "chrome-ui.js"), "utf8")) && !/className: "theme-btn"|"theme-btn"\)/.test(app.slice(app.indexOf("foot.append(customizations())") - 400, app.indexOf("foot.append(customizations())") + 200)));
+check("the sidebar foot holds Customizations only, no gear, theme or New project button", !/homeIcon\("gear"\)/.test(app.slice(app.indexOf("foot.append(customizations())") - 200, app.indexOf("foot.append(customizations())") + 200)) && !/foot\.append\(customizations\(\), add\)/.test(app));
+const sbUi = fs.readFileSync(path.join(ROOT, "sidebar-ui.js"), "utf8");
+check("the sidebar is context sensitive per place, with a New project + in the Projects header", ["today", "inbox", "runs", "memory", "extensions", "settings", "all"].every((k) => new RegExp(`key === "${k}"`).test(sbUi)) && /sbHead\("Projects", \{ icon: "folder", action: \{ title: "New project"/.test(app));
+check("sidebar-ui is loaded and packaged", html.includes("sidebar-ui.js") && fs.readFileSync(path.join(ROOT, "electron-builder.config.js"), "utf8").includes("sidebar-ui.js"));
+check("Home has a house icon and is the opening view", /house:\s*'/.test(app) && /"house", "Home"/.test(sbUi) && /view: "today",/.test(app));
 const tasksUi = fs.readFileSync(path.join(ROOT, "tasks-ui.js"), "utf8");
 check("task layouts have a switcher, group by and select mode, and are packaged", /taskViewSwitcher/.test(tasksUi) && /taskGroupSelect/.test(tasksUi) && /taskSelectToggle/.test(tasksUi) && html.includes("tasks-ui.js") && fs.readFileSync(path.join(ROOT, "electron-builder.config.js"), "utf8").includes("tasks-ui.js"));
 check("the board stacks and the table folds into cards on narrow windows", (() => { const css = fs.readFileSync(path.join(ROOT, "redesign.css"), "utf8"); return /\.tcols \{ grid-auto-flow: row/.test(css) && /\.ttable \.trow \{ grid-template-columns: 34px/.test(css); })());
