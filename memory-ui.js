@@ -104,7 +104,7 @@ function mcDrawer(title, sub) {
   const x = el("button", { className: "btn sm", type: "button", textContent: "Close" });
   x.onclick = close;
   const body = el("div", { className: "mc-drawer-body" });
-  panel.append(el("header", {}, el("div", {}, el("h3", { textContent: title }), sub ? el("div", { className: "mc-hint", textContent: sub }) : null), x), body);
+  panel.append(el("header", {}, el("div", {}, el("h3", { textContent: title }), sub ? el("div", { className: "mc-hint", textContent: sub }) : null), x, chromeDrawerButtons()), body);
   scrim.onclick = close;
   document.addEventListener("keydown", key, true);
   document.body.append(scrim, panel);

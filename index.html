@@ -4009,7 +4009,6 @@
   }
 
   @media (max-width: 1000px) {
-    .sidebar { width: 220px; flex-basis: 220px; }
     .sidebar-foot.home .btn.wide { padding: 0 8px; gap: 5px; }
     .content { padding-left: var(--s5); padding-right: var(--s5); }
     .head { padding-left: var(--s5); padding-right: var(--s5); }
@@ -4019,20 +4018,9 @@
   /* An icon rail. Below this a 220px list of names would leave the page less
      room than the list, so the places keep their icons, projects keep their
      colour dots, and every name is still there as the row's tooltip. */
+  /* Below this the sidebar is a panel that opens over the page from beside the
+     places rail (redesign.css), so what is left here is the bar and the page. */
   @media (max-width: 760px) {
-    .sidebar { width: 60px; flex-basis: 60px; }
-    .sidebar-scroll.home { padding: 8px 6px; }
-    .sidebar .proj { justify-content: center; padding: 9px 0; gap: 0; position: relative; }
-    .sidebar .proj-name, .sidebar .proj .count, .sidebar .proj .fold, .sidebar .proj .od,
-    .sidebar .proj .ag, .sidebar .proj .open-tag, .sidebar .proj-more,
-    .sidebar .side-label, .sidebar .fold-row, .sidebar .sb-kids, .sidebar .pp-empty, .sidebar .cust { display: none; }
-    .sidebar .proj .dot { width: 9px; height: 9px; flex-basis: 9px; }
-    /* Waiting and running counts still matter folded, so they shrink to a
-       corner mark rather than going. */
-    .sidebar .proj .badge { position: absolute; top: 2px; right: 4px; min-width: 16px; height: 15px; padding: 0 4px; font-size: 9.5px; }
-    .sidebar .proj .badge .live-dot { display: none; }
-    .sidebar-foot.home { flex-direction: column; align-items: center; padding: 8px 6px; }
-    .sidebar-foot.home .btn, .sidebar-foot.home .btn.wide { flex: none; width: 34px; padding: 0; gap: 0; font-size: 0; }
     .titlebar { padding-left: var(--s4); gap: var(--s2); }
     .titlebar .wordmark { display: none; }
     .search-key { display: none; }
@@ -4115,10 +4103,6 @@
   .drawer-grip:hover { background: var(--raised); color: var(--ink); }
   .sheet:focus { outline: none; }
   .overlay.drawer { background: var(--scrim); }
-  /* The Windows caption buttons float over the top-right of the window, so a
-     panel that reaches the top edge puts its own buttons underneath them. */
-  body.win-controls .overlay { padding-top: 40px; }
-  body.win-controls .overlay.drawer > .sheet { border-top: 1px solid var(--line); border-radius: var(--r-lg) 0 0 0; }
 
   /* Page transitions and skeletons ------------------------------------------
      A page fades up when you arrive on it from another page. Staying on the
@@ -4151,26 +4135,35 @@
   @media (prefers-reduced-motion: reduce) { .sb-status::before { animation: none; } }
   @media (max-width: 760px) { .sb-status { display: none; } }
 </style>
-
+<link rel="stylesheet" href="redesign.css" />
 </head>
 <body>
   <header class="titlebar">
-    <!-- The name sits with the window chrome now. The mark went to the rail,
-         where it is the way back to everything rather than decoration. -->
-    <span class="wordmark">Vesra<span class="sub">Oracle</span></span>
+    <!-- The mark and the name sit over the rail, so the top bar and the rail
+         read as one piece of chrome. The sidebar toggle is painted by
+         chrome-ui.js. -->
+    <div class="tb-brand"><img class="tb-mark" src="assets/mark-64.png" alt="" width="24" height="24" /><span class="wordmark">Vesra</span></div>
+    <button class="tb-nav-btn tb-side" id="tb-side" type="button" title="Show or hide the sidebar (Ctrl B)" aria-label="Show or hide the sidebar" aria-controls="sidebar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg></button>
     <div class="tb-nav" role="group" aria-label="History">
       <button class="tb-nav-btn" id="tb-back" type="button" title="Back" aria-label="Back" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>
       <button class="tb-nav-btn" id="tb-fwd" type="button" title="Forward" aria-label="Forward" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
     </div>
+    <nav class="crumbs" id="crumbs" aria-label="Where you are"></nav>
     <div class="search"><input id="search" type="search" placeholder="Ask the Oracle, or search" aria-label="Ask the Oracle" /><button class="search-key" id="search-key" type="button" title="Command palette" aria-label="Open the command palette"></button></div>
     <div class="spacer"></div>
     <!-- Who is working and what is waiting, on every view. Painted by
          paintTitleLive() from the same list the Runs page reads. -->
     <button class="tb-live" id="tb-live" type="button" hidden></button>
+    <!-- The inspector and palette buttons live in the bar now; polish-ui.js
+         paints them. -->
+    <nav class="irail" id="irail" aria-label="Tools"></nav>
+    <!-- Our own window buttons, painted by chrome-ui.js on Windows and Linux. -->
+    <div class="wc" id="wc" hidden></div>
   </header>
 
   <div class="body">
-    <nav class="sidebar">
+    <nav class="rail" id="rail" aria-label="Places"></nav>
+    <nav class="sidebar" id="sidebar" aria-label="Projects">
       <!-- Places, then projects: Today, Needs you, Runs, All work and Memory,
            then pinned, active and everything else. One column, no rail: a
            folder is something a project has, not a level above it. -->
@@ -4203,7 +4196,6 @@
     <!-- The inspector and its icon rail. Built and driven by polish-ui.js; the
          panel is hidden until the rail's first button opens it. -->
     <aside class="inspector" id="inspector" aria-label="Inspector" hidden></aside>
-    <nav class="irail" id="irail" aria-label="Tools"></nav>
   </div>
 
   <!-- Before app.js, which reads window.vesraTime at load. Its own file so
@@ -4211,6 +4203,9 @@
   <script src="timefmt.js"></script>
   <script src="shell-ui.js"></script>
   <script src="polish-ui.js"></script>
+  <script src="chrome-ui.js"></script>
+  <script src="home-ui.js"></script>
+  <script src="flow-ui.js"></script>
   <script src="memory-ui.js"></script>
   <script src="ext-frame.js"></script>
   <script src="extensions-ui.js"></script>

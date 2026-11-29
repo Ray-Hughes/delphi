@@ -327,6 +327,12 @@ const api = {
     openLogs: () => call("app:openLogs"),
     doctor: () => call("app:doctor"),
   },
+  // The window buttons the page draws itself: action is minimize, maximize,
+  // close or state. Resolves to { maximized, fullscreen }.
+  win: {
+    control: (action) => call("win:control", action),
+    onState: (fn) => ipcRenderer.on("win-state", (_e, payload) => fn(payload)),
+  },
   hide: () => ipcRenderer.send("hide"),
   openExternal: (url) => ipcRenderer.send("open-external", url),
   onShown: (fn) => ipcRenderer.on("shown", fn),

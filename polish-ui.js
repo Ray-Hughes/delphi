@@ -303,6 +303,11 @@ function asDrawer(overlay, { kind = "sheet" } = {}) {
   const place = () => {
     const closer = sheet.querySelector('.icon-btn[title^="Close"], .icon-btn[aria-label^="Close"]');
     if (closer && closer.parentElement && grip.nextElementSibling !== closer) { grip.classList.add("icon-btn", "inline"); closer.before(grip); }
+    // A drawer reaches the top edge, so the window buttons ride in its header instead of being covered.
+    if (closer && closer.parentElement && !sheet.querySelector(".wc-in") && typeof chromeDrawerButtons === "function") {
+      const wc = chromeDrawerButtons();
+      if (wc) { closer.after(wc); sheet.classList.add("has-wc"); }
+    }
   };
   sheet.append(grip);
   place();

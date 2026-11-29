@@ -276,31 +276,26 @@ const darkNow = () =>
   settings.theme === "dark" || (settings.theme !== "light" && nativeTheme.shouldUseDarkColors);
 
 /**
- * Colours for the Windows window control overlay.
- *
- * These are the --pane-title (Paper's --chrome) and --ink-dim tokens from index.html. They have to be
- * repeated here because the buttons are drawn by Windows rather than by the page,
- * so a stylesheet cannot reach them, and a mismatch shows as a block of the wrong
- * colour in the corner of the title bar.
- */
-const overlay = () =>
-  darkNow()
-    ? { color: "#202124", symbolColor: "#a4a69d", height: 46 }
-    : { color: "#f3f0e8", symbolColor: "#4a525c", height: 46 };
-
-/**
  * Window chrome, which is the one place the two platforms cannot share a setting.
  *
  * macOS insets its traffic lights into the app's own bar and the page leaves room
- * for them. Windows has no such thing: a frameless window there has no minimise,
- * maximise or close at all, so the overlay puts the real system buttons on top of
- * our bar. A panel is frameless on both, because it is dismissed by clicking away.
+ * for them. Windows and Linux get no buttons from a frameless window, and the
+ * native overlay Windows offers is painted by the system above the page, where a
+ * drawer cannot cover it. So the page draws its own minimise, maximise and close
+ * (chrome-ui.js) and asks for them here, by win:control. That is what lets a
+ * drawer sit flush to the top of the window and carry the buttons itself. A panel
+ * is frameless on both, because it is dismissed by clicking away.
  */
 function chromeFor(panel) {
   if (isMac) return { frame: false, titleBarStyle: "hiddenInset" };
   if (panel) return { frame: false };
-  return { titleBarStyle: "hidden", titleBarOverlay: overlay() };
+  return { titleBarStyle: "hidden" };
 }
+
+const winState = () => ({
+  maximized: !!(win && !win.isDestroyed() && win.isMaximized()),
+  fullscreen: !!(win && !win.isDestroyed() && win.isFullScreen()),
+});
 
 function createWindow() {
   const { width, height } = screen.getPrimaryDisplay().workAreaSize;
@@ -341,8 +336,12 @@ function createWindow() {
       panelMode: panel,
       platform: process.platform,
       overlay: !isMac && !panel,
+      ...winState(),
     });
   });
+  for (const ev of ["maximize", "unmaximize", "enter-full-screen", "leave-full-screen"]) {
+    win.on(ev, () => { if (!win.isDestroyed()) win.webContents.send("win-state", winState()); });
+  }
 
   // Closing hides rather than quits in both modes, so the shortcut and the tray
   // can bring it back without a cold start.
@@ -645,7 +644,6 @@ function setTheme(choice) {
   refreshMenu();
   if (win && !win.isDestroyed()) {
     win.webContents.send("menu", { action: "theme", theme: choice });
-    if (!isMac && settings.panelMode !== true && win.setTitleBarOverlay) win.setTitleBarOverlay(overlay());
   }
 }
 
@@ -814,10 +812,6 @@ app.whenReady().then(() => {
     // The Windows taskbar changes with the system rather than with the app's own
     // preference, so the tray icon is swapped whatever the app is pinned to.
     if (!isMac && tray && !tray.isDestroyed()) tray.setImage(trayIcon());
-    if (settings.theme !== "system") return;
-    if (win && !win.isDestroyed() && !isMac && settings.panelMode !== true && win.setTitleBarOverlay) {
-      win.setTitleBarOverlay(overlay());
-    }
   });
 });
 
@@ -2232,6 +2226,17 @@ handle("stats", () => db.stats());
 // using, its id (the same one whoami and vesra doctor print, which is how a
 // person checks an agent is on this database), and a checkout database that
 // exists and is being ignored, so that can be said rather than discovered.
+// The page draws the window buttons, so it asks for what they do. "close" goes
+// through the window's own close handler, which hides rather than quits.
+handle("win:control", (action) => {
+  if (!win || win.isDestroyed()) return winState();
+  if (action === "minimize") win.minimize();
+  else if (action === "maximize") { if (win.isMaximized()) win.unmaximize(); else win.maximize(); }
+  else if (action === "close") win.close();
+  else if (action !== "state") throw new Error(`unknown window action: ${action}`);
+  return winState();
+});
+
 handle("app:dataInfo", () => {
   const id = db.identity();
   const ignored = paths.RESOLVED.checkoutDbIgnored;
@@ -2478,15 +2483,11 @@ handle("settings:set", (fields) => {
   saveSettings();
   if (fields.checkIntervalSeconds !== undefined) startScheduler();
   if (fields.jobConcurrency !== undefined || fields.jobHarnessLimits !== undefined) dispatcher.tick();
-  // The Appearance menu carries a radio mark, and the Windows control overlay is
-  // painted by the system rather than by the stylesheet. Both are stale the moment
-  // the theme is changed from inside the window instead of from the menu.
+  // The Appearance menu carries a radio mark, which is stale the moment the theme
+  // is changed from inside the window instead of from the menu.
   if (fields.theme !== undefined) {
     nativeTheme.themeSource = settings.theme;
     refreshMenu();
-    if (win && !win.isDestroyed() && !isMac && settings.panelMode !== true && win.setTitleBarOverlay) {
-      win.setTitleBarOverlay(overlay());
-    }
   }
   return settings;
 });

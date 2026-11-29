@@ -751,7 +751,7 @@ function navigate(next) {
   // The repaint is handed back so a caller can wait for it. The menu needs that:
   // the composer it wants to put the cursor in is created by the render and does
   // not exist in the document until this has finished.
-  return refresh();
+  return chromeTransition(() => refresh());
 }
 
 /**
@@ -1302,6 +1302,7 @@ function render() {
   renderMetrics();
   renderTabs();
   paintTitleLive();
+  paintChrome();
 
   // Replaced rather than emptied, so that a slow async view cannot paint into a
   // pane that has moved on. Several views await an IPC call before appending,
@@ -13235,6 +13236,7 @@ function renderSidebar() {
   sidebarSig = sig;
   const key = focusKey(document.activeElement);
   paintSidebar();
+  paintPlacesRail();
   if (key && key.scope === "side") restoreFocus(key);
 }
 
@@ -15130,4 +15132,6 @@ async function boot() {
 
 installShellKeys();
 installInspector();
+installChrome();
+installFlow();
 boot();
