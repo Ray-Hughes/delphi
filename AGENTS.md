@@ -8,7 +8,7 @@ For how to work on delphi itself, see `CLAUDE.md`.
 
 ## Tools
 
-`tools/list` offers 66 tools with every built-in extension on, as `delphi doctor` reports.
+`tools/list` offers 67 tools with every built-in extension on, as `delphi doctor` reports.
 A built-in that is switched off (see Extensions below) takes its tools out of the list, and
 a tool an installed extension adds is appended to it. Older names such as `lock_acquire`,
 `oracle_entities`, `sheet_promote` and `workbench_status` still answer a call but are no
@@ -18,6 +18,7 @@ first, third and fourth.
 | Tool | What it does |
 | --- | --- |
 | `list_projects` | Every project with open task counts. Call first to find a `project_id` |
+| `list_project_repos` | The folders attached to each project (repos, workspace folders, legacy path), primary first, `exists: false` for one that is gone. Optional `project` (id or key) |
 | `add_project` | Create a project when work fits none of the existing ones |
 | `list_tasks` | Tasks, optionally filtered by project or status. A `project_id` that does not exist is refused, not answered with an empty list |
 | `add_task` | Create a task |

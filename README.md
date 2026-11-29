@@ -641,13 +641,14 @@ tasks and findings as it goes rather than waiting to be asked.
 
 ### Available tools
 
-`tools/list` offers 66 tools with every built-in extension on (`delphi doctor` prints
+`tools/list` offers 67 tools with every built-in extension on (`delphi doctor` prints
 the same number). A disabled built-in's tools drop out of the list, and an installed
 extension's tools are added to it.
 
 | Tool | Purpose |
 | --- | --- |
 | `list_projects` | Projects with open task counts |
+| `list_project_repos` | The folders attached to each project (repos, workspace folders, legacy path), primary first, with whether each exists |
 | `add_project` | Create a project when work fits none of the existing ones |
 | `list_tasks` | Tasks, filtered by project or status. An unknown `project_id` is refused |
 | `add_task` | Create a task |

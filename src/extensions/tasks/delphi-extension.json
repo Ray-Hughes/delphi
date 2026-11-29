@@ -28,7 +28,7 @@
       { "name": "done", "description": "Mark a task done" }
     ],
     "mcpTools": [
-      "whoami", "list_projects", "add_project", "add_task", "get_task", "list_tasks", "update_task",
+      "whoami", "list_projects", "list_project_repos", "add_project", "add_task", "get_task", "list_tasks", "update_task",
       "add_note", "get_note", "add_comment", "search", "oracle_ask", "oracle_context", "flag_item",
       "list_flags", "propose_move", "lock", "timer_set", "sheet_append", "sheet_ask", "sheet_decide",
       "sheet_file", "sheet_get", "sheet_read", "sheet_resolve", "sheet_update", "list_scratchpads",

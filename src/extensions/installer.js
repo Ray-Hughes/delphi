@@ -50,8 +50,19 @@ class Installer {
 
   customRegistry() { return this.host.libraryUrl() !== state.DEFAULT_LIBRARY_URL; }
 
+  /** The registry, and remembers which URL answered: asset paths are relative to it. */
   async registry() {
-    return library.fetchRegistry(this.host.libraryUrl(), { fetchImpl: this.fetchImpl });
+    const url = this.host.libraryUrl();
+    try {
+      const registry = await library.fetchRegistry(url, { fetchImpl: this.fetchImpl });
+      this.registryUrl = url;
+      return registry;
+    } catch (error) {
+      if (url !== state.DEFAULT_LIBRARY_URL) throw error;
+      const registry = await library.fetchRegistry(state.LEGACY_LIBRARY_URL, { fetchImpl: this.fetchImpl }).catch(() => { throw error; });
+      this.registryUrl = state.LEGACY_LIBRARY_URL;
+      return registry;
+    }
   }
 
   /** The library's entries as this machine may see them (VA mode narrows them). */
@@ -107,7 +118,7 @@ class Installer {
       version = picked.version;
       expected = picked.release.sha256;
       registryDelphi = picked.release.delphi || null;
-      const where = library.assetLocation(entry, version, picked.release, this.host.libraryUrl());
+      const where = library.assetLocation(entry, version, picked.release, this.registryUrl || this.host.libraryUrl());
       buffer = await library.readBytes(where, { fetchImpl: this.fetchImpl });
       origin = "library";
     }

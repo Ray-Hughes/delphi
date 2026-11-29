@@ -26,6 +26,15 @@ export interface Context {
   };
   /** tasks:read to read, tasks:write to change. Arguments are the MCP tools' own. */
   tasks: { list(args?: object): Promise<Json>; get(args: object): Promise<Json>; create(args: object): Promise<Json>; update(args: object): Promise<Json> };
+  /**
+   * projects:read; the Tasks built-in is core, so it is always on. list is the MCP tool list_projects; repos is list_project_repos:
+   * per non-archived project, every folder attached to it (repos, workspace folders, the legacy project path), deduplicated by
+   * resolved path, primary first. A folder that is gone is listed with exists: false. There is no change event: poll.
+   */
+  projects: {
+    list(): Promise<Array<{ id: number; key: string; name: string; summary: string | null; status: string; open_tasks: number; notes: number }>>;
+    repos(args?: { project?: number | string }): Promise<Array<{ project_id: number; key: string; name: string; repos: Array<{ path: string; name: string; primary: boolean; source: "repo" | "workspace" | "project"; exists: boolean }> }>>;
+  };
   /** memory:read / memory:write; the Memory built-in must be on. footprints.list and verify need memory:read, record and walk memory:write; there is no forget. */
   memory: {
     remember(args: object): Promise<Json>; recall(args: object): Promise<Json>;
@@ -58,8 +67,17 @@ export interface Context {
   cli: { register(name: string, handler: (args: string[]) => Json | Promise<Json>): Promise<void> };
   mcp: { registerTool(name: string, spec: { description?: string; inputSchema?: object }, handler: (args: Json) => Json | Promise<Json>): Promise<void> };
   audit: { write(action: string, detail?: object): Promise<void> };
-  /** fetch only reaches hosts granted as net:<host>. */
-  network: { mode: "standard" | "va"; fetch(url: string, init?: object): Promise<{ status: number; ok: boolean; headers: Record<string, string>; text: string }> };
+  /**
+   * fetch and download only reach hosts granted as net:<host> (https, or http on loopback; checked on every redirect hop).
+   * fetch caps the body at 10 MB. download streams to <storageDir>/downloads/<name> (name defaults to the URL's last segment),
+   * stops at maxBytes (default 100 MB, never more than 512 MB; TOO_LARGE), and with sha256 discards the file on a mismatch
+   * (CHECKSUM_MISMATCH). Audited without the query string.
+   */
+  network: {
+    mode: "standard" | "va";
+    fetch(url: string, init?: object): Promise<{ status: number; ok: boolean; headers: Record<string, string>; text: string }>;
+    download(url: string, options?: { sha256?: string; maxBytes?: number; name?: string; timeoutMs?: number }): Promise<{ path: string; bytes: number; sha256: string }>;
+  };
 }
 
 export interface Extension {

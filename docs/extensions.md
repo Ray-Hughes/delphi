@@ -130,6 +130,7 @@ permissions the user granted, in the host, on every call. The types are in
 | `ctx.storage` | `get(key)`, `set(key, value)`, `delete(key)`, `keys()`, `dir`. Per extension, JSON values, in `<data>/extension-data/<id>/` |
 | `ctx.settings` | `get(key)`, `all()`, `onChange(fn)`. Values the user sets from the manifest's `settings` |
 | `ctx.tasks` | `list(args)`, `get(args)` need `tasks:read`; `create(args)`, `update(args)` need `tasks:write`. Arguments are those of the MCP tools `list_tasks`, `get_task`, `add_task`, `update_task` |
+| `ctx.projects` | `list()` and `repos({ project? })` need `projects:read`. `list()` is the MCP tool `list_projects`. `repos()` is `list_project_repos` (owned by the Tasks core extension, so it is always on and also an MCP tool): for each non-archived project (or the one named by id or key) `{ project_id, key, name, repos: [{ path, name, primary, source, exists }] }`. It is the union of the `repos` table (`source: "repo"`), the project's workspace folders (`"workspace"`) and the legacy `projects.path` (`"project"`), deduplicated by resolved absolute path (a symlink or, on Windows, a different case is the same repo), primary first. A folder that is gone is kept with `exists: false`. There is no change event: an extension that needs to notice a repo being attached or detached polls `repos()` (every few minutes is plenty) |
 | `ctx.memory` | `recall(args)` needs `memory:read`; `remember(args)` needs `memory:write`; the Memory built-in must be on. `footprints.list(args)` and `footprints.verify(args)` need `memory:read`; `footprints.record(args)` and `footprints.walk(args)` need `memory:write` (walking opens a trail, so it writes). Arguments are those of the MCP tools `footprint_list`, `footprint_verify`, `footprint_record`, `footprint_walk`. Each call is audited as `memory.footprint.<verb>`. `footprint_forget` is not offered: an extension cannot delete footprints |
 | `ctx.worktrees` | `list`, `create`, `remove` need `fs:workspace`; the Worktrees built-in must be on. With a `task_id` (or `taskId`) they use the Workbench tools (`workbench_list`, `workbench_start`, `workbench_finish`). Without one, `create` makes a throwaway detached checkout under the extension's storage, tied to no task. `repo` is a folder, or `owner/name` of a project Delphi knows (matched on its `origin` remote; otherwise `NOT_FOUND`). `ref: "pull/N/head"` (or `refs/pull/N/head`, or `pr: N`) fetches the pull request head; a `sha` alone is fetched and checked out. `sha` (or `expectSha`) guards against a head that moved (`STALE_HEAD`). `list({ checkouts: true })` lists them, and `remove({ path })` removes only a checkout the extension made, refusing (`WORKTREE_DIRTY`) when it holds changes or commits. Checkouts and removals are audited |
 | `ctx.agent` | `run({ prompt, system?, schema?, model?, cwd?, timeoutMs?, runId? })` runs one turn without tools and returns `{ text, data?, usage, attempts, harness }`; with a JSON `schema` the reply is validated and retried once (`INVALID_OUTPUT`). `cancel(runId)`, `status()`. Need `agent:session`. `startSession`, `resumeSession`, `stopSession` still throw `NOT_CONFIGURED` (long-lived sessions are not built) |
@@ -139,19 +140,29 @@ permissions the user granted, in the host, on every call. The types are in
 | `ctx.cli` | `register(name, handler(args))`; a returned string or JSON is printed |
 | `ctx.mcp` | `registerTool(name, { description, inputSchema }, handler(args))` |
 | `ctx.audit` | `write(action, detail)`; recorded only when the Audit built-in is on (always, in VA mode) |
-| `ctx.network` | `mode` (`"standard"` or `"va"`), `fetch(url, init)` to hosts the extension was granted as `net:<host>` only |
+| `ctx.network` | `mode` (`"standard"` or `"va"`), `fetch(url, init)` and `download(url, { sha256?, maxBytes?, name?, timeoutMs? })` to hosts the extension was granted as `net:<host>` only |
 
 Errors thrown by the host carry a `code`: `PERMISSION_DENIED`,
 `DEPENDENCY_DISABLED` (the built-in behind the service is off), `NOT_CONFIGURED`,
 `NOT_DECLARED`, `NOT_FOUND`. GitHub calls add `UNAUTHORIZED`, `FORBIDDEN`,
 `RATE_LIMITED` (with `resetAt`), `BAD_HOST`, `GRAPHQL_ERROR` and `GITHUB_ERROR`;
 agent runs add `INVALID_OUTPUT`, `TIMEOUT`, `CANCELLED`, `AGENT_FAILED` and
-`PROMPT_TOO_LARGE`; checkouts add `STALE_HEAD`, `WORKTREE_DIRTY` and `GIT_FAILED`.
+`PROMPT_TOO_LARGE`; checkouts add `STALE_HEAD`, `WORKTREE_DIRTY` and `GIT_FAILED`; downloads add
+`TOO_LARGE`, `CHECKSUM_MISMATCH` and `DOWNLOAD_FAILED`.
 
 `ctx.network.fetch`: https only (loopback may use http), allowlist checked on
 every redirect hop, 10 MB cap. `net:github` stands for every GitHub host in
 Settings, Integrations (the default host and the `hosts` list) plus
 `api.github.com`.
+
+`ctx.network.download(url, options)` is for files too big for `fetch`. It uses the
+same allowlist, https rule and redirect checks, streams the body to
+`<storage>/downloads/<name>` without holding it in memory, and returns
+`{ path, bytes, sha256 }`. `maxBytes` defaults to 100 MB and is capped at 512 MB;
+a larger `Content-Length` or a stream that passes the limit stops with
+`TOO_LARGE`. With `sha256` the file is kept only when its hash matches, otherwise
+it is deleted and the call throws `CHECKSUM_MISMATCH`. Each call is audited (host,
+path without the query, file name, bytes, hash, whether it was verified).
 
 ### GitHub client
 
@@ -193,6 +204,7 @@ audit entry holds counts and cost, never the prompt or the answer.
 | --- | --- |
 | `tasks:read` | Read your tasks |
 | `tasks:write` | Create and change your tasks |
+| `projects:read` | See your projects and the folders attached to them |
 | `memory:read` | Search Delphi memory |
 | `memory:write` | Save to Delphi memory |
 | `fs:workspace` | Create, list and remove git worktrees |
@@ -245,7 +257,7 @@ runs when it is on.
 
 The library is a static `registry.json` (see `delphi-extensions-seed/README.md`
 for the format and the publish-by-PR flow). The address is
-`https://ray-hughes.github.io/delphi-extensions/registry.json` unless
+`https://ray-hughes.github.io/vesra-extensions/registry.json` (the old `delphi-extensions` address is tried when it does not answer, and a stored copy of it follows the default) unless
 `DELPHI_LIBRARY_URL`, `delphi ext library <url>` or the `ext:setLibrary` IPC
 changes it. `file://` paths and loopback http work too.
 
@@ -373,6 +385,7 @@ or call and sends `notifications/tools/list_changed` when it changes.
 `ext_services_test.js` (ctx.github against a local mock server and a real git
 credential helper, ctx.agent against a fake agent binary, checkouts against a
 local git repo, the update rollback check),
+`ext_projects_test.js` (`ctx.projects` and `list_project_repos` on both SQLite routes, `ctx.network.download` against a local server),
 `ext_mcp_test.js`, `ext_frame_test.js` (the frame document, the bridge allowlist, the renderer wiring) and `ext_e2e_test.js` (all run in plain Node, no network; the
 registry is served from a local http server). The end to end test needs
 `../delphi-pr-review-seed` (or `DELPHI_PR_REVIEW_SEED`) and skips without it.
