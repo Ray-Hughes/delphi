@@ -2,11 +2,11 @@
 // hurting anything already there.
 //
 //   MCP registrations   a JSON file with a "servers" or "mcpServers" object. Only the
-//                       `delphi` entry is added or updated; every other key is kept,
+//                       `vesra` entry is added or updated; every other key is kept,
 //                       and the original is copied aside before the first change.
 //   Marked sections     a block between two comment markers in a Markdown file. Only
 //                       the text between the markers is ever replaced.
-//   Owned files         a file Delphi created whole (the curator agent), recognised
+//   Owned files         a file Vesra created whole (the curator agent), recognised
 //                       by its marker. A file of that name without the marker is
 //                       somebody else's and is left alone.
 //
@@ -19,10 +19,12 @@ const path = require("path");
 const { execFileSync } = require("child_process");
 
 const SECTION_VERSION = 2;
-const ENTRY_NAME = "delphi";
-const BEGIN_RE = /<!-- delphi:memory-bank:begin v(\d+) -->/g;
-const END_MARK = "<!-- delphi:memory-bank:end -->";
-const OWNED_RE = /<!-- delphi:memory-bank:agent v(\d+) -->/;
+const ENTRY_NAME = "vesra";
+// A section or file written by Delphi before 2.0 carries the old marker; it is found and rewritten in place.
+const BEGIN_RE = /<!-- (?:vesra|delphi):memory-bank:begin v(\d+) -->/g; // legacy: delphi, remove in 2.2
+const END_MARK = "<!-- vesra:memory-bank:end -->";
+const END_RE = /<!-- (?:vesra|delphi):memory-bank:end -->/g; // legacy: delphi, remove in 2.2
+const OWNED_RE = /<!-- (?:vesra|delphi):memory-bank:agent v(\d+) -->/; // legacy: delphi, remove in 2.2
 const CONNECTORS_DIR = path.resolve(__dirname, "..", "connectors");
 
 function gitTop(dir) {
@@ -61,8 +63,9 @@ function resolveContext(o = {}) {
   const localAppData = o.localAppData || fromEnv("LOCALAPPDATA") || path.join(home, "AppData", "Local");
   const cwd = path.resolve(o.cwd || process.cwd());
   const dataDir = o.dataDir || require("../agent/locate").resolve({ env: pinned ? {} : env }).dataDir;
+  const copilotHome = o.copilotHome || fromEnv("COPILOT_HOME") || path.join(home, ".copilot");
   return {
-    env, platform, home, appData, localAppData, cwd, dataDir,
+    env, platform, home, appData, localAppData, copilotHome, cwd, dataDir,
     repo: "repo" in o ? o.repo : gitTop(cwd),
     nodePath: o.nodePath || null,
     serverPath: o.serverPath || null,
@@ -74,11 +77,11 @@ function resolveContext(o = {}) {
 const vscodeUserDir = (ctx) => path.join(ctx.appData, "Code", "User");
 
 function installedServers(ctx) {
-  if (ctx.platform === "win32") return [path.join(ctx.localAppData, "Programs", "Delphi", "resources", "agent", "mcp_server.js")];
+  if (ctx.platform === "win32") return [path.join(ctx.localAppData, "Programs", "Vesra", "resources", "agent", "mcp_server.js")];
   if (ctx.platform === "darwin") {
-    return ["/Applications/Delphi.app/Contents/Resources/agent/mcp_server.js", path.join(ctx.home, "Applications", "Delphi.app", "Contents", "Resources", "agent", "mcp_server.js")];
+    return ["/Applications/Vesra.app/Contents/Resources/agent/mcp_server.js", path.join(ctx.home, "Applications", "Vesra.app", "Contents", "Resources", "agent", "mcp_server.js")];
   }
-  return [path.join(ctx.home, ".local", "share", "delphi", "resources", "agent", "mcp_server.js")];
+  return [path.join(ctx.home, ".local", "share", "vesra", "resources", "agent", "mcp_server.js")];
 }
 
 /** The installed copy when there is one, because that is what keeps working after the checkout moves. */
@@ -92,12 +95,12 @@ function resolveNode(ctx) {
   if (ctx.nodePath) return { command: ctx.nodePath, env: {} };
   const onPath = findOnPath("node", ctx.env);
   if (onPath) return { command: onPath, env: {} };
-  const packagedExe = ctx.platform === "win32" ? path.join(ctx.localAppData, "Programs", "Delphi", "Delphi.exe") : null;
+  const packagedExe = ctx.platform === "win32" ? path.join(ctx.localAppData, "Programs", "Vesra", "Vesra.exe") : null;
   if (packagedExe && fs.existsSync(packagedExe)) return { command: packagedExe, env: { ELECTRON_RUN_AS_NODE: "1" } };
   return { command: process.execPath, env: process.versions.electron ? { ELECTRON_RUN_AS_NODE: "1" } : {} };
 }
 
-/** The `delphi` entry as an editor launches it: a Node and the server, nothing resolved later. */
+/** The `vesra` entry as an editor launches it: a Node and the server, nothing resolved later. */
 function serverEntry(ctx, { actor, memoryDir }) {
   const server = resolveServer(ctx);
   const node = resolveNode(ctx);
@@ -105,12 +108,12 @@ function serverEntry(ctx, { actor, memoryDir }) {
     type: "stdio",
     command: node.command,
     args: [server.path],
-    env: { DELPHI_ACTOR: actor, ...node.env, ...(memoryDir ? { DELPHI_MEMORY_DIR: memoryDir } : {}) },
+    env: { VESRA_ACTOR: actor, ...node.env, ...(memoryDir ? { VESRA_MEMORY_DIR: memoryDir } : {}) },
   };
 }
 
-// Variables Delphi sets on its own entry; anything else a person added is theirs.
-const OWNED_ENV = ["DELPHI_ACTOR", "DELPHI_MEMORY_DIR", "ELECTRON_RUN_AS_NODE"];
+// Variables Vesra sets on its own entry; anything else a person added is theirs.
+const OWNED_ENV = ["VESRA_ACTOR", "VESRA_MEMORY_DIR", "ELECTRON_RUN_AS_NODE"];
 
 // --- JSON with comments ----------------------------------------------------------
 
@@ -160,8 +163,8 @@ function readJson(file) {
 
 function backup(file, ctx) {
   const stamp = ctx.now().toISOString().replace(/[-:]/g, "").replace(/\..*$/, "");
-  let target = `${file}.delphi-backup-${stamp}`;
-  for (let n = 2; fs.existsSync(target); n++) target = `${file}.delphi-backup-${stamp}-${n}`;
+  let target = `${file}.vesra-backup-${stamp}`;
+  for (let n = 2; fs.existsSync(target); n++) target = `${file}.vesra-backup-${stamp}-${n}`;
   fs.copyFileSync(file, target);
   return target;
 }
@@ -176,7 +179,7 @@ function writeText(file, text, ctx) {
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
-/** What is registered under `delphi` in a file, and whether it is the entry setup would write. */
+/** What is registered under `vesra` in a file, and whether it is the entry setup would write. */
 function inspectEntry(file, key, wanted) {
   const read = readJson(file);
   if (read.error) return { state: "unreadable", file, error: read.error };
@@ -197,7 +200,7 @@ function inspectEntry(file, key, wanted) {
   return problems.length ? { state: "outdated", file, problems, entry } : { state: "ok", file, entry };
 }
 
-/** Adds or updates the delphi entry in `file`, keeping everything else. */
+/** Adds or updates the vesra entry in `file`, keeping everything else. */
 function mergeEntry(file, key, wanted, ctx, { dryRun = false } = {}) {
   const read = readJson(file);
   if (read.error) return { action: "refused", file, reason: `${file} ${read.error}; it was not changed` };
@@ -223,15 +226,15 @@ const eolOf = (text) => ((text.match(/\r\n/g) || []).length > (text.match(/(?<!\
 const norm = (text) => text.replace(/\r\n/g, "\n");
 
 function renderSection(body) {
-  return `<!-- delphi:memory-bank:begin v${SECTION_VERSION} -->\n${norm(body).trim()}\n${END_MARK}`;
+  return `<!-- vesra:memory-bank:begin v${SECTION_VERSION} -->\n${norm(body).trim()}\n${END_MARK}`;
 }
 
 function findSection(text) {
   const begins = [...text.matchAll(BEGIN_RE)];
-  const ends = [...text.matchAll(new RegExp(END_MARK, "g"))];
+  const ends = [...text.matchAll(END_RE)];
   if (!begins.length && !ends.length) return { found: false };
   if (begins.length !== 1 || ends.length !== 1 || ends[0].index < begins[0].index) return { found: true, damaged: true };
-  return { found: true, start: begins[0].index, end: ends[0].index + END_MARK.length, version: Number(begins[0][1]) };
+  return { found: true, start: begins[0].index, end: ends[0].index + ends[0][0].length, version: Number(begins[0][1]) };
 }
 
 function sectionState(file, body) {
@@ -240,8 +243,8 @@ function sectionState(file, body) {
     return error.code === "ENOENT" ? { state: "missing", file, reason: "the file does not exist yet" } : { state: "unreadable", file, error: error.message };
   }
   const at = findSection(norm(text));
-  if (!at.found) return { state: "missing", file, reason: "no Delphi section" };
-  if (at.damaged) return { state: "damaged", file, reason: "the Delphi markers are unpaired or repeated" };
+  if (!at.found) return { state: "missing", file, reason: "no Vesra section" };
+  if (at.damaged) return { state: "damaged", file, reason: "the Vesra markers are unpaired or repeated" };
   const current = norm(text).slice(at.start, at.end) === renderSection(body);
   if (current) return { state: "current", file, version: at.version };
   return { state: "outdated", file, version: at.version, reason: at.version < SECTION_VERSION ? `section is version ${at.version}, current is ${SECTION_VERSION}` : "section text differs from what setup would write" };
@@ -275,7 +278,7 @@ function ownedState(file, content) {
   try { text = fs.readFileSync(file, "utf8"); } catch (error) {
     return error.code === "ENOENT" ? { state: "missing", file, reason: "the file does not exist yet" } : { state: "unreadable", file, error: error.message };
   }
-  if (!OWNED_RE.test(text)) return { state: "foreign", file, reason: "a file with this name exists that Delphi did not write" };
+  if (!OWNED_RE.test(text)) return { state: "foreign", file, reason: "a file with this name exists that Vesra did not write" };
   return norm(text) === norm(content) ? { state: "current", file } : { state: "outdated", file, reason: "the curator agent text is out of date" };
 }
 
@@ -305,7 +308,7 @@ function loadConnectors(dir = CONNECTORS_DIR) {
 }
 
 function expand(template, ctx, extra = {}) {
-  const vars = { home: ctx.home, appdata: ctx.appData, vscodeUser: vscodeUserDir(ctx), repo: ctx.repo, ...extra };
+  const vars = { home: ctx.home, appdata: ctx.appData, vscodeUser: vscodeUserDir(ctx), copilotHome: ctx.copilotHome, repo: ctx.repo, ...extra };
   let missing = false;
   const text = String(template).replace(/\{(\w+)\}/g, (m, name) => {
     if (vars[name] === null || vars[name] === undefined) { missing = true; return m; }
