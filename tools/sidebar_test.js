@@ -33,6 +33,10 @@ for (const real of [path.join(os.homedir(), "va", "vesra", "vesra.db"),
 // No vault: its default folder is outside the temp directory.
 fs.writeFileSync(path.join(dir, "settings.json"), JSON.stringify({ vaultEnabled: false }));
 
+// If whatever launched this goes away, writing to the dead pipe must not raise
+// Electron's "JavaScript error in the main process" dialog.
+for (const stream of [process.stdout, process.stderr]) stream.on("error", () => {});
+
 let failures = 0;
 let checks = 0;
 function check(what, got, want) {
