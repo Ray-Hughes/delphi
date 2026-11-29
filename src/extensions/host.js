@@ -214,6 +214,7 @@ class ExtensionHost extends EventEmitter {
         contributes: m ? m.contributes : null,
         settings: m ? m.contributes.settings.map((s) => ({ ...s, value: this.settingsOf(rec.id)[s.key] })) : [],
         previousVersion: entry.previousVersion || null,
+        sha256: entry.sha256 || null,
         autoDisabled: entry.autoDisabled || null,
         source: entry.source || (rec.kind === "builtin" ? "builtin" : null),
       });

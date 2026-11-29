@@ -89,5 +89,16 @@ check("page transitions and skeletons stand down for reduced motion",
   /prefers-reduced-motion: reduce\) \{\s*\.page-in/.test(html) && /\.skel-page \{ animation: none/.test(html));
 check("Runs and Memory show a skeleton while they load", /plSkeleton\("runs"\)/.test(app) && /plSkeleton\("memory"\)/.test(app));
 
+// Extension cards are one fixed size so the grid has no holes; everything that
+// used to expand inline lives in the See more dialog, which scrolls inside itself.
+const exui = fs.readFileSync(path.join(ROOT, "extensions-ui.js"), "utf8");
+check("extension cards are a fixed row height in an auto grid", /\.ex-grid \{[^}]*grid-auto-rows:\s*\d+px/.test(html) && /\.ex-grid \{[^}]*auto-fit/.test(html));
+check("a card description is clamped to two lines", /\.ex-desc \{[^}]*-webkit-line-clamp:\s*2/.test(html));
+check("card parts do not shrink into each other", /\.ex-card > \* \{ flex: none/.test(html));
+check("the See more dialog caps its height and scrolls its body", /\.ask\.ex-detail \{[^}]*max-height:\s*100%/.test(html) && /\.ex-d-body \{[^}]*overflow-y:\s*auto/.test(html));
+check("both kinds of card open the dialog", /exMoreButton\(r\.id, \(\) => exDetails\(r\)\)/.test(exui) && /exMoreButton\(e\.id, \(\) => exLibraryDetails\(e\)\)/.test(exui));
+check("the dialog traps Tab", /function exTrap/.test(exui) && /onKey: \(e\) => exTrap\(e, modal\.box\)/.test(exui));
+check("nothing expands inside an extension card any more", !/card\.insertBefore\(exSettings/.test(exui) && !/function exLogs\(/.test(exui) && !/className: "ex-perms"/.test(exui));
+
 console.log(`${checks - failures}/${checks} checks passed`);
 process.exit(failures ? 1 : 0);

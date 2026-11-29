@@ -182,41 +182,166 @@ async function exToggle(r, want, options = {}) {
 function exCard(r) {
   const [word, tone] = EXT_STATUS[r.status] || [r.status, ""];
   const card = el("article", { className: "ex-card" + (r.enabled ? " on" : "") });
-  const perms = (r.permissions || []).map((p) => el("span", { className: "ex-perm" + ((r.granted || []).includes(p) ? " granted" : ""), textContent: p }));
   put(card,
     el("header", {},
       el("div", { className: "ex-title" }, el("h3", { textContent: r.name }), el("span", { className: "mc-hint", textContent: `v${r.version}${r.author ? ` by ${r.author}` : ""}` })),
       exSwitch(r)),
     el("p", { className: "ex-desc", textContent: r.description || "No description." }),
     el("div", { className: "ex-chips" }, mcChip(word, tone), mcChip(r.kind === "builtin" ? "Built in" : "Installed", ""), r.core ? mcChip("Core", "") : null, r.autoDisabled ? mcChip("Turned off after crashes", "bad") : null),
-    r.reason && r.status !== "active" && r.status !== "enabled" ? el("div", { className: "ex-reason", textContent: r.reason }) : null,
-    perms.length ? el("div", { className: "ex-perms" }, el("span", { className: "mc-hint", textContent: "Can:" }), ...perms) : el("div", { className: "mc-hint", textContent: "Asks for no permissions." }));
-  const acts = el("div", { className: "mc-actions" });
-  const views = r.kind === "builtin" ? [] : exViewList().filter((v) => v.extension === r.id);
-  for (const v of views) {
-    const open = el("button", { className: "btn sm primary", type: "button", textContent: views.length > 1 ? `Open ${v.title || v.id}` : "Open" });
-    open.onclick = () => navigate({ projectId: null, view: `ext:${v.id}`, query: "" });
-    acts.append(open);
-  }
-  const logs = el("button", { className: "btn sm", type: "button", textContent: "Logs" });
-  logs.onclick = () => exLogs(r);
-  acts.append(logs);
-  if ((r.settings || []).length) card.insertBefore(exSettings(r), null);
-  if (r.kind !== "builtin") {
-    const up = el("button", { className: "btn sm", type: "button", textContent: "Check for update" });
-    up.onclick = () => exUpdate(r);
-    acts.append(up);
-    if (r.previousVersion) {
-      const rb = el("button", { className: "btn sm", type: "button", textContent: `Roll back to ${r.previousVersion}` });
-      rb.onclick = async () => { if (await mcConfirm({ title: `Roll ${r.name} back?`, message: `Return to version ${r.previousVersion}.`, confirm: "Roll back" })) { await mcSafe(() => EXT().rollback(r.id)); exReload(); } };
-      acts.append(rb);
-    }
-    const rm = el("button", { className: "btn sm danger", type: "button", textContent: "Remove" });
-    rm.onclick = () => exRemove(r);
-    acts.append(rm);
-  }
-  card.append(acts);
+    el("div", { className: "ex-permline mc-hint", textContent: exPermSummary((r.permissions || []).length) }),
+    el("div", { className: "ex-foot" }, exMoreButton(r.id, () => exDetails(r))));
   return card;
+}
+
+const exPermSummary = (n) => (n ? `${n} permission${n === 1 ? "" : "s"}` : "Asks for no permissions");
+
+// The sentences the host shows at install (src/extensions/permissions.js), for
+// packages already installed, whose rows carry the permission names only.
+const EXT_PERMS = {
+  "tasks:read": "Read your tasks", "tasks:write": "Create and change your tasks", "projects:read": "See your projects and the folders attached to them",
+  "memory:read": "Search Delphi memory", "memory:write": "Save to Delphi memory", "fs:workspace": "Create, list and remove git worktrees",
+  "agent:session": "Start and resume agent sessions", "github:read": "Read from GitHub", "github:review": "Comment on and submit reviews on GitHub",
+};
+
+function exPermWords(p) {
+  if (EXT_PERMS[p]) return EXT_PERMS[p];
+  if (p === "net:github") return "Talk to the configured GitHub host";
+  return p.startsWith("net:") ? `Make network requests to ${p.slice(4)}` : p;
+}
+
+function exMoreButton(id, open) {
+  const b = el("button", { className: "btn sm", type: "button", textContent: "See more" });
+  b.dataset.exMore = id;
+  b.setAttribute("aria-haspopup", "dialog");
+  b.onclick = open;
+  return b;
+}
+
+/** Keeps Tab inside the dialog: openModal handles Escape and the scrim but not focus. */
+function exTrap(event, box) {
+  if (event.key !== "Tab") return;
+  const found = [...box.querySelectorAll('button, a[href], input, select, textarea, [tabindex="0"]')].filter((n) => !n.disabled && n.offsetParent !== null);
+  if (!found.length) return;
+  const first = found[0];
+  const last = found[found.length - 1];
+  const at = document.activeElement;
+  if (!box.contains(at)) { event.preventDefault(); first.focus(); }
+  else if (event.shiftKey && at === first) { event.preventDefault(); last.focus(); }
+  else if (!event.shiftKey && at === last) { event.preventDefault(); first.focus(); }
+}
+
+/** The modal both kinds of card open: a header, a body that scrolls inside itself, and a footer of actions. */
+function exDialog({ id, title, sub, chips }) {
+  const modal = openModal({ className: "ex-detail", label: title, onKey: (e) => exTrap(e, modal.box) });
+  const x = el("button", { className: "btn sm", type: "button", textContent: "Close" });
+  x.onclick = () => modal.finish(null);
+  const body = el("div", { className: "ex-d-body" });
+  const foot = el("div", { className: "ex-d-foot" });
+  modal.box.append(
+    el("header", { className: "ex-d-head" }, el("div", { className: "ex-d-title" }, el("h3", { textContent: title }), sub ? el("div", { className: "mc-hint", textContent: sub }) : null, chips && chips.length ? el("div", { className: "ex-chips" }, ...chips) : null), x),
+    body, foot);
+  // Whatever repainted the page behind the dialog replaced the button focus would go back to.
+  modal.promise.then(() => {
+    const again = document.querySelector(`[data-ex-more="${CSS.escape(id)}"]`);
+    if (again && (!document.activeElement || document.activeElement === document.body)) again.focus({ preventScroll: true });
+  });
+  x.focus();
+  return { ...modal, body, foot };
+}
+
+const exSection = (title, ...kids) => el("section", { className: "ex-sec" }, el("h4", { textContent: title }), ...kids);
+
+function exLink(url) {
+  if (!/^https?:\/\//i.test(String(url || ""))) return el("code", { textContent: String(url || "") });
+  const a = el("a", { href: url, textContent: url, className: "ex-link" });
+  a.onclick = (e) => { e.preventDefault(); window.delphi.openExternal(url); };
+  return a;
+}
+
+function exPermList(items) {
+  const list = el("ul", { className: "ex-plist" });
+  for (const p of items) list.append(el("li", {}, el("code", { textContent: p.permission }), el("span", { textContent: p.description }), p.chip || null));
+  return list;
+}
+
+const exSourceRows = (rows) => el("dl", { className: "ex-facts" }, ...rows.flatMap(([k, v]) => [el("dt", { textContent: k }), el("dd", {}, v)]));
+
+/** Everything the card leaves out, for an installed or built-in extension. */
+function exDetails(r) {
+  const [word, tone] = EXT_STATUS[r.status] || [r.status, ""];
+  const d = exDialog({
+    id: r.id, title: r.name, sub: `v${r.version}${r.author ? ` by ${r.author}` : ""}`,
+    chips: [mcChip(word, tone), mcChip(r.kind === "builtin" ? "Built in" : "Installed", ""), r.core ? mcChip("Core", "") : null, r.autoDisabled ? mcChip("Turned off after crashes", "bad") : null],
+  });
+  d.body.append(el("p", { className: "ex-d-desc", textContent: r.description || "No description." }));
+  if (r.reason && r.status !== "active" && r.status !== "enabled") d.body.append(el("div", { className: "ex-reason", textContent: r.reason }));
+  const perms = r.permissions || [];
+  d.body.append(exSection(perms.length ? "Permissions" : "Permissions: none", perms.length
+    ? exPermList(perms.map((p) => ({ permission: p, description: exPermWords(p), chip: (r.granted || []).includes(p) ? mcChip("Allowed", "ok") : mcChip("Not allowed", "warn") })))
+    : el("p", { className: "mc-hint", textContent: "It asks for no permissions." })));
+  if ((r.requires || []).length) d.body.append(exSection("Requires", el("div", { className: "ex-chips" }, ...r.requires.map((id) => mcChip(id, "")))));
+  if ((r.settings || []).length) d.body.append(exSettings(r));
+  if (r.kind !== "builtin") {
+    const rows = [];
+    if (r.repo) rows.push(["Source", exLink(r.repo)]);
+    if (r.sha256) rows.push(["Checksum", el("code", { className: "ex-sha256", textContent: r.sha256 })]);
+    if (r.source && r.source !== "builtin") rows.push(["Installed from", el("span", { textContent: String(r.source) })]);
+    if (rows.length) d.body.append(exSection("Package", exSourceRows(rows)));
+  }
+  const pre = el("pre", { className: "ex-log", tabIndex: 0, textContent: "Loading..." });
+  d.body.append(exSection("Log", pre));
+  exLogInto(pre, r);
+  const act = (label, cls, run) => {
+    const b = el("button", { className: `btn sm ${cls}`.trim(), type: "button", textContent: label });
+    b.onclick = run;
+    d.foot.append(b);
+  };
+  if (r.kind !== "builtin") {
+    for (const v of exViewList().filter((x) => x.extension === r.id)) {
+      act(exViewList().filter((x) => x.extension === r.id).length > 1 ? `Open ${v.title || v.id}` : "Open", "primary", () => { d.finish(null); navigate({ projectId: null, view: `ext:${v.id}`, query: "" }); });
+    }
+    act("Check for update", "", async () => { if (await exUpdate(r)) d.finish(null); });
+    if (r.previousVersion) {
+      act(`Roll back to ${r.previousVersion}`, "", async () => {
+        if (await mcConfirm({ title: `Roll ${r.name} back?`, message: `Return to version ${r.previousVersion}.`, confirm: "Roll back" })) { d.finish(null); await mcSafe(() => EXT().rollback(r.id)); exReload(); }
+      });
+    }
+    act("Remove", "danger", async () => { if (await exRemove(r)) d.finish(null); });
+  }
+  if (!d.foot.children.length) d.foot.remove();
+}
+
+/** A library entry: what is known up front, then what the package itself says once it has been fetched and checked. */
+async function exLibraryDetails(e) {
+  const d = exDialog({
+    id: e.id, title: e.name, sub: `${e.latest ? `v${e.latest}` : ""}${e.author ? ` by ${e.author}` : ""}`,
+    chips: [e.vaApproved ? mcChip("VA approved", "ok") : null, e.updateAvailable ? mcChip("Update available", "warn") : null, e.installed && !e.updateAvailable ? mcChip("Installed", "") : null],
+  });
+  d.body.append(el("p", { className: "ex-d-desc", textContent: e.description || "No description." }));
+  const facts = [["Compatibility", el("span", { textContent: e.delphi ? `Delphi ${e.delphi}` : "Not stated" })]];
+  if (e.repo) facts.push(["Source", exLink(e.repo)]);
+  d.body.append(exSection("Package", exSourceRows(facts)));
+  const slot = el("div", { className: "ex-sec-slot" }, el("p", { className: "mc-hint", textContent: "Checking the package for what it asks for..." }));
+  d.body.append(slot);
+  const install = el("button", { className: "btn sm " + (e.installed && !e.updateAvailable ? "" : "primary"), type: "button", textContent: e.updateAvailable ? "Update" : e.installed ? "Installed" : "Install" });
+  install.disabled = e.installed && !e.updateAvailable;
+  install.onclick = () => { d.finish(null); if (e.installed) exUpdate({ id: e.id, name: e.name }); else exReview({ id: e.id }); };
+  d.foot.append(install);
+  let plan = null;
+  // The plan is how a library entry's permissions are known: they live in the package, not the registry.
+  d.promise.then(() => { if (plan) EXT().cancel(plan.token).catch(() => {}); });
+  try { plan = await EXT().plan({ id: e.id }); } catch (error) {
+    slot.textContent = "";
+    slot.append(el("div", { className: "ex-reason", textContent: `Could not read the package: ${String(error && error.message || error)}` }));
+    return;
+  }
+  if (!slot.isConnected) { EXT().cancel(plan.token).catch(() => {}); plan = null; return; }
+  const perms = plan.permissions || [];
+  slot.textContent = "";
+  slot.append(
+    exSection(perms.length ? "Permissions it will ask for" : "Permissions: none", perms.length ? exPermList(perms) : el("p", { className: "mc-hint", textContent: "It asks for no permissions." })),
+    ...((plan.requires || []).length ? [exSection("Requires", el("div", { className: "ex-chips" }, ...plan.requires.map((id) => mcChip(id, (plan.missingRequires || []).includes(id) ? "warn" : ""))), (plan.missingRequires || []).length ? el("p", { className: "mc-hint", textContent: `${plan.missingRequires.join(", ")} would need to be turned on too.` }) : null)] : []),
+    exSection("Checksum", el("div", { className: "ex-sha" }, mcChip(plan.checksumVerified ? "Verified" : "Not verified", plan.checksumVerified ? "ok" : "warn"), el("code", { className: "ex-sha256", textContent: plan.sha256 || "" }))));
 }
 
 async function exUpdate(r) {
@@ -227,29 +352,28 @@ async function exUpdate(r) {
     if (!await mcConfirm({ title: `${r.name} wants more access`, message: String(error.message), confirm: "Allow and update" })) return;
     out = await mcSafe(() => EXT().update(r.id, true));
   }
-  if (!out) return;
+  if (!out) return false;
   notify(out.upToDate ? `${r.name} is up to date.` : `${r.name} updated to ${out.version}.`);
   exReload();
+  return !out.upToDate;
 }
 
 async function exRemove(r) {
   const keep = el("label", { className: "ex-keep" }, el("input", { type: "checkbox" }), el("span", { textContent: "Keep its data (settings, storage, log)" }));
   const ok = await mcConfirm({ title: `Remove ${r.name}?`, message: "Its code is deleted and its tools and commands go away.", confirm: "Remove", danger: true, detail: keep });
-  if (!ok) return;
+  if (!ok) return false;
   const keepData = keep.querySelector("input").checked;
   try { await EXT().remove(r.id, { keepData }); } catch (error) {
-    if (!/cascade|depend|require/i.test(String(error && error.message))) return notifyError(error);
-    if (!await mcConfirm({ title: "Other extensions need it", message: String(error.message), confirm: "Remove all", danger: true })) return;
+    if (!/cascade|depend|require/i.test(String(error && error.message))) { notifyError(error); return false; }
+    if (!await mcConfirm({ title: "Other extensions need it", message: String(error.message), confirm: "Remove all", danger: true })) return false;
     await mcSafe(() => EXT().remove(r.id, { keepData, cascade: true }));
   }
   notify(`${r.name} removed.`);
   exReload();
+  return true;
 }
 
-async function exLogs(r) {
-  const d = mcDrawer(`${r.name} log`, "The tail of extension.log");
-  const pre = el("pre", { className: "ex-log", textContent: "Loading..." });
-  d.body.append(pre);
+async function exLogInto(pre, r) {
   try {
     const text = await EXT().logs(r.id);
     pre.textContent = (typeof text === "string" ? text : (text && text.text) || "").trim() || "Nothing logged yet.";
@@ -317,10 +441,13 @@ function exLibrary(body) {
     const btn = el("button", { className: "btn sm " + (e.installed ? "" : "primary"), type: "button", textContent: e.updateAvailable ? "Update" : e.installed ? "Installed" : "Install" });
     btn.disabled = e.installed && !e.updateAvailable;
     btn.onclick = () => (e.installed ? exUpdate({ id: e.id, name: e.name }) : exReview({ id: e.id }));
+    const more = exMoreButton(e.id, () => exLibraryDetails(e));
     card.append(
-      el("header", {}, el("div", { className: "ex-title" }, el("h3", { textContent: e.name }), el("span", { className: "mc-hint", textContent: `${e.latest ? `v${e.latest}` : ""}${e.author ? ` by ${e.author}` : ""}` })), btn),
+      el("header", {}, el("div", { className: "ex-title" }, el("h3", { textContent: e.name }), el("span", { className: "mc-hint", textContent: `${e.latest ? `v${e.latest}` : ""}${e.author ? ` by ${e.author}` : ""}` }))),
       el("p", { className: "ex-desc", textContent: e.description || "" }),
-      el("div", { className: "ex-chips" }, e.vaApproved ? mcChip("VA approved", "ok") : null, e.updateAvailable ? mcChip("Update available", "warn") : null, e.delphi ? mcChip(`Delphi ${e.delphi}`, "") : null));
+      el("div", { className: "ex-chips" }, e.vaApproved ? mcChip("VA approved", "ok") : null, e.updateAvailable ? mcChip("Update available", "warn") : null, e.delphi ? mcChip(`Delphi ${e.delphi}`, "") : null),
+      el("div", { className: "ex-permline mc-hint", textContent: "Permissions are listed under See more" }),
+      el("div", { className: "ex-foot" }, btn, more));
     grid.append(card);
   }
   body.append(grid);
