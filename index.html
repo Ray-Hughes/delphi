@@ -3906,6 +3906,7 @@
   .ex-lede { margin: 0; color: var(--ink-dim); max-width: 70ch; }
   .ex-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: var(--s4); align-items: start; }
   .ex-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); padding: var(--s4); display: flex; flex-direction: column; gap: var(--s3); transition: border-color 160ms ease, transform 160ms ease; }
+  .ex-card { min-width: 0; overflow-wrap: anywhere; }
   .ex-card:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
   .ex-card.on { border-left: 3px solid var(--accent); }
   .ex-card header { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s3); }
