@@ -27,19 +27,20 @@
 //                                    API. On Linux this needs a display, so it is
 //                                    wrapped in xvfb-run when there is none.
 //
-// Every child gets its own temp directory with DELPHI_DATA_DIR and DELPHI_DB
-// pointing inside it, and the Delphi variables an agent session carries are
-// removed first. An agent running `npm test` from a harness tab has DELPHI_DB set
+// Every child gets its own temp directory with VESRA_DATA_DIR and VESRA_DB
+// pointing inside it, and the Vesra variables an agent session carries are
+// removed first. An agent running `npm test` from a harness tab has VESRA_DB set
 // to the real database, and a test that forgot to set its own would otherwise
 // write there. Tests still set their own; this is the floor under that.
 
+const { env: getEnv } = require("../env");
 const { spawnSync } = require("child_process");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
 
 const ROOT = path.resolve(__dirname, "..");
-const TIMEOUT_MS = Number(process.env.DELPHI_TEST_TIMEOUT_MS) || 5 * 60 * 1000;
+const TIMEOUT_MS = Number(getEnv("TEST_TIMEOUT_MS")) || 5 * 60 * 1000;
 
 // Files the runner must never execute however they are named. Empty today; here
 // so excluding something is a visible decision rather than a renamed file.
@@ -48,8 +49,9 @@ const EXCLUDE = new Set([]);
 // Variables that point a process at a particular database, session or Workbench.
 // Inherited from an agent's environment they would aim a test at real work.
 const SCRUB = [
-  "DELPHI_DB", "DELPHI_DATA_DIR", "DELPHI_ACTOR", "DELPHI_SESSION", "DELPHI_PROJECT",
-  "DELPHI_WORKBENCH", "DELPHI_WORKBENCH_DIR", "DELPHI_CLIENT", "DELPHI_AUTHOR_TYPE", "DELPHI_DB_ID",
+  ...["DB", "DATA_DIR", "HOME", "ACTOR", "SESSION", "PROJECT", "WORKBENCH", "WORKBENCH_DIR", "CLIENT", "AUTHOR_TYPE", "DB_ID"]
+    // legacy: delphi, remove in 2.2 (the old prefix is read as a fallback, so it is scrubbed too)
+    .flatMap((n) => [`VESRA_${n}`, `DELPHI_${n}`]),
   "ELECTRON_RUN_AS_NODE",
 ];
 
@@ -86,7 +88,7 @@ function electronBinary() {
 // read as a failing guard rather than a missing interpreter.
 function findPython() {
   const candidates = [
-    process.env.DELPHI_PYTHON,
+    getEnv("PYTHON"),
     "/usr/bin/python3", "/opt/homebrew/bin/python3", "/usr/local/bin/python3",
     "python3", "python",
   ].filter(Boolean);
@@ -106,7 +108,7 @@ function plan(file, env) {
   const full = path.join(ROOT, file);
   if (file.endsWith(".py")) {
     const python = findPython();
-    return python ? { argv: [python, full] } : { skip: "no working python3 found (set DELPHI_PYTHON)" };
+    return python ? { argv: [python, full] } : { skip: "no working python3 found (set VESRA_PYTHON)" };
   }
   const runtime = declaredRuntime(file);
   if (runtime === "node") return { argv: [process.execPath, full] };
@@ -137,14 +139,14 @@ function main() {
 
   const results = [];
   for (const file of tests) {
-    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "delphi-test-"));
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "vesra-test-"));
     const env = { ...process.env };
     for (const name of SCRUB) delete env[name];
-    env.DELPHI_DATA_DIR = path.join(tmp, "data");
-    env.DELPHI_DB = path.join(tmp, "data", "delphi.db");
+    env.VESRA_DATA_DIR = path.join(tmp, "data");
+    env.VESRA_DB = path.join(tmp, "data", "vesra.db");
     // Existing tests were written when every feature was always on.
-    env.DELPHI_EXT_DEFAULTS = "legacy";
-    fs.mkdirSync(env.DELPHI_DATA_DIR);
+    env.VESRA_EXT_DEFAULTS = "legacy";
+    fs.mkdirSync(getEnv("DATA_DIR", env));
 
     const how = plan(file, env);
     console.log(`\n=== ${file}${how.argv ? `  (${how.argv[0] === process.execPath ? "node" : path.basename(how.argv[0])})` : ""}`);

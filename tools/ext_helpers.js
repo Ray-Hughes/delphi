@@ -1,6 +1,7 @@
 // Shared by the extension tests: throwaway data dirs, hand-built packages and a
 // tiny check runner in the style of the other tools/*_test.js files.
 
+const { env: getEnv } = require("../env");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
@@ -30,25 +31,25 @@ function thrownSync(fn) {
   try { fn(); return null; } catch (error) { return error; }
 }
 
-function sandbox(prefix = "delphi-ext-test-") {
+function sandbox(prefix = "vesra-ext-test-") {
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), prefix)));
-  const env = { ...process.env, DELPHI_DATA_DIR: path.join(root, "data"), DELPHI_EXTENSIONS_DIR: path.join(root, "extensions") };
-  delete env.DELPHI_EXT_DEFAULTS;
-  delete env.DELPHI_VA_MODE;
-  delete env.DELPHI_LIBRARY_URL;
-  fs.mkdirSync(env.DELPHI_DATA_DIR, { recursive: true });
+  const env = { ...process.env, VESRA_DATA_DIR: path.join(root, "data"), VESRA_EXTENSIONS_DIR: path.join(root, "extensions") };
+  delete env.VESRA_EXT_DEFAULTS;
+  delete env.VESRA_VA_MODE;
+  delete env.VESRA_LIBRARY_URL;
+  fs.mkdirSync(getEnv("DATA_DIR", env), { recursive: true });
   const dirs = state.resolveDirs({ env });
   return { root, env, dirs, cleanup: () => { try { fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); } catch { /* a child still holds it on Windows; the OS clears temp */ } } };
 }
 
 function newHost(box, options = {}) {
-  return createHost({ dirs: box.dirs, env: box.env, appVersion: "1.8.0", restartDelayMs: 10, ...options });
+  return createHost({ dirs: box.dirs, env: box.env, appVersion: "2.0.0", restartDelayMs: 10, ...options });
 }
 
 function manifest(over = {}) {
   return {
     id: "probe", name: "Probe", version: "1.0.0", description: "Test extension", author: "tests",
-    delphi: ">=1.8.0", main: "main.js", requires: [], permissions: [],
+    vesra: ">=2.0.0", main: "main.js", requires: [], permissions: [],
     contributes: { views: [], commands: [], cli: [], mcpTools: [], settings: [] },
     ...over,
   };
@@ -56,7 +57,7 @@ function manifest(over = {}) {
 
 /** A .tgz of { "path": "content" } files; the manifest is added unless given. */
 function pack(man, files = {}) {
-  const all = { "delphi-extension.json": JSON.stringify(man), ...files };
+  const all = { "vesra-extension.json": JSON.stringify(man), ...files };
   const tgz = tar.writeTgz(Object.entries(all).map(([p, data]) => ({ path: `package/${p}`, data: Buffer.from(data) })));
   return { tgz, sha256: crypto.createHash("sha256").update(tgz).digest("hex") };
 }

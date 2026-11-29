@@ -148,7 +148,7 @@ async function install(box, host, installer, man, main = PROBE_MAIN) {
     t.check("tasks is on by default", on("tasks"));
     t.check("the others are off by default", ["memory", "worktrees", "agent", "github", "planner", "audit", "text-layer"].every((id) => !on(id)));
     t.check("tasks cannot be turned off", Boolean(t.thrownSync(() => host.disable("tasks"))));
-    t.check("a built-in cannot be removed", Boolean(await t.thrown(() => require("../src/extensions").createHost({ dirs: box.dirs, appVersion: "1.8.0" }).installer.remove("memory"))));
+    t.check("a built-in cannot be removed", Boolean(await t.thrown(() => require("../src/extensions").createHost({ dirs: box.dirs, appVersion: "2.0.0" }).installer.remove("memory"))));
 
     host.enable("memory");
     t.check("enabling memory adds its views", host.contributions().views.some((v) => v.id === "memory.main"));
