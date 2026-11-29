@@ -27,7 +27,7 @@ const path = require("path");
 
 /**
  * Modules required both by the main process, from inside app.asar, and by the
- * MCP server and bin/delphi, which run under a plain Node from Resources/ and
+ * MCP server and bin/vesra, which run under a plain Node from Resources/ and
  * cannot read the archive.
  *
  * They cannot go in extraResources. electron-builder excludes every
@@ -42,6 +42,7 @@ const path = require("path");
  */
 const OUTSIDE_TOO = [
   "pads.js",
+  "env.js",
   "git.js",
   "harness.js",
   // The app indexes with it; the server embeds a query with it.
@@ -63,9 +64,9 @@ const OUTSIDE_TOO = [
   "items",
   // The memory bank's bundle store. Nothing requires it yet; the server will.
   "memory",
-  // The extension host: the server and the delphi command line both load it.
+  // The extension host: the server and the vesra command line both load it.
   "src/extensions",
-  // Read by the installed delphi CLI's setup command.
+  // Read by the installed vesra CLI's setup command.
   "connectors",
 ];
 
@@ -88,7 +89,7 @@ function copyOutsideToo(projectDir, resources) {
 }
 
 /**
- * Resources/bin/delphi has to carry its executable bit, because `make cli` and
+ * Resources/bin/vesra has to carry its executable bit, because `make cli` and
  * anyone following the README symlink it onto PATH and run it directly. Git
  * records the bit and electron-builder normally keeps it, but "normally" is the
  * word that hides a broken install, so it is checked here and put back if lost.
@@ -96,15 +97,17 @@ function copyOutsideToo(projectDir, resources) {
 function ensureCliExecutable(context) {
   if (context.electronPlatformName === "win32") return;
   const resources = resourcesDir(context);
-  const cli = path.join(resources, "bin", "delphi");
-  if (!fs.existsSync(cli)) {
-    console.log("  after-pack: no bin/delphi in this build, nothing to make executable");
-    return;
+  for (const name of ["vesra", "delphi"]) {
+    const cli = path.join(resources, "bin", name);
+    if (!fs.existsSync(cli)) {
+      console.log(`  after-pack: no bin/${name} in this build, nothing to make executable`);
+      continue;
+    }
+    const mode = fs.statSync(cli).mode;
+    if ((mode & 0o111) === 0o111) continue;
+    fs.chmodSync(cli, mode | 0o755);
+    console.warn(`  after-pack: bin/${name} arrived without its executable bit, and has been given it back`);
   }
-  const mode = fs.statSync(cli).mode;
-  if ((mode & 0o111) === 0o111) return;
-  fs.chmodSync(cli, mode | 0o755);
-  console.warn("  after-pack: bin/delphi arrived without its executable bit, and has been given it back");
 }
 
 exports.default = async function afterPack(context) {

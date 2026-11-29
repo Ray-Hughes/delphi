@@ -1,4 +1,4 @@
-// How Delphi is packaged into things people can download.
+// How Vesra is packaged into things people can download.
 //
 // A JavaScript config rather than the YAML it replaces, for one reason: whether
 // the mac build is signed has to be decided at build time. Signing cannot be
@@ -10,8 +10,8 @@
 const signing = Boolean(process.env.CSC_LINK || process.env.CSC_NAME);
 
 module.exports = {
-  appId: "com.rayhughes.delphi",
-  productName: "Delphi",
+  appId: "com.rayhughes.vesra",
+  productName: "Vesra",
   copyright: "Copyright 2026 Ray Hughes",
 
   directories: {
@@ -39,6 +39,8 @@ module.exports = {
     "db.js",
     "paths.js",
     "version.js",
+    // The env helper (VESRA_ then legacy DELPHI_ names). Outside the archive too.
+    "env.js",
     "vault.js",
     "oracle.js",
     "embeddings.js",
@@ -63,6 +65,10 @@ module.exports = {
     // them inside the archive; the server and the CLI need them outside it.
     "agent/locate.js",
     "agent/identity.js",
+    // The first-launch copy of the old Delphi data folder, and finding the old
+    // install to offer removing it. Only the main process uses them.
+    "agent/migrate_home.js",
+    "agent/legacy_install.js",
     // Jobs: the rows the server writes and the dispatcher that runs them. The
     // server needs jobs.js outside the archive too (tools/after-pack.js).
     "agent/jobs.js",
@@ -83,7 +89,7 @@ module.exports = {
     // The extension host and the built-in extensions' manifests. Outside the
     // archive too (tools/after-pack.js), for the server and the command line.
     "src/extensions/",
-    // Templates and specs `delphi setup` reads to write each IDE's registration.
+    // Templates and specs `vesra setup` reads to write each IDE's registration.
     "connectors/",
     "schema.sql",
     "oracle.sql",
@@ -124,14 +130,16 @@ module.exports = {
     { from: "agent/recall.js", to: "agent/recall.js" },
     // Second opinions: another agent's CLI, run read only. Only the server needs it.
     { from: "agent/second_opinion.js", to: "agent/second_opinion.js" },
-    // The command line tool. Resources/bin/delphi spawns ../agent/mcp_server.js,
+    // The command line tool. Resources/bin/vesra spawns ../agent/mcp_server.js,
     // the same server an editor uses. tools/after-pack.js makes sure it is still
     // executable once it lands here.
+    { from: "bin/vesra", to: "bin/vesra" },
+    // The old command name, forwarding to bin/vesra (legacy: delphi, remove in 2.2).
     { from: "bin/delphi", to: "bin/delphi" },
   ],
 
   // No version in the filename, on purpose. It makes
-  // github.com/Ray-Hughes/delphi/releases/latest/download/Delphi-mac-arm64.dmg a
+  // github.com/Ray-Hughes/vesra/releases/latest/download/Vesra-mac-arm64.dmg a
   // permanent address, so the download page and the README never go stale and
   // never need editing on release day.
   artifactName: "${productName}-${os}-${arch}.${ext}",
@@ -167,7 +175,7 @@ module.exports = {
   },
 
   dmg: {
-    title: "Delphi",
+    title: "Vesra",
     // Window layout of the drag-to-install panel. The Applications alias on the
     // right is the whole instruction, so it is the only other thing in the
     // window.
@@ -188,10 +196,14 @@ module.exports = {
     // prompt with a publisher of "Unknown" is where most people stop.
     oneClick: false,
     perMachine: false,
+    // A new installer identity (from the appId), so Vesra installs beside an
+    // existing Delphi rather than over it, and each can be uninstalled alone.
+    // Uninstalling never deletes the data folder.
+    deleteAppDataOnUninstall: false,
     allowToChangeInstallationDirectory: true,
     createDesktopShortcut: true,
     createStartMenuShortcut: true,
-    shortcutName: "Delphi",
+    shortcutName: "Vesra",
     artifactName: "${productName}-Setup.exe",
   },
 
@@ -204,7 +216,7 @@ module.exports = {
     {
       provider: "github",
       owner: "Ray-Hughes",
-      repo: "delphi",
+      repo: "vesra",
       // Published outright rather than left as a draft, which is the default.
       // The download page and the README link to /releases/latest/download/, and
       // a draft is not "latest": it is invisible to everyone without push
