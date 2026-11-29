@@ -29,7 +29,7 @@ const delphi = (...args) => {
 (async () => {
   t.section("build the fixture");
   const built = spawnSync(process.execPath, [path.join(SEED, "scripts", "pack.js")], { encoding: "utf8" });
-  const tgz = path.join(SEED, "release", "pr-review-0.1.0.tgz");
+  const tgz = path.join(SEED, "release", "pr-review-0.2.0.tgz");
   t.check("pack.js builds a .tgz and its sha256", built.status === 0 && fs.existsSync(tgz) && fs.existsSync(`${tgz}.sha256`), built.stderr);
 
   t.section("install through the real installer");
@@ -39,7 +39,7 @@ const delphi = (...args) => {
   const result = await installer.install({ file: tgz }, { confirm: () => true, enableRequires: true });
   t.check("installs with its requirements switched on", result.id === "pr-review" && ["worktrees", "agent", "github"].every((id) => host.isEnabled(id)));
   t.check("the sibling .sha256 was verified", (await installer.prepare({ file: tgz }).then((p) => { const ok = p.checksumVerified; installer.discard(p.token); return ok; })) === true);
-  t.check("the package is under extensions/<id>/<version>", fs.existsSync(path.join(box.dirs.extensionsDir, "pr-review", "0.1.0", "dist", "main.js")));
+  t.check("the package is under extensions/<id>/<version>", fs.existsSync(path.join(box.dirs.extensionsDir, "pr-review", "0.2.0", "dist", "main.js")));
 
   t.section("activate");
   await host.reconcile();
@@ -59,7 +59,7 @@ const delphi = (...args) => {
   const listed = (await server.request("tools/list", {})).tools.find((x) => x.name === "pr_review_status");
   t.check("pr_review_status is listed with its description", Boolean(listed) && /PR Review/.test(listed.description));
   const status = await server.call("pr_review_status", {});
-  t.check("calling it returns its status", status.extension === "pr-review" && status.version === "0.1.0" && status.reviews === 0 && status.autoPost === false, JSON.stringify(status));
+  t.check("calling it returns its status", status.extension === "pr-review" && status.version === "0.2.0" && status.reviews === 0 && status.autoPost === false, JSON.stringify(status));
 
   t.section("CLI subcommand");
   const bad = delphi("review", "not-a-url");
@@ -86,12 +86,12 @@ const delphi = (...args) => {
 
   t.section("install by command line");
   const viaCli = delphi("ext", "install", tgz, "--yes", "--with-requires");
-  t.check("delphi ext install ./file.tgz --yes works", viaCli.code === 0 && /Installed pr-review 0\.1\.0/.test(viaCli.out), viaCli.err);
+  t.check("delphi ext install ./file.tgz --yes works", viaCli.code === 0 && /Installed pr-review 0\.2\.0/.test(viaCli.out), viaCli.err);
   const mismatch = delphi("ext", "install", tgz, "--yes", "--sha256", "0".repeat(64));
   t.check("a wrong --sha256 is refused", mismatch.code === 1 && /checksum/.test(mismatch.err));
   const noYes = delphi("ext", "install", tgz);
   t.check("without --yes and no terminal nothing is installed", noYes.code === 1 && /not confirmed/.test(noYes.err), noYes.err);
-  t.check("delphi ext list shows it on", /pr-review\s+PR Review Assistant\s+0\.1\.0\s+installed\s+on/.test(delphi("ext", "list").out));
+  t.check("delphi ext list shows it on", /pr-review\s+PR Review Assistant\s+0\.2\.0\s+installed\s+on/.test(delphi("ext", "list").out));
   delphi("ext", "remove", "pr-review");
 
   await host.shutdown();
