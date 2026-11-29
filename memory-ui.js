@@ -323,6 +323,7 @@ async function paintItems(pane, repaint) {
     if (!r.rows.length) list.append(el("div", { className: "mc-empty big", textContent: "No memory matches these filters." }));
     for (const it of r.rows) {
       const row = el("div", { className: "mc-row" + (it.status !== "active" ? ` ${it.status}` : ""), tabIndex: 0, role: "button" });
+      row.dataset.inspect = `memory:${it.id}`;
       const cb = el("input", { type: "checkbox", checked: mem.selected.has(it.id) });
       cb.setAttribute("aria-label", "Select");
       cb.onclick = (e) => e.stopPropagation();

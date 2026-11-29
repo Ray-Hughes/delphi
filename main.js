@@ -224,7 +224,7 @@ const darkNow = () =>
 /**
  * Colours for the Windows window control overlay.
  *
- * These are the --surface and --ink-dim tokens from index.html. They have to be
+ * These are the --pane-title (Paper's --chrome) and --ink-dim tokens from index.html. They have to be
  * repeated here because the buttons are drawn by Windows rather than by the page,
  * so a stylesheet cannot reach them, and a mismatch shows as a block of the wrong
  * colour in the corner of the title bar.
@@ -232,7 +232,7 @@ const darkNow = () =>
 const overlay = () =>
   darkNow()
     ? { color: "#202124", symbolColor: "#a4a69d", height: 46 }
-    : { color: "#ffffff", symbolColor: "#5f6156", height: 46 };
+    : { color: "#f3f0e8", symbolColor: "#4a525c", height: 46 };
 
 /**
  * Window chrome, which is the one place the two platforms cannot share a setting.
@@ -261,7 +261,7 @@ function createWindow() {
     minHeight: 560,
     show: !panel && !SMOKE,        // a normal app opens; a panel waits for the key
     icon: path.join(__dirname, "assets", "mark-64.png"),
-    backgroundColor: darkNow() ? "#1a1b1d" : "#fbfbfa",   // --bg, so first paint matches
+    backgroundColor: darkNow() ? "#1a1b1d" : "#f3f0e8",   // --bg, so first paint matches
     ...chromeFor(panel),
     // In panel mode it floats over the work and cannot be full screened, because
     // a full screen panel is just a window with extra rules.

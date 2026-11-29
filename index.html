@@ -16,23 +16,24 @@
        restyles the whole window rather than only what has been rewritten. The
        --rad-* originals are kept alongside for anything built against them
        directly. */
-    --rad-bg:          #fbfbfa;
-    --rad-surface:     #ffffff;
-    --rad-edge:        #e2e2de;
-    --rad-edge-strong: #d3d3cd;
-    --rad-ink:         #14150f;
-    --rad-ink-muted:   #5f6156;
-    --rad-ink-faint:   #8e9086;
-    --rad-accent:      #c2410c;
-    --rad-accent-ink:  #9a3412;
+    --rad-bg:          #f3f0e8;
+    --rad-surface:     #fbf9f4;
+    --rad-edge:        #d9d2c3;
+    --rad-edge-strong: #b9b09d;
+    --rad-ink:         #1c232c;
+    --rad-ink-muted:   #4a525c;
+    --rad-ink-faint:   #5e636a;
+    --rad-accent:      #b03a0a;
+    --rad-accent-ink:  #8f2f0b;
     --rad-danger:      #b4283f;
-    --rad-success:     #1a7a48;
+    --rad-success:     #176b3f;
 
+    /* Paper is Muster's warm beige: bg #f3f0e8, surface #fbf9f4, sunk #ebe6da. */
     --bg:        var(--rad-bg);
     --surface:   var(--rad-surface);
-    --raised:    #f2f2f0;
+    --raised:    #ebe6da;
     --line:      var(--rad-edge);
-    --line-soft: #ebebe7;
+    --line-soft: #e2dccd;
 
     /* Chrome, and the canvas it frames.
        The one structural idea in this palette: everything that is the
@@ -40,8 +41,12 @@
        darkest, the sidebar next, the content is the brightest thing on screen.
        Without it a window like this reads as one undifferentiated sheet with
        lines drawn on it, and nothing tells your eye where the work is. */
-    --chrome:      #f4f4f1;
-    --chrome-deep: #eeeee9;
+    --chrome:      #f3f0e8;
+    --chrome-deep: #ebe6da;
+    /* Which token each pane paints with. Paper steps from the rail (darkest)
+       through the sidebar to the content (lightest); dark keeps its own order. */
+    --pane-title: var(--chrome); --pane-side: var(--chrome); --pane-rail: var(--chrome-deep);
+    --pane-head: var(--surface); --pane-content: var(--surface);
 
     --ink:       var(--rad-ink);
     --ink-dim:   var(--rad-ink-muted);
@@ -51,9 +56,9 @@
     --accent-ink:  var(--rad-accent-ink);
     /* The orange at 8%, which is the tint Rad uses behind a selected row. A flat
        pastel would fight the accent rather than belong to it. */
-    --accent-soft: #fff1e9;
+    --accent-soft: #f8e5d3;
     --good:      var(--rad-success);
-    --warn:      #a8700f;
+    --warn:      #8f5405;
     --crit:      var(--rad-danger);
 
     /* The gradient primary button, lifted whole: a fill, a border that darkens
@@ -67,26 +72,26 @@
        four above. Each is dark enough to read as text on --surface here and is
        replaced by a lighter one in the dark set, which is the whole reason a
        task stores the name and not the hex. */
-    --tc-blue:   #2c6bd8;
-    --tc-teal:   #0f7a80;
-    --tc-green:  #2f8757;
-    --tc-amber:  #8a6a00;
-    --tc-orange: #b4581f;
-    --tc-red:    #c04a41;
-    --tc-purple: #7b4bd1;
+    --tc-blue:   #2159bd;
+    --tc-teal:   #0d6f75;
+    --tc-green:  #26774b;
+    --tc-amber:  #7d5f00;
+    --tc-orange: #a34c17;
+    --tc-red:    #ad3b33;
+    --tc-purple: #6a3cc0;
     --tc-slate:  #5a6376;
 
     /* The Sheet's entry kinds, one hue each, so a glance down the sigil column
        says who did what. Close to the --tc-* set but not referenced from it:
        decide and the run states needed more contrast on the light ground than
        the task colours carry. Repeated in both dark blocks below. */
-    --kind-say:    #5f6156;
-    --kind-agent:  #7b4bd1;
+    --kind-say:    #4a525c;
+    --kind-agent:  #6a3cc0;
     --kind-run:    #0b6a70;
     --kind-ask:    #7a5d00;
-    --kind-decide: #25754c;
-    --kind-note:   #c2410c;
-    --kind-ledger: #c2410c;
+    --kind-decide: #1f6b43;
+    --kind-note:   #a8360a;
+    --kind-ledger: #a8360a;
     --run-ok:      #166a3f;
     --run-fail:    #b4283f;
     --run-busy:    #845508;
@@ -95,7 +100,7 @@
     --on-decide:   #fff;
     /* The scrim a dialog puts over the task panel: dim enough to separate
        them, light enough that the panel still says which task it is. */
-    --scrim:       rgba(16, 20, 14, 0.22);
+    --scrim:       rgba(28, 35, 44, 0.24);
     /* Each agent's own mark, so a column of runs says at a glance who is on
        what. Close to the colours the agents use for themselves; Codex's near
        black turns near white on the dark ground, so it carries its own ink. */
@@ -123,7 +128,7 @@
     /* Almost nothing. Depth is carried by the chrome and canvas difference
        above, so a shadow on top of it is a second answer to a question already
        answered. What is left is only enough to lift a menu off the page. */
-    --shadow: 0 1px 2px rgba(16, 20, 14, 0.06), 0 6px 20px rgba(16, 20, 14, 0.10);
+    --shadow: 0 1px 2px rgba(28, 35, 44, 0.07), 0 6px 20px rgba(28, 35, 44, 0.11);
   }
 
   /* The dark set applies in two cases: when the system asks for dark and the
@@ -140,6 +145,8 @@
   @media (prefers-color-scheme: dark) {
     :root:not([data-theme="light"]) {
       color-scheme: dark;
+      --pane-title: var(--surface); --pane-side: var(--surface); --pane-rail: var(--surface);
+      --pane-head: var(--surface); --pane-content: var(--bg);
       --rad-bg:      #1a1b1d;
       --rad-surface: #202124;
       --rad-edge:    #313337;
@@ -195,6 +202,8 @@
 
   :root[data-theme="dark"] {
     color-scheme: dark;
+    --pane-title: var(--surface); --pane-side: var(--surface); --pane-rail: var(--surface);
+    --pane-head: var(--surface); --pane-content: var(--bg);
     --rad-bg:      #1a1b1d;
     --rad-surface: #202124;
     --rad-edge:    #313337;
@@ -280,7 +289,7 @@
     padding: 0 var(--s5);
     transition: padding 120ms ease;
     border-bottom: 1px solid var(--line-soft);
-    background: var(--surface);
+    background: var(--pane-title);
   }
   /* Room for the window buttons, on whichever side the platform puts them.
      macOS insets its traffic lights into the left of this bar. Windows draws its
@@ -339,7 +348,7 @@
   /* Sidebar -------------------------------------------------------------- */
   .sidebar {
     width: 254px; flex: 0 0 254px;
-    background: var(--surface);
+    background: var(--pane-side);
     border-right: 1px solid var(--line-soft);
     display: flex; flex-direction: column; min-height: 0;
   }
@@ -420,7 +429,7 @@
 
   /* Main ----------------------------------------------------------------- */
   .main { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
-  .head { padding: var(--s5) var(--s6) 0; background: var(--surface); border-bottom: 1px solid var(--line-soft); }
+  .head { padding: var(--s5) var(--s6) 0; background: var(--pane-head); border-bottom: 1px solid var(--line-soft); }
   .head-top { display: flex; align-items: flex-start; gap: var(--s4); }
   .head h1 {
     margin: 0; font-size: 24px; font-weight: 650; letter-spacing: -0.02em;
@@ -472,7 +481,7 @@
   .tab.active { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
   .tab .n { color: var(--ink-faint); font-variant-numeric: tabular-nums; font-weight: 400; margin-left: 3px; }
 
-  .content { flex: 1; overflow-y: auto; padding: var(--s5) var(--s6) var(--s7); min-height: 0; }
+  .content { flex: 1; overflow-y: auto; padding: var(--s5) var(--s6) var(--s7); min-height: 0; background: var(--pane-content); }
 
   /* Oracle --------------------------------------------------------------- */
   .oracle-bar {
@@ -2436,16 +2445,16 @@
     --c-ok:      #96e3a6;
   }
   :root[data-theme="light"], :root:not([data-theme="dark"]) {
-    --c-bg:      #ffffff;
-    --c-surf:    #fafafa;
-    --c-edge:    #e8e8e9;
-    --c-edge2:   #d9d9db;
-    --c-ink:     #1b1c1e;
-    --c-mut:     #5d5e61;
-    --c-faint:   #8a8b8e;
-    --c-acc:     #ff5800;
-    --c-acc-ink: #c84400;
-    --c-ok:      #1d8a4e;
+    --c-bg:      #fbf9f4;
+    --c-surf:    #f3f0e8;
+    --c-edge:    #d9d2c3;
+    --c-edge2:   #b9b09d;
+    --c-ink:     #1c232c;
+    --c-mut:     #4a525c;
+    --c-faint:   #5e636a;
+    --c-acc:     #b03a0a;
+    --c-acc-ink: #a8360a;
+    --c-ok:      #176b3f;
   }
   @media (prefers-color-scheme: dark) {
     :root:not([data-theme="light"]) {
@@ -2481,7 +2490,7 @@
     width: 48px; flex: 0 0 48px;
     display: flex; flex-direction: column; align-items: stretch; gap: 8px;
     padding: 12px 6px;
-    background: var(--surface);
+    background: var(--pane-rail);
     border-right: 1px solid var(--line-soft);
     /* The titlebar is a drag region and this sits under it. Without this a
        click on a project tile moves the window instead of opening it. */
@@ -2611,7 +2620,7 @@
   .gconn .mk {
     display: inline-flex; align-items: center; justify-content: center;
     width: 14px; height: 14px; border-radius: 4px;
-    border: 1px solid rgba(0,0,0,.12); background: #fff; flex: 0 0 auto;
+    border: 1px solid rgba(28,35,44,.14); background: var(--surface); flex: 0 0 auto;
     font-size: 9px; font-weight: 700; color: var(--agent-claude); font-family: var(--font);
   }
   .gconn .cv { font-size: 7px; color: var(--c-faint); opacity: .8; margin-left: 1px; }
@@ -3282,7 +3291,7 @@
     color: var(--ink-dim); cursor: default;
   }
   .seg-sm button:hover { color: var(--ink); }
-  .seg-sm button[aria-pressed="true"] { background: var(--surface); color: var(--ink); font-weight: 600; box-shadow: 0 1px 2px rgba(16, 20, 14, 0.08); }
+  .seg-sm button[aria-pressed="true"] { background: var(--surface); color: var(--ink); font-weight: 600; box-shadow: 0 1px 2px rgba(28, 35, 44, 0.10); }
 
   /* How many at once: a stepper per agent. */
   .lim-row { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 10px; align-items: center; font-size: 13px; padding: 4px 0; }
@@ -3897,6 +3906,7 @@
   .ex-lede { margin: 0; color: var(--ink-dim); max-width: 70ch; }
   .ex-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: var(--s4); align-items: start; }
   .ex-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); padding: var(--s4); display: flex; flex-direction: column; gap: var(--s3); transition: border-color 160ms ease, transform 160ms ease; }
+  .ex-card { min-width: 0; overflow-wrap: anywhere; }
   .ex-card:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
   .ex-card.on { border-left: 3px solid var(--accent); }
   .ex-card header { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s3); }
@@ -4010,6 +4020,111 @@
     .head { padding-left: var(--s4); padding-right: var(--s4); }
     .sx-nav { margin: 0 calc(-1 * var(--s4)); padding-left: var(--s4); }
   }
+
+  /* Right icon rail and inspector ------------------------------------------
+     The rail is the thinnest strip in the window and the inspector opens
+     beside it. Both sit behind the work, so they take the chrome tones. Below
+     1100px the inspector floats over the page edge instead of taking width
+     from it, which is what keeps a narrow window from scrolling sideways. */
+  .body { position: relative; }
+  .irail {
+    width: 40px; flex: 0 0 40px; box-sizing: border-box;
+    display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 0;
+    background: var(--pane-rail); border-left: 1px solid var(--line-soft);
+  }
+  .irail .grow { flex: 1; }
+  .irail-btn {
+    width: 30px; height: 30px; display: grid; place-items: center; padding: 0;
+    border: 0; border-radius: var(--r-sm); background: transparent; color: var(--ink-dim); cursor: default;
+  }
+  .irail-btn svg { width: 16px; height: 16px; }
+  .irail-btn:hover { background: var(--raised); color: var(--ink); }
+  .irail-btn.on { background: var(--accent-soft); color: var(--accent-ink); }
+  .irail-btn:focus-visible, .insp-close:focus-visible, .drawer-grip:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .inspector {
+    width: 300px; flex: 0 0 300px; box-sizing: border-box; min-height: 0;
+    display: flex; flex-direction: column;
+    background: var(--pane-head); border-left: 1px solid var(--line-soft);
+    animation: insp-in 160ms ease;
+  }
+  .inspector[hidden] { display: none; }
+  @keyframes insp-in { from { opacity: 0; transform: translateX(10px); } to { opacity: 1; transform: none; } }
+  .insp-head { display: flex; align-items: center; gap: var(--s2); padding: 12px 14px; border-bottom: 1px solid var(--line-soft); }
+  .insp-head h2 { margin: 0; font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-faint); }
+  .insp-head .grow { flex: 1; }
+  .insp-close { width: 26px; height: 26px; display: grid; place-items: center; padding: 0; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--ink-dim); }
+  .insp-close svg { width: 14px; height: 14px; }
+  .insp-close:hover { background: var(--raised); color: var(--ink); }
+  .insp-body { flex: 1; min-height: 0; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+  .insp-kind { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-faint); }
+  .insp-title { margin: 0; font-size: 15px; line-height: 1.35; font-weight: 600; overflow-wrap: anywhere; }
+  .insp-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+  .insp-chip { padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); font-size: 11.5px; color: var(--ink-dim); }
+  .insp-chip.late { color: var(--crit); border-color: color-mix(in srgb, var(--crit) 45%, transparent); }
+  .insp-kv { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; font-size: 12.5px; }
+  .insp-kv dt { color: var(--ink-faint); }
+  .insp-kv dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+  .insp-text { margin: 0; padding: 10px; border-radius: var(--r); background: var(--bg); font-size: 12.5px; line-height: 1.55; color: var(--ink-dim); white-space: pre-wrap; overflow-wrap: anywhere; }
+  .insp-actions { display: flex; flex-wrap: wrap; gap: var(--s2); margin-top: 4px; }
+  .insp-empty { color: var(--ink-faint); font-size: 12.5px; line-height: 1.6; }
+  .insp-empty p { margin: 0; }
+  .insp-skel { gap: 8px; }
+  .inspected { box-shadow: inset 3px 0 0 var(--accent); background-color: var(--accent-soft); }
+  .inspected.card, .inspected.note { box-shadow: 0 0 0 2px var(--accent); }
+  @media (max-width: 1100px) {
+    .inspector { position: absolute; top: 0; right: 40px; bottom: 0; width: min(300px, calc(100% - 100px)); flex: none; box-shadow: var(--shadow); z-index: 20; }
+  }
+
+  /* Drawers ---------------------------------------------------------------
+     The task and note sheets as a panel from the right edge, with the page
+     still visible behind the scrim. The centred sheet stays one click away. */
+  .overlay.drawer { display: flex; justify-content: flex-end; padding: 0; }
+  .overlay.drawer > .sheet {
+    position: relative; width: min(680px, 100%); height: 100%; border-radius: var(--r-lg) 0 0 var(--r-lg); border-right: 0;
+    animation: drawer-in 190ms cubic-bezier(.2, .8, .2, 1);
+  }
+  .overlay:not(.drawer) > .sheet { position: relative; }
+  @keyframes drawer-in { from { transform: translateX(32px); opacity: .4; } to { transform: none; opacity: 1; } }
+  .drawer-grip {
+    position: absolute; top: 12px; right: 56px; z-index: 2; width: 26px; height: 26px; display: grid; place-items: center; padding: 0;
+    border: 0; border-radius: var(--r-sm); background: transparent; color: var(--ink-faint);
+  }
+  .drawer-grip svg { width: 14px; height: 14px; }
+  .drawer-grip.inline { position: static; width: 28px; height: 28px; }
+  .drawer-grip:hover { background: var(--raised); color: var(--ink); }
+  .sheet:focus { outline: none; }
+  .overlay.drawer { background: var(--scrim); }
+
+  /* Page transitions and skeletons ------------------------------------------
+     A page fades up when you arrive on it from another page. Staying on the
+     same page (a filter, a tab inside it) repaints without it. */
+  .page-in { animation: page-in 170ms ease-out; }
+  @keyframes page-in { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: none; } }
+  .skel-page { display: grid; gap: 12px; opacity: 0; animation: skel-appear 160ms ease 120ms forwards; }
+  .content:has(.skel-page) .pane-loading { display: none; }
+  @keyframes skel-appear { to { opacity: 1; } }
+  .skel-group { display: grid; gap: 10px; }
+  .skel-group.stat { grid-template-columns: repeat(auto-fit, minmax(min(100%, 120px), 1fr)); }
+  .skel-group i, .insp-skel i {
+    display: block; height: 64px; border-radius: var(--r-lg);
+    background: linear-gradient(100deg, var(--raised) 30%, var(--line-soft) 50%, var(--raised) 70%); background-size: 200% 100%;
+    animation: skel 1.3s linear infinite;
+  }
+  .skel-group.bar i { height: 36px; }
+  .skel-group.row i { height: 56px; }
+  .insp-skel i { height: 18px; border-radius: var(--r-sm); }
+  @media (prefers-reduced-motion: reduce) {
+    .page-in, .inspector, .overlay.drawer > .sheet { animation: none; }
+    .skel-page { animation: none; opacity: 1; }
+    .skel-group i, .insp-skel i { animation: none; }
+  }
+
+  /* A project the agents are working in says so under its name. */
+  .sb-status { display: flex; align-items: center; gap: 6px; margin: -3px 0 4px 31px; padding: 0 10px; font-size: 11px; color: var(--ink-dim); min-width: 0; }
+  .sb-status::before { content: ""; width: 6px; height: 6px; flex: 0 0 6px; border-radius: 50%; background: var(--accent); animation: ts-pulse 1.4s ease-in-out infinite; }
+  .sb-status span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  @media (prefers-reduced-motion: reduce) { .sb-status::before { animation: none; } }
+  @media (max-width: 760px) { .sb-status { display: none; } }
 </style>
 
 </head>
@@ -4059,12 +4174,18 @@
       </div>
       <div class="content" id="content"></div>
     </main>
+
+    <!-- The inspector and its icon rail. Built and driven by polish-ui.js; the
+         panel is hidden until the rail's first button opens it. -->
+    <aside class="inspector" id="inspector" aria-label="Inspector" hidden></aside>
+    <nav class="irail" id="irail" aria-label="Tools"></nav>
   </div>
 
   <!-- Before app.js, which reads window.delphiTime at load. Its own file so
        tools/time_test.js can require the same code under Node. -->
   <script src="timefmt.js"></script>
   <script src="shell-ui.js"></script>
+  <script src="polish-ui.js"></script>
   <script src="memory-ui.js"></script>
   <script src="ext-frame.js"></script>
   <script src="extensions-ui.js"></script>

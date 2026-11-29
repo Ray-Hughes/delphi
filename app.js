@@ -1327,7 +1327,8 @@ function render() {
   // Always the bare class. Copying the old one carried the Extensions page's
   // ex-page (a flex column) onto every page after it, where it stopped wide
   // grids shrinking and gave the Memory page a horizontal scrollbar.
-  const content = el("div", { className: "content", id: "content" });
+  const content = el("div", { className: "content" + (staying ? "" : " page-in"), id: "content" });
+  state.entering = !staying;
   previous.replaceWith(content);
   const view = ({
     new: renderWhatsNew,
@@ -4043,6 +4044,7 @@ function taskCard(t, { draggable = false, showDue = true } = {}) {
   }
   if (foot.childNodes.length) card.append(foot);
 
+  card.dataset.inspect = `task:${t.id}`;
   card.onclick = () => openTaskSheet(t.id);
   card.oncontextmenu = (e) => { e.preventDefault(); taskMenu(t, e.clientX, e.clientY); };
   card.tabIndex = 0;
@@ -4546,6 +4548,7 @@ function taskTableRow(t) {
   actions.append(open, look, more);
   row.append(actions);
 
+  row.dataset.inspect = `task:${t.id}`;
   row.onclick = () => openTaskSheet(t.id);
   row.oncontextmenu = (e) => { e.preventDefault(); taskMenu(t, e.clientX, e.clientY); };
   return row;
@@ -5214,6 +5217,7 @@ function taskRow(t) {
   row.append(right);
 
   // The whole row opens the task, so the target is the row and not a word in it.
+  row.dataset.inspect = `task:${t.id}`;
   row.onclick = () => openTaskSheet(t.id);
   row.oncontextmenu = (e) => { e.preventDefault(); taskMenu(t, e.clientX, e.clientY); };
   row.tabIndex = 0;
@@ -5548,6 +5552,7 @@ function noteViewToggle() {
 
 function noteCard(n) {
   const wrap = el("article", { className: "note" });
+  wrap.dataset.inspect = `note:${n.id}`;
   const head = el("div", { className: "note-head" });
 
   const pin = el("button", { className: "btn sm", textContent: n.pinned ? "★" : "☆", title: "Pin" });
@@ -5921,6 +5926,7 @@ function openHarnessSheet(harness, done) {
 
   overlay.append(sheet);
   document.body.append(overlay);
+  asDrawer(overlay, { kind: "note" });
   openSheet = { close: shut };
   label.focus();
 }
@@ -10291,6 +10297,7 @@ async function openTaskSheet(taskId) {
   rail.append(railHead, railList, railFoot);
   overlay.append(sheet);
   document.body.append(overlay);
+  asDrawer(overlay, { kind: "task" });
   paintAll();
   growTitle();
 
@@ -10849,6 +10856,7 @@ async function openProjectSettingsAt(projectId, anchor) {
 function runningRow(run) {
   const row = el("div", { className: "run" });
   row.dataset.row = `run-${run.id}`;
+  row.dataset.inspect = `run:${run.id}`;
   const s = el("div", { className: "s" }, projectDot(run.project_id),
     el("span", { textContent: run.project_name || "" }), el("span", { className: "who", textContent: runWho(run) }));
   if (run.workbench && run.workbench.branch) s.append(el("span", { className: "wbn", textContent: run.workbench.branch, title: run.workbench.path || "" }));
@@ -10866,7 +10874,7 @@ function runningRow(run) {
 }
 
 function queuedRow(run, index = 0, queue = []) {
-  const row = withData(el("div", { className: "run two" }), { row: `run-${run.id}` });
+  const row = withData(el("div", { className: "run two" }), { row: `run-${run.id}`, inspect: `run:${run.id}` });
   const s = el("div", { className: "s" }, projectDot(run.project_id), el("span", { textContent: run.project_name || "" }),
     runStateChip(run), el("span", { textContent: whyQueued(run) }));
   const remove = withData(el("button", { className: "ts-linkbtn", type: "button", textContent: "Remove", title: "Take it out of the queue. Nothing has run." }), { act: "remove" });
@@ -10910,6 +10918,7 @@ function queuedRow(run, index = 0, queue = []) {
 function finishedRow(run) {
   const row = el("div", { className: "run two" });
   row.dataset.row = `run-${run.id}`;
+  row.dataset.inspect = `run:${run.id}`;
   const rejected = run.approval === "rejected";
   const res = run.state === "done" ? ["ok", "done"] : run.state === "failed" ? ["fail", "failed"] : ["stopped", rejected ? "rejected" : "stopped"];
   const s = el("div", { className: "s wrap" }, el("span", { className: `res ${res[0]}`, textContent: res[1] }),
@@ -10975,6 +10984,7 @@ function waitingSide(run, buttons) {
 function approvalRow(run) {
   const row = el("div", { className: "wr approve" });
   row.dataset.row = `run-${run.id}`;
+  row.dataset.inspect = `run:${run.id}`;
   const label = run.harness_label || run.harness;
   const t = el("div", { className: "t" }, el("b", { textContent: label }),
     run.kind === "do" ? " wants to change code for " : " wants to look into ");
@@ -11058,6 +11068,7 @@ async function askFor(run) {
 
 function questionRow(run) {
   const row = el("div", { className: "wr question" });
+  row.dataset.inspect = `run:${run.id}`;
   row.dataset.row = `run-${run.id}`;
   const cached = askCache.get(run.id);
   const fresh = cached && cached.key === `${run.id}:${run.updated_at}`;
@@ -11151,7 +11162,24 @@ function section(title, count, hint, ...nodes) {
 
 const isToday = (stamp) => TIME.dayOf(stamp) === today();
 
-function renderRuns(root) {
+async function renderRuns(root) {
+  // Arriving on the page refetches the list, which may have drifted while it
+  // was not on screen; the skeleton holds the place until it lands.
+  if (state.entering && window.delphi.runs && typeof window.delphi.runs.list === "function") {
+    const loading = plSkeleton("runs");
+    root.append(loading);
+    try {
+      const next = await window.delphi.runs.list({ limit: 300 });
+      if (root !== $("content")) return;
+      state.runs = next;
+      renderSidebar();
+    } catch { /* the list already held is still shown */ }
+    loading.remove();
+  }
+  paintRuns(root);
+}
+
+function paintRuns(root) {
   const page = el("div", { className: "home-page" });
   page.append(slotsBar());
 
@@ -11330,8 +11358,22 @@ function renderToday(root) {
 
 /** The memory destination: the bank console when there is one, the mind map otherwise. */
 async function renderMemoryPage(root) {
-  if (typeof renderMemoryConsole === "function") await renderMemoryConsole(root);
-  else await renderMindMap(root);
+  const loading = plSkeleton("memory");
+  root.append(loading);
+  try {
+    if (typeof renderMemoryConsole === "function") await renderMemoryConsole(root);
+    else await renderMindMap(root);
+  } finally {
+    loading.remove();
+  }
+}
+
+/** The line under a project in the sidebar while an agent is running in it. */
+function workingLine(projectId) {
+  const labels = [...new Set(state.runs.filter((r) => r.project_id === projectId && r.state === "running").map((r) => r.harness_label || r.harness))];
+  const line = el("div", { className: "sb-status", role: "status" }, el("span", { textContent: labels.length ? `Working... ${labels.join(", ")}` : "Working..." }));
+  line.dataset.row = `proj-status-${projectId}`;
+  return line;
 }
 
 /** The title bar's line: how many agents are working and how many things wait on you. */
@@ -12990,6 +13032,7 @@ async function reviewRunDialog(run) {
 /** A finished run nobody has looked at, as Needs you shows it. */
 function reviewRow(run) {
   const row = el("div", { className: "wr review" });
+  row.dataset.inspect = `run:${run.id}`;
   row.dataset.row = `review-${run.id}`;
   const t = el("div", { className: "t" });
   if (run.task_id) t.append(el("b", { textContent: `#${run.task_id}` }), ` ${run.task_title || ""}`);
@@ -13280,12 +13323,13 @@ function paintSidebar() {
     more.setAttribute("aria-haspopup", "menu");
     more.onclick = (e) => { e.stopPropagation(); projectMenu(p, null, null, more, e.detail === 0); };
     r.append(more);
-    if (!on) return [r];
+    const status = n ? [workingLine(p.id)] : [];
+    if (!on) return [r, ...status];
     // The open project keeps its sessions under it, so a conversation is one
     // click away from wherever the project was opened.
     const kids = sessionKids();
     kids.className = "sb-kids";
-    return [r, kids];
+    return [r, ...status, kids];
   };
 
   if (pinned.length) {
@@ -15079,4 +15123,5 @@ async function boot() {
 }
 
 installShellKeys();
+installInspector();
 boot();

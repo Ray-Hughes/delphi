@@ -68,6 +68,8 @@ function paletteEntries() {
   act("Go back", "Previous place", () => goBack(), `${MOD} [`);
   act("Go forward", "Next place", () => goForward(), `${MOD} ]`);
   act("Show keyboard shortcuts", "The cheat sheet", () => openShortcuts(), "?");
+  act("Toggle inspector", "The details panel on the right", () => inspectorToggle(), `${MOD} \\`);
+  act("Sheets: side panel or centred", "Where task and note sheets open", () => setSheetStyle(sheetStyle() === "drawer" ? "modal" : "drawer"), null);
   act("Switch theme", "System, Paper, Dark", () => cycleTheme(), null);
   for (const t of THEMES) {
     act(`Theme: ${t.label}`, t.hint, () => chooseTheme(t.value, { announce: true }));
@@ -155,7 +157,7 @@ function openPalette(seed = "") {
 const SHORTCUTS = [
   ["Everywhere", [
     [[MOD, "K"], "Command palette"], [["?"], "This sheet"], [[MOD, "F"], "Search and ask the Oracle"],
-    [[MOD, "["], "Back"], [[MOD, "]"], "Forward"], [[MOD, ","], "Settings"], [["Esc"], "Close, clear, or hide the window"],
+    [[MOD, "["], "Back"], [[MOD, "]"], "Forward"], [[MOD, ","], "Settings"], [[MOD, "\\"], "Show or hide the inspector"], [["Esc"], "Close, clear, or hide the window"],
   ]],
   ["Go to (press g, then)", [
     [["g", "t"], "Today"], [["g", "i"], "Needs you"], [["g", "r"], "Runs"], [["g", "a"], "All work"], [["g", "m"], "Memory"], [["g", "s"], "Settings"],
