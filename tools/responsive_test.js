@@ -60,6 +60,13 @@ check("the window can be made narrow enough to reach the rail",
 // settings keep working; only the label changed.
 check("THEMES names light Paper", /value:\s*"light",\s*label:\s*"Paper"/.test(app));
 check("the rail has the one theme button", /rail-btn/.test(fs.readFileSync(path.join(ROOT, "chrome-ui.js"), "utf8")) && !/className: "theme-btn"|"theme-btn"\)/.test(app.slice(app.indexOf("foot.append(customizations())") - 400, app.indexOf("foot.append(customizations())") + 200)));
+// 2.1.2 and 2.1.3 shipped an empty rail: it cloned the sidebar's place rows,
+// which the context sidebar stopped drawing.
+const chromeUi = fs.readFileSync(path.join(ROOT, "chrome-ui.js"), "utf8");
+check("the rail keeps its own list of places and reads nothing from the sidebar",
+  /function railPlaces\(\)/.test(chromeUi) && ["today", "inbox", "runs", "all", "memory", "extensions", "settings"].every((k) => chromeUi.includes(`key: "${k}"`)) &&
+  !/#projects \.nav|\.nav > \.proj/.test(chromeUi));
+check("the rail is never hidden at narrow widths", !/\.rail\s*\{[^}]*display:\s*none/.test(fs.readFileSync(path.join(ROOT, "redesign.css"), "utf8") + html));
 check("the sidebar foot holds Customizations only, no gear, theme or New project button", !/homeIcon\("gear"\)/.test(app.slice(app.indexOf("foot.append(customizations())") - 200, app.indexOf("foot.append(customizations())") + 200)) && !/foot\.append\(customizations\(\), add\)/.test(app));
 const sbUi = fs.readFileSync(path.join(ROOT, "sidebar-ui.js"), "utf8");
 check("the sidebar is context sensitive per place, with a New project + in the Projects header", ["today", "inbox", "runs", "memory", "extensions", "settings", "all"].every((k) => new RegExp(`key === "${k}"`).test(sbUi)) && /sbHead\("Projects", \{ icon: "folder", action: \{ title: "New project"/.test(app));

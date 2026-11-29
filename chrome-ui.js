@@ -97,37 +97,67 @@ function mountTopButtons() {
 // Places rail ---------------------------------------------------------------
 
 /**
- * The rail mirrors the sidebar's own place rows: Home, Needs you, Runs, All
- * work, Memory, Extensions, the extensions' pages and Settings. They are read
- * from the sidebar rather than listed here, so a page an extension adds gets an
- * icon for free and a click does exactly what clicking the row does.
+ * The places, listed here rather than read from the sidebar. The rail used to
+ * clone the sidebar's own place rows, and when the sidebar became context
+ * sensitive in 2.1.2 those rows went away and the rail was left empty with
+ * nothing to say so. Each entry navigates exactly as the old row did, and
+ * which one is lit comes from sidebarPlace(), the same answer the sidebar's
+ * context is drawn from, so the two cannot disagree.
  */
+function railPlaces() {
+  const go = (view) => () => navigate({ projectId: null, view, query: "" });
+  const waiting = typeof needsYouTotal === "function" ? needsYouTotal() : 0;
+  const running = typeof runsIn === "function" ? runsIn(["running"]).length : 0;
+  const out = [
+    { key: "today", icon: "house", label: "Home", run: go("today") },
+    { key: "inbox", icon: "inbox", label: "Needs you", badge: waiting ? { text: String(waiting), hot: true } : null, run: go("inbox") },
+    { key: "runs", icon: "runs", label: "Runs", badge: running ? { text: String(running), hot: false } : null, run: go("runs") },
+    { key: "all", icon: "list", label: "All work", run: go("new") },
+    { key: "memory", icon: "memory", label: "Memory", run: go("memory") },
+  ];
+  if (HOME_VIEWS.includes("extensions")) out.push({ key: "extensions", icon: "puzzle", label: "Extensions", run: go("extensions") });
+  if (typeof exViewList === "function") {
+    for (const v of exViewList()) out.push({ key: `ext:${v.id}`, icon: "puzzle", label: v.title || v.id, run: go(`ext:${v.id}`) });
+  }
+  out.push({ key: "settings", icon: "gear", label: "Settings", run: go("settings"), bottom: true });
+  return out;
+}
+
+/** Up and down between the rail's buttons, Home and End to its ends. */
+function railArrows(e) {
+  if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)) return;
+  const btns = [...e.currentTarget.querySelectorAll(".rail-btn")];
+  const at = btns.indexOf(document.activeElement);
+  if (at < 0) return;
+  e.preventDefault();
+  const next = e.key === "Home" ? 0 : e.key === "End" ? btns.length - 1
+    : Math.max(0, Math.min(btns.length - 1, at + (e.key === "ArrowDown" ? 1 : -1)));
+  btns[next].focus();
+}
+
 function paintPlacesRail() {
   const rail = document.getElementById("rail");
-  const rows = [...document.querySelectorAll("#projects .nav > .proj")];
-  if (!rail || !rows.length) return;
-  const sig = JSON.stringify(rows.map((r) => [r.dataset.row, r.classList.contains("active"), (r.querySelector(".badge") || {}).textContent || ""])) + state.theme;
-  if (sig === CH.railSig) return;
+  if (!rail) return;
+  const place = typeof sidebarPlace === "function" ? sidebarPlace() : null;
+  const places = railPlaces();
+  const sig = JSON.stringify([places.map((p) => [p.key, p.label, p.badge]), place, state.theme]);
+  if (sig === CH.railSig && rail.childNodes.length) return;
   CH.railSig = sig;
+  const had = document.activeElement && rail.contains(document.activeElement) ? document.activeElement.dataset.rail : null;
   rail.textContent = "";
+  rail.onkeydown = railArrows;
   const top = el("div", { className: "rail-group" });
   const bottom = el("div", { className: "rail-group bottom" });
-  for (const row of rows) {
-    const key = (row.dataset.row || "").replace(/^nav-/, "");
-    const active = row.classList.contains("active");
-    const b = el("button", { className: "rail-btn" + (active ? " active" : ""), type: "button", title: row.title });
-    b.dataset.rail = key;
-    b.setAttribute("aria-label", row.title);
+  for (const p of places) {
+    const active = p.key === place;
+    const b = el("button", { className: "rail-btn" + (active ? " active" : ""), type: "button", title: p.label });
+    b.dataset.rail = p.key;
+    b.setAttribute("aria-label", p.badge ? `${p.label}, ${p.badge.text}` : p.label);
     if (active) b.setAttribute("aria-current", "page");
-    const icon = row.querySelector(".ico svg");
-    if (icon) b.append(icon.cloneNode(true));
-    const badge = row.querySelector(".badge");
-    if (badge && badge.textContent.trim()) {
-      const hot = badge.classList.contains("hot");
-      b.append(el("span", { className: "rail-badge" + (hot ? " hot" : " live"), textContent: badge.textContent.trim() }));
-    }
-    b.onclick = () => row.click();
-    (key === "settings" ? bottom : top).append(b);
+    b.append(homeIcon(p.icon));
+    if (p.badge) b.append(el("span", { className: "rail-badge" + (p.badge.hot ? " hot" : " live"), textContent: p.badge.text }));
+    b.onclick = () => { $("search").value = ""; p.run(); };
+    (p.bottom ? bottom : top).append(b);
   }
   const theme = el("button", { className: "rail-btn", type: "button" });
   theme.dataset.rail = "theme";
@@ -135,8 +165,8 @@ function paintPlacesRail() {
   theme.onclick = () => cycleTheme().then(() => { CH.railSig = ""; paintPlacesRail(); });
   bottom.prepend(theme);
   rail.append(top, bottom);
+  if (had) { const back = rail.querySelector(`[data-rail="${CSS.escape(had)}"]`); if (back) back.focus({ preventScroll: true }); }
 }
-
 // Breadcrumbs ---------------------------------------------------------------
 
 const CRUMB_VIEWS = {

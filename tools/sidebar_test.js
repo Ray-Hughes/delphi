@@ -96,6 +96,33 @@ async function main() {
   // Native dialogs would block a hidden window.
   await js("window.confirm = () => true; window.alert = () => {}; 0");
 
+  // 2.1.2 shipped with this rail empty: it cloned sidebar rows that the
+  // context sidebar no longer drew, and nothing noticed.
+  console.log("\nthe places rail");
+  await until(`document.querySelectorAll("#rail .rail-btn").length > 0`, 4000);
+  const railKeys = () => js(`[...document.querySelectorAll("#rail .rail-btn")].map((b) => b.dataset.rail)`);
+  const railLit = () => js(`[...document.querySelectorAll("#rail .rail-btn.active")].map((b) => b.dataset.rail)`);
+  check("it has every place, with theme and Settings at the foot", await railKeys(),
+    ["today", "inbox", "runs", "all", "memory", "extensions", "theme", "settings"]);
+  check("every button is named for a screen reader", await js(`[...document.querySelectorAll("#rail .rail-btn")].every((b) => b.tagName === "BUTTON" && b.getAttribute("aria-label") && b.querySelector("svg"))`), true);
+  check("exactly one place is lit", (await railLit()).length, 1);
+  const places = [["inbox", "inbox", "Inbox"], ["runs", "runs", "Agents"], ["all", "new", "All work"], ["memory", "memory", "Memory"],
+    ["extensions", "extensions", "Extensions"], ["settings", "settings", "Settings"], ["today", "today", "Home"]];
+  for (const [key, view, title] of places) {
+    await js(`document.querySelector('#rail [data-rail="${key}"]').click(); 0`);
+    await until(`state.view === "${view}" && document.querySelector('#rail .rail-btn.active')?.dataset.rail === "${key}"`, 4000);
+    check(`${key}: the page, the lit button and the sidebar's context all follow`,
+      [await js("state.view"), await railLit(), await js(`document.querySelector("#projects .sb-top strong")?.textContent`),
+        await js(`document.querySelector('#rail [data-rail="${key}"]').getAttribute("aria-current")`)],
+      [view, [key], title, "page"]);
+  }
+  await js(`state.runs = [{ id: 9001, state: "running", harness: "claude-code" }]; renderSidebar(); 0`);
+  check("a running agent shows as a badge on Runs", await js(`document.querySelector('#rail [data-rail="runs"] .rail-badge')?.textContent`), "1");
+  await js(`state.runs = []; renderSidebar(); 0`);
+  check("and goes when it stops", await js(`!!document.querySelector('#rail [data-rail="runs"] .rail-badge')`), false);
+  await js(`document.querySelector('#rail [data-rail="today"]').focus(); document.querySelector("#rail").dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true })); 0`);
+  check("arrow keys move along it", await js(`document.activeElement.dataset.rail`), "inbox");
+
   console.log("\nopening a project makes no session");
   check("the project starts with none", sessions(project.id), 0);
   check("its row is in the sidebar", await click(`proj-${project.id}`), true);
