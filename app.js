@@ -1350,7 +1350,7 @@ function render() {
     settings: renderSettings,
     runs: renderRuns,
     inbox: renderInbox,
-    today: renderToday,
+    today: renderHome,
     memory: renderMemoryPage,
     extensions: renderExtensionsPage,
   })[state.view] || (isExtView(state.view) ? renderExtensionView : undefined);
@@ -10369,7 +10369,7 @@ async function openTaskSheet(taskId) {
 // Each is a destination in the sidebar with its own header, never a tab of All work.
 const HOME_VIEWS = ["today", "inbox", "runs", "memory", "extensions", "settings"];
 const HOME_PAGES = {
-  today: ["Today", "What is due, what needs you, what changed, and what your agents are doing"],
+  today: ["Home", "What is late, who is working, what waits on you, and how the memory is doing"],
   inbox: ["Needs you", "What waits on you, across all projects: agents paused until you answer, finished runs to review, and proposals about where an item belongs. Answering here clears it everywhere."],
   runs: ["Runs", "Agents working for you, across every project. Each run has its own Workbench and its own live Sheet; open one to watch it."],
   memory: ["Memory", "What Vesra and your agents remember: the notes you keep, the bank agents write to, and how they connect"],
@@ -13271,7 +13271,7 @@ function paintSidebar() {
   const count = (n) => (n ? el("span", { className: "count", textContent: String(n) }) : null);
   const nav = el("div", { className: "nav" });
   nav.append(
-    navRow("today", "sun", "Today", count(todayItems().length), () => navigate({ projectId: null, view: "today", query: "" })),
+    navRow("today", "sun", "Home", count(todayItems().length), () => navigate({ projectId: null, view: "today", query: "" })),
     navRow("inbox", "inbox", "Needs you", waiting ? el("span", { className: "badge hot", textContent: String(waiting) }) : null,
       () => navigate({ projectId: null, view: "inbox", query: "" })),
     navRow("runs", "runs", "Runs", running.length ? el("span", { className: "badge live" }, el("span", { className: "live-dot" }), String(running.length)) : null,
