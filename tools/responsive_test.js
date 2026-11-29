@@ -67,7 +67,21 @@ check("the menu shows light as Paper", /\["light",\s*"Paper"\]/.test(main));
 // match the page's title bar, which in Paper is --bg.
 check("Paper --bg is the warm beige", /--rad-bg:\s*#f3f0e8/.test(html));
 check("Paper content is the lightest surface", /--pane-content:\s*var\(--surface\)/.test(html) && /--rad-surface:\s*#fbf9f4/.test(html));
-check("the caption overlay matches the Paper title bar", /color:\s*"#f3f0e8"/.test(main) && /"#f3f0e8"/.test(main));
+// The window buttons are drawn by the page (chrome-ui.js), not by the system, so a
+// drawer can reach the top edge and carry its own set.
+const chrome = fs.readFileSync(path.join(ROOT, "chrome-ui.js"), "utf8");
+const redesign = fs.readFileSync(path.join(ROOT, "redesign.css"), "utf8");
+const preloadSrc = fs.readFileSync(path.join(ROOT, "preload.js"), "utf8");
+check("the main process draws no native caption overlay", !/titleBarOverlay\s*:/.test(main) && !/setTitleBarOverlay/.test(main));
+check("window control goes through one IPC handler", /handle\("win:control"/.test(main) && /win:\s*\{/.test(preloadSrc));
+check("the old 40px push below the caption buttons is gone", !/\.overlay\s*\{\s*padding-top:\s*40px/.test(html));
+check("a drawer carries its own window buttons in its header", /chromeDrawerButtons/.test(fs.readFileSync(path.join(ROOT, "polish-ui.js"), "utf8")) && /chromeDrawerButtons/.test(fs.readFileSync(path.join(ROOT, "memory-ui.js"), "utf8")) && /\.wc\.wc-in/.test(redesign));
+check("window buttons stay clickable over a drag region", /\.wc-btn[^}]*-webkit-app-region:\s*no-drag/.test(redesign) && /\.overlay\.drawer \*[^}]*no-drag/.test(redesign));
+check("the shell stylesheet and scripts are loaded and packaged", /href="redesign\.css"/.test(html) && ["chrome-ui.js", "home-ui.js", "flow-ui.js", "redesign.css"].every((f) => html.includes(f) && fs.readFileSync(path.join(ROOT, "electron-builder.config.js"), "utf8").includes(f)));
+check("the narrow sidebar opens over the page instead of widening it", /body\.side-open \.sidebar/.test(redesign) && /@media \(max-width: 900px\)/.test(redesign));
+check("very wide screens scale the page up rather than stretch it", /@media \(min-width: 2400px\)\s*\{\s*html\s*\{\s*zoom/.test(redesign) && /max-width:\s*1480px/.test(redesign));
+check("the sidebar toggle and breadcrumbs are painted", /id="tb-side"/.test(html) && /id="crumbs"/.test(html) && /function paintCrumbs/.test(chrome));
+check("Home is the command centre, with widgets for tasks, agents, memory and footprints", /today:\s*renderHome/.test(app) && /hmCard\("Footprints"/.test(fs.readFileSync(path.join(ROOT, "home-ui.js"), "utf8")));
 
 // The right rail, inspector, drawers, skeletons and the sidebar's working line.
 // Each is a way to push the page wider than the window, so the narrow rules

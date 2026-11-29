@@ -447,12 +447,70 @@ async function openMemoryItem(id, changed) {
 
 const GRAPH_COLOURS = { fact: "#5b8def", decision: "#e0793c", convention: "#3fa574", code_note: "#9a6be0", summary: "#c9a227", episode: "#8a8f98", entity: "#d4667f", project: "#2aa3b0", task: "#7a8699", unknown: "#8a8f98" };
 
+/**
+ * Every footprint as a lane of paw prints, grouped by project. A path agents keep
+ * walking is a thick, solid, warm line with crisp prints; one nobody has walked
+ * in a while thins to a dotted line with faint prints and grass over it. So wear
+ * is read from the picture, not from a number: you see which routes are trusted
+ * before you read a word.
+ */
+async function paintTrails(pane) {
+  let list = [];
+  try { list = (await MC().footprintsAvailable()) ? (await FP().list({})) || [] : []; } catch { list = []; }
+  if (!list.length) {
+    pane.append(el("div", { className: "mc-empty big", textContent: "No trails yet. A path appears here once an agent has recorded and walked it." }));
+    return;
+  }
+  const byProject = new Map();
+  for (const fp of list) { const k = fp.project_id || "none"; if (!byProject.has(k)) byProject.set(k, []); byProject.get(k).push(fp); }
+  const W = 900, laneH = 74, head = 26;
+  const lanes = [];
+  for (const [project, fps] of byProject) { lanes.push({ project }); for (const fp of fps) lanes.push({ fp }); }
+  const H = lanes.reduce((n, l) => n + (l.fp ? laneH : head + 8), 12);
+  const svg = mcSvg("svg", { viewBox: `0 0 ${W} ${H}`, class: "mc-svg mc-trails", role: "img", "aria-label": "Footprint trails, thicker and warmer where a path is well worn" });
+  let y = 8;
+  for (const lane of lanes) {
+    if (!lane.fp) {
+      const t = mcSvg("text", { x: 8, y: y + 16, class: "lane-title" });
+      t.textContent = lane.project === "none" ? "No project" : mcProject(lane.project);
+      svg.append(t, mcSvg("line", { x1: 8, y1: y + 22, x2: W - 8, y2: y + 22, class: "lane-rule" }));
+      y += head + 8;
+      continue;
+    }
+    const fp = lane.fp;
+    const worn = Math.max(0, Math.min(1, Number(fp.worn_score ?? 0)));
+    const steps = Array.isArray(fp.steps) && fp.steps.length ? fp.steps : [{}];
+    const n = Math.min(steps.length, 14);
+    const x0 = 250, span = W - x0 - 30, mid = y + laneH / 2;
+    const pt = (i) => ({ x: x0 + (i * span) / Math.max(1, n - 1), y: mid + Math.sin(i * 1.15) * 15 });
+    const label = mcSvg("text", { x: 12, y: mid - 2, class: "trail-title" });
+    label.textContent = (fp.title || fp.id).length > 30 ? `${(fp.title || fp.id).slice(0, 29)}...` : fp.title || fp.id;
+    const meta = mcSvg("text", { x: 12, y: mid + 15, class: "trail-meta" });
+    meta.textContent = `${Math.round(worn * 100)}% worn, ${steps.length} steps, ${fp.last_walked_at ? `walked ${mcAgo(fp.last_walked_at)}` : "never walked"}`;
+    let d = "";
+    for (let i = 0; i < n; i++) { const p = pt(i); d += `${i ? "L" : "M"}${p.x.toFixed(1)} ${p.y.toFixed(1)}`; }
+    svg.append(label, meta, mcSvg("path", { d, class: "trail-line", "stroke-width": (1.5 + worn * 6).toFixed(1), "stroke-dasharray": worn > 0.5 ? "none" : "2 7", opacity: (0.25 + worn * 0.65).toFixed(2) }));
+    for (let i = 0; i < n; i++) {
+      const p = pt(i);
+      const g = mcSvg("g", { transform: `translate(${p.x.toFixed(1)},${p.y.toFixed(1)}) rotate(${i % 2 ? -14 : 14})`, class: "print", opacity: (0.3 + worn * 0.7).toFixed(2) });
+      g.append(mcSvg("ellipse", { rx: 5, ry: 7, cx: 0, cy: 1 }), mcSvg("circle", { r: 1.6, cx: -3.2, cy: -7.5 }), mcSvg("circle", { r: 1.6, cx: 0, cy: -9 }), mcSvg("circle", { r: 1.6, cx: 3.2, cy: -7.5 }));
+      const tip = mcSvg("title"); tip.textContent = fpStepText(steps[i], i);
+      g.append(tip);
+      svg.append(g);
+      if (worn < 0.5) for (let t = 0; t < Math.round((1 - worn) * 3); t++) svg.append(mcSvg("path", { d: `M${(p.x + 7 + t * 3).toFixed(1)} ${(p.y + 10).toFixed(1)} q-1 -7 ${t % 2 ? 3 : -2} -11`, class: "grass" }));
+    }
+    y += laneH;
+  }
+  pane.append(el("div", { className: "mc-trails-wrap" }, svg,
+    el("p", { className: "mc-hint", textContent: "Thick, solid lines with sharp prints are well worn and safe to follow. Thin dotted lines with grass have not been walked lately and are verified before an agent follows them." })));
+}
+
 async function paintGraph(pane, repaint) {
   const o = mem.last.overview || await MC().overview();
   mem.last.overview = o;
   const bar = el("div", { className: "mc-toolbar" });
   const seg = el("div", { className: "seg-sm", role: "group" });
-  for (const [k, t] of [["bank", "Memory graph"], ["map", "Notes and tasks map"]]) {
+  for (const [k, t] of [["bank", "Memory graph"], ["trails", "Footprint trails"], ["map", "Notes and tasks map"]]) {
     const b = el("button", { type: "button", textContent: t });
     b.setAttribute("aria-pressed", String(mem.graphMode === k));
     b.onclick = () => { mem.graphMode = k; repaint(); };
@@ -460,6 +518,7 @@ async function paintGraph(pane, repaint) {
   }
   bar.append(seg);
   pane.append(bar);
+  if (mem.graphMode === "trails") { await paintTrails(pane); return; }
   if (mem.graphMode === "map") {
     const holder = el("div");
     pane.append(holder);
