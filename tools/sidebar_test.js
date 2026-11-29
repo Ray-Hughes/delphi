@@ -103,6 +103,7 @@ async function main() {
   await wait(500);
   check("it lands on the Overview, not the chat", await js("state.view"), "overview");
   check("and still has no session", sessions(project.id), 0);
+  await until(`!!document.querySelector(".gs-head")`);
   check("the sessions are labelled", await js(`document.querySelector(".gs-head")?.textContent.startsWith("AI sessions")`), true);
   // Back and forth, and the keyboard, the ways a stray session used to appear.
   await click(`proj-${other.id}`);
