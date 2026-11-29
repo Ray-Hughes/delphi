@@ -1,9 +1,14 @@
 {
   "servers": {
     "vesra": {
-      "command": "node",
-      "args": ["${workspaceFolder}/agent/mcp_server.js"],
-      "env": { "VESRA_ACTOR": "copilot" }
+      "command": "C:\\Users\\OITWPBHugheR\\AppData\\Local\\Programs\\nodejs\\node.EXE",
+      "args": [
+        "C:\\Users\\OITWPBHugheR\\AppData\\Local\\Programs\\Vesra\\resources\\agent\\mcp_server.js"
+      ],
+      "env": {
+        "VESRA_ACTOR": "copilot"
+      },
+      "type": "stdio"
     }
   }
 }
