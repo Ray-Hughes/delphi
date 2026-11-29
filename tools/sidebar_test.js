@@ -8,7 +8,7 @@
 // Opening a project used to land on its chat, with a "+ New session" row right
 // under the pointer that had just clicked, and a person found a session they
 // never meant to make and no way to remove it. The rule now is that opening a
-// project never makes a session: only "+ New AI session" or a first message
+// project never makes a session: only the launcher behind the + in the Sessions header, or a first message
 // does. That rule lives in the renderer, so it is checked there, by clicking
 // the row the way a person does and counting the rows in the database.
 //
@@ -103,8 +103,10 @@ async function main() {
   await wait(500);
   check("it lands on the Overview, not the chat", await js("state.view"), "overview");
   check("and still has no session", sessions(project.id), 0);
-  await until(`!!document.querySelector(".gs-head")`);
-  check("the sessions are labelled", await js(`document.querySelector(".gs-head")?.textContent.startsWith("AI sessions")`), true);
+  await until(`!!document.querySelector(".ss-head")`);
+  check("the sessions are labelled, with no count when empty", await js(`[document.querySelector(".ss-head .ss-label")?.textContent, !!document.querySelector(".ss-head .ss-count")]`), ["Sessions", false]);
+  check("an empty list says so", await js(`!!document.querySelector(".ss-empty")`), true);
+  check("the help is a tooltip, not an icon", await js(`[!document.querySelector(".gs-info"), document.querySelector(".ss-label").title.includes("Claude Code")]`), [true, true]);
   // Back and forth, and the keyboard, the ways a stray session used to appear.
   await click(`proj-${other.id}`);
   await until(`state.projectId === ${other.id}`);
@@ -117,10 +119,54 @@ async function main() {
   await wait(500);
   check("nor does opening its Chat tab", sessions(project.id), 0);
 
-  console.log("\nonly New AI session makes one");
-  check("the row is there", await click("sess-new"), true);
+  console.log("\nonly the launcher makes one");
+  db.createTask({ projectId: project.id, title: "Tidy the importer", status: "todo" });
+  await js(`refresh()`);
+  await wait(400);
+  check("the + button is there", await js(`!!document.querySelector('button[data-row="sess-new"]')`), true);
+  await js(`state.harnesses = [{ key: "claude-code", label: "Claude Code", enabled: true, ready: true }, { key: "codex", label: "Codex", enabled: true, ready: false }, { key: "copilot", label: "Copilot", enabled: false, ready: true }]; localStorage.removeItem("vesra.lastSessionAgent"); 0`);
+  check("opening the launcher makes none", [await click("sess-new"), await js(`!!document.querySelector(".ss-pop")`), sessions(project.id)], [true, true, 0]);
+  check("only runtimes that are on and ready are offered", await js(`[...document.querySelectorAll(".ss-segb")].map((b) => b.getAttribute("aria-label"))`), ["Vesra chat", "Claude Code"]);
+  check("focus is in the prompt", await js(`document.activeElement.classList.contains("ss-input")`), true);
+  check("the worktree needs a task", await js(`document.querySelector("#ss-wt").disabled`), true);
+  await js(`(() => { const i = document.querySelector(".ss-input"); i.value = "tidy"; i.dispatchEvent(new Event("input")); })()`);
+  check("typing offers the project's open tasks", await js(`[...document.querySelectorAll(".ss-opt")].map((o) => o.textContent)`), ["#1Tidy the importer"]);
+  await js(`document.querySelector(".ss-input").dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true })); document.querySelector(".ss-input").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })); 0`);
+  check("arrow and Enter pick a task rather than start", [await js(`document.querySelector(".ss-chip")?.hidden === false && document.querySelector("#ss-wt").disabled`), sessions(project.id)], [false, 0]);
+  await js(`document.querySelector(".ss-pop").dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); 0`);
+  check("Escape closes it and returns focus to the +", await js(`[!document.querySelector(".ss-pop"), document.activeElement.dataset.row]`), [true, "sess-new"]);
+  await js(`document.dispatchEvent(new KeyboardEvent("keydown", { key: "N", ctrlKey: true, shiftKey: true, bubbles: true })); 0`);
+  check("Ctrl+Shift+N opens it", await js(`!!document.querySelector(".ss-pop")`), true);
+  await js(`document.querySelector(".ss-input").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })); 0`);
   await until(`state.sessions.length === 1`);
-  check("one session, and it is open", [sessions(project.id), await js("state.view")], [1, "chat"]);
+  check("Enter alone starts a Vesra chat session, which is open", [sessions(project.id), await js("state.view"), await js(`state.sessions[0].harness`)], [1, "chat", null]);
+  check("the launcher is gone and the agent is remembered", await js(`[!document.querySelector(".ss-pop"), localStorage.getItem("vesra.lastSessionAgent")]`), [true, ""]);
+  await js(`navigate({ view: "overview" })`);
+  await until(`!!document.querySelector(".ss-row")`);
+  check("the session is a row with a count badge", await js(`[document.querySelectorAll(".ss-row").length, document.querySelector(".ss-count")?.textContent]`), [1, "1"]);
+  await click("sess-new");
+  await js(`document.querySelector('.ss-segb[aria-label="Claude Code"]').click(); 0`);
+  await js(`document.querySelector(".ss-go").click(); 0`);
+  await until(`state.sessions.some((s) => s.harness === "claude-code")`);
+  const claude = db.listSessions(project.id).find((s) => s.harness === "claude-code");
+  check("a harness agent starts a harness session and is remembered",
+    [!!claude, claude && claude.title, await js(`localStorage.getItem("vesra.lastSessionAgent")`)], [true, "Claude Code", "claude-code"]);
+  db.deleteSession(claude.id);
+  await js(`localStorage.removeItem("vesra.lastSessionAgent"); refresh()`);
+  await until(`state.sessions.length === 1`);
+  await js(`navigate({ view: "overview" })`);
+  await until(`!!document.querySelector('button[data-row="sess-new"]')`);
+  await click("sess-new");
+  await js(`const i = document.querySelector(".ss-input"); i.value = "say hello"; document.querySelector(".ss-go").click(); 0`);
+  await until(`state.sessions.length === 2`);
+  await until(`state.messages.length > 0`);
+  const hello = db.listSessions(project.id).find((s) => s.harness === null && db.listMessages(s.id).length);
+  check("a prompt becomes the first message of the new session", [!!hello, hello && db.listMessages(hello.id)[0].content], [true, "say hello"]);
+  db.deleteSession(hello.id);
+  await js(`refresh()`);
+  await until(`state.sessions.length === 1`);
+  await js(`navigate({ view: "chat" })`);
+  await wait(300);
 
   console.log("\nremoving a session");
   const made = db.listSessions(project.id)[0];

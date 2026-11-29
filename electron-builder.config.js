@@ -38,6 +38,7 @@ module.exports = {
     "flow-ui.js",
     "tasks-ui.js",
     "sidebar-ui.js",
+    "sessions-ui.js",
     "redesign.css",
     "ext-frame.js",
     "extensions-ui.js",

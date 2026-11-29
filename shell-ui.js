@@ -65,6 +65,7 @@ function paletteEntries() {
   }
   const act = (label, hint, run, keys) => out.push({ kind: "Action", label, hint, icon: "open", run, keys });
   act("New project", "Create a project", () => createProject(), null);
+  if (state.projectId) act("New AI session", "Pick an agent, a prompt or a task", () => setTimeout(() => openSessionLauncher(), 0), `${MOD} Shift N`);
   act("Go back", "Previous place", () => goBack(), `${MOD} [`);
   act("Go forward", "Next place", () => goForward(), `${MOD} ]`);
   act("Show keyboard shortcuts", "The cheat sheet", () => openShortcuts(), "?");
@@ -166,7 +167,7 @@ const SHORTCUTS = [
     [["j"], "Next row"], [["k"], "Previous row"], [["x"], "Tick or untick the row"], [["e"], "Open the row"], [["c"], "New item"], [["/"], "Search"], [[MOD, "B"], "Show or hide the sidebar"],
   ]],
   ["In a project", [
-    [[MOD, "J"], "Flip between chat and terminal"], [["Enter"], "Open the focused row"], [["\u2191", "\u2193"], "Move through the sidebar"],
+    [[MOD, "J"], "Flip between chat and terminal"], [[MOD, "Shift", "N"], "New AI session in the open project"], [["Enter"], "Open the focused row"], [["\u2191", "\u2193"], "Move through the sidebar"],
   ]],
   ["Memory console", [
     [["Click"], "Open a memory in the drawer"], [["Esc"], "Close the drawer"],
@@ -216,6 +217,7 @@ function installShellKeys() {
       return;
     }
     if (mod && e.key === "]") { e.preventDefault(); goForward(); return; }
+    if (mod && e.shiftKey && !e.altKey && e.key.toLowerCase() === "n") { e.preventDefault(); if (!dialogStack.length) openSessionLauncher(); return; }
     if (mod && e.key === ",") { e.preventDefault(); navigate({ projectId: null, view: "settings", query: "" }); return; }
     if (mod || e.altKey || typing(e.target) || dialogStack.length) return;
     if (e.key === "?") { e.preventDefault(); openShortcuts(); return; }

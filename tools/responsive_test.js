@@ -64,6 +64,14 @@ check("the sidebar foot holds Customizations only, no gear, theme or New project
 const sbUi = fs.readFileSync(path.join(ROOT, "sidebar-ui.js"), "utf8");
 check("the sidebar is context sensitive per place, with a New project + in the Projects header", ["today", "inbox", "runs", "memory", "extensions", "settings", "all"].every((k) => new RegExp(`key === "${k}"`).test(sbUi)) && /sbHead\("Projects", \{ icon: "folder", action: \{ title: "New project"/.test(app));
 check("sidebar-ui is loaded and packaged", html.includes("sidebar-ui.js") && fs.readFileSync(path.join(ROOT, "electron-builder.config.js"), "utf8").includes("sidebar-ui.js"));
+const sessUi = fs.readFileSync(path.join(ROOT, "sessions-ui.js"), "utf8");
+const redesignCss = fs.readFileSync(path.join(ROOT, "redesign.css"), "utf8");
+check("sessions-ui is loaded and packaged", html.includes('src="sessions-ui.js"') && fs.readFileSync(path.join(ROOT, "electron-builder.config.js"), "utf8").includes('"sessions-ui.js"'));
+check("the sessions block is compact rows with a count and a + button, not the old text link", /sessionHeadNode/.test(app) && !/\+ New AI session/.test(app) && /className: "ss-add"/.test(sessUi));
+check("the launcher is a keyboard-operable dialog with a radiogroup and an Escape close", /role: "radiogroup"/.test(sessUi) && /key === "Escape"/.test(sessUi) && /aria-activedescendant/.test(sessUi));
+check("the launcher opens from Ctrl+Shift+N and the palette", /shiftKey[^\n]*openSessionLauncher/.test(shell) && /act\("New AI session"/.test(shell));
+check("the launcher fits a 640 px window and hides labels when narrow", /\.ss-pop \{[^}]*width: min\(340px, calc\(100vw - 16px\)\)/.test(redesignCss) && /@media \(max-width: 760px\) \{ \.ss-segl/.test(redesignCss));
+check("the running pulse and the launcher entrance respect reduced motion", /prefers-reduced-motion: reduce\) \{ \.ss-dot\.running, \.ss-pop \{ animation: none/.test(redesignCss) && /data-motion="off"\] \.ss-dot\.running/.test(redesignCss));
 check("Home has a house icon and is the opening view", /house:\s*'/.test(app) && /"house", "Home"/.test(sbUi) && /view: "today",/.test(app));
 const tasksUi = fs.readFileSync(path.join(ROOT, "tasks-ui.js"), "utf8");
 check("task layouts have a switcher, group by and select mode, and are packaged", /taskViewSwitcher/.test(tasksUi) && /taskGroupSelect/.test(tasksUi) && /taskSelectToggle/.test(tasksUi) && html.includes("tasks-ui.js") && fs.readFileSync(path.join(ROOT, "electron-builder.config.js"), "utf8").includes("tasks-ui.js"));

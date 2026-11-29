@@ -851,67 +851,16 @@ const SESSION_HELP = "A conversation with Vesra's chat or with Claude Code, Code
  */
 function sessionKids() {
   const kids = el("div", { className: "gkids" });
-  const info = el("button", { className: "gs-info", type: "button", textContent: "i", title: SESSION_HELP });
-  info.setAttribute("aria-label", `About AI sessions. ${SESSION_HELP}`);
-  kids.append(el("div", { className: "gs-head" }, el("span", { textContent: "AI sessions" }), info));
-
-  const addSession = el("div", { className: "gs sub", tabIndex: 0, role: "button" },
-    el("span", { className: "nm dim", textContent: "+ New AI session" }));
-  addSession.dataset.row = "sess-new";
-  const start = async () => { await newSession(); navigate({ view: "chat" }); };
-  addSession.onclick = start;
-  addSession.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); start(); } };
-  kids.append(addSession);
-
   const all = state.sessions;
+  kids.append(sessionHeadNode(all.length));
+  if (!all.length) kids.append(sessionEmptyNode());
   const showAll = state.sessionsAllFor === state.projectId || all.length <= SESSIONS_SHOWN;
   // Folded, the open conversation still shows, for the reason the open project
   // does under More projects: the sidebar never hides where you are.
   const shown = showAll ? all
     : all.filter((sn, i) => i < SESSIONS_SHOWN || sn.id === state.sessionId);
 
-  for (const sn of shown) {
-    const srow = el("div", {
-      className: "gs sub sess" + (sn.id === state.sessionId && state.view === "chat" ? " on" : ""),
-      tabIndex: 0, role: "button",
-    });
-    srow.dataset.row = "sess-" + sn.id;
-    const when = sessionAgo(sessionLastActive(sn));
-    // The agent is left out when the title already is its name, which is what
-    // a tab in the chat strip is called until someone renames it.
-    const agent = sessionAgent(sn);
-    const meta = [agent === sn.title ? null : agent, when].filter(Boolean).join(" · ");
-    srow.title = `${sn.title || "Session"}\n${meta}`;
-    srow.append(
-      el("span", { className: "sd" + (state.streaming && sn.id === state.sessionId ? " live" : "") }),
-      el("span", { className: "gs-txt" },
-        el("span", { className: "nm", textContent: sn.title || "Session" }),
-        el("span", { className: "gs-meta", textContent: meta })),
-    );
-
-    const openS = async () => {
-      if (state.view !== "chat") { state.sessionId = sn.id; navigate({ view: "chat" }); return; }
-      await openSession(sn.id);
-    };
-
-    const more = el("button", { className: "srow-btn more", type: "button", textContent: "⋯", title: "Rename, archive or delete" });
-    more.setAttribute("aria-label", `Actions for ${sn.title || "this session"}`);
-    more.setAttribute("aria-haspopup", "menu");
-    more.onclick = (e) => { e.stopPropagation(); sessionMenu(sn, more, e.detail === 0); };
-    more.onkeydown = (e) => e.stopPropagation();
-
-    srow.append(el("span", { className: "srow-acts" }, more));
-    srow.onclick = openS;
-    srow.ondblclick = (e) => { e.preventDefault(); renameSession(sn); };
-    srow.onkeydown = (e) => {
-      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openS(); }
-      // The keyboard's own way to a context menu, so the row's actions are not
-      // only for people with a pointer.
-      if (e.key === "ContextMenu" || (e.shiftKey && e.key === "F10")) { e.preventDefault(); sessionMenu(sn, more, true); }
-    };
-    srow.oncontextmenu = (e) => { e.preventDefault(); sessionMenu(sn, more, false, e.clientX, e.clientY); };
-    kids.append(srow);
-  }
+  for (const sn of shown) kids.append(sessionRowNode(sn));
 
   if (all.length > SESSIONS_SHOWN) {
     const hidden = all.length - shown.length;
@@ -13887,6 +13836,8 @@ async function openHarness(key) {
  * path column for sessions made before workspaces existed.
  */
 function sessionFolder(session) {
+  // A worktree session records its own folder, which is not any workspace's.
+  if (session && session.cwd) return session.cwd;
   if (session && session.workspace_id) {
     const w = state.workspaces.find((x) => x.id === session.workspace_id);
     if (w) return w.path;
