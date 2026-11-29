@@ -69,5 +69,25 @@ check("Paper --bg is the warm beige", /--rad-bg:\s*#f3f0e8/.test(html));
 check("Paper content is the lightest surface", /--pane-content:\s*var\(--surface\)/.test(html) && /--rad-surface:\s*#fbf9f4/.test(html));
 check("the caption overlay matches the Paper title bar", /color:\s*"#f3f0e8"/.test(main) && /"#f3f0e8"/.test(main));
 
+// The right rail, inspector, drawers, skeletons and the sidebar's working line.
+// Each is a way to push the page wider than the window, so the narrow rules
+// are checked as source here; the real-window run (the OS window resized to
+// 640px with the Win32 API, every page) is done by hand.
+const polish = fs.readFileSync(path.join(ROOT, "polish-ui.js"), "utf8");
+const builder = fs.readFileSync(path.join(ROOT, "electron-builder.config.js"), "utf8");
+check("the right rail and inspector are in the page", /id="irail"/.test(html) && /id="inspector"/.test(html));
+check("polish-ui.js is loaded and packaged", /src="polish-ui\.js"/.test(html) && /"polish-ui\.js"/.test(builder));
+check("the inspector floats over the page below 1100px, not beside it",
+  /@media \(max-width: 1100px\) \{\s*\.inspector \{[^}]*position: absolute/.test(html));
+check("the inspector width is bounded by the window", /\.inspector \{[^}]*width: min\(300px, calc\(100% - 100px\)\)/.test(html));
+check("the inspector is remembered", /delphi\.inspector\.open/.test(polish));
+check("the sidebar working line is hidden once the sidebar is an icon rail", /@media \(max-width: 760px\) \{ \.sb-status \{ display: none/.test(html));
+check("a drawer is capped at the window width", /\.overlay\.drawer > \.sheet \{[^}]*width: min\(680px, 100%\)/.test(html));
+check("task and note sheets open as drawers", /asDrawer\(overlay, \{ kind: "task" \}\)/.test(app) && /asDrawer\(overlay, \{ kind: "note" \}\)/.test(app));
+check("a drawer traps focus and makes the page inert", /\.inert = true/.test(polish) && /e\.key !== "Tab"/.test(polish));
+check("page transitions and skeletons stand down for reduced motion",
+  /prefers-reduced-motion: reduce\) \{\s*\.page-in/.test(html) && /\.skel-page \{ animation: none/.test(html));
+check("Runs and Memory show a skeleton while they load", /plSkeleton\("runs"\)/.test(app) && /plSkeleton\("memory"\)/.test(app));
+
 console.log(`${checks - failures}/${checks} checks passed`);
 process.exit(failures ? 1 : 0);

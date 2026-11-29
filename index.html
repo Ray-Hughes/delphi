@@ -4019,6 +4019,111 @@
     .head { padding-left: var(--s4); padding-right: var(--s4); }
     .sx-nav { margin: 0 calc(-1 * var(--s4)); padding-left: var(--s4); }
   }
+
+  /* Right icon rail and inspector ------------------------------------------
+     The rail is the thinnest strip in the window and the inspector opens
+     beside it. Both sit behind the work, so they take the chrome tones. Below
+     1100px the inspector floats over the page edge instead of taking width
+     from it, which is what keeps a narrow window from scrolling sideways. */
+  .body { position: relative; }
+  .irail {
+    width: 40px; flex: 0 0 40px; box-sizing: border-box;
+    display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 0;
+    background: var(--pane-rail); border-left: 1px solid var(--line-soft);
+  }
+  .irail .grow { flex: 1; }
+  .irail-btn {
+    width: 30px; height: 30px; display: grid; place-items: center; padding: 0;
+    border: 0; border-radius: var(--r-sm); background: transparent; color: var(--ink-dim); cursor: default;
+  }
+  .irail-btn svg { width: 16px; height: 16px; }
+  .irail-btn:hover { background: var(--raised); color: var(--ink); }
+  .irail-btn.on { background: var(--accent-soft); color: var(--accent-ink); }
+  .irail-btn:focus-visible, .insp-close:focus-visible, .drawer-grip:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .inspector {
+    width: 300px; flex: 0 0 300px; box-sizing: border-box; min-height: 0;
+    display: flex; flex-direction: column;
+    background: var(--pane-head); border-left: 1px solid var(--line-soft);
+    animation: insp-in 160ms ease;
+  }
+  .inspector[hidden] { display: none; }
+  @keyframes insp-in { from { opacity: 0; transform: translateX(10px); } to { opacity: 1; transform: none; } }
+  .insp-head { display: flex; align-items: center; gap: var(--s2); padding: 12px 14px; border-bottom: 1px solid var(--line-soft); }
+  .insp-head h2 { margin: 0; font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-faint); }
+  .insp-head .grow { flex: 1; }
+  .insp-close { width: 26px; height: 26px; display: grid; place-items: center; padding: 0; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--ink-dim); }
+  .insp-close svg { width: 14px; height: 14px; }
+  .insp-close:hover { background: var(--raised); color: var(--ink); }
+  .insp-body { flex: 1; min-height: 0; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+  .insp-kind { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-faint); }
+  .insp-title { margin: 0; font-size: 15px; line-height: 1.35; font-weight: 600; overflow-wrap: anywhere; }
+  .insp-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+  .insp-chip { padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); font-size: 11.5px; color: var(--ink-dim); }
+  .insp-chip.late { color: var(--crit); border-color: color-mix(in srgb, var(--crit) 45%, transparent); }
+  .insp-kv { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; font-size: 12.5px; }
+  .insp-kv dt { color: var(--ink-faint); }
+  .insp-kv dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+  .insp-text { margin: 0; padding: 10px; border-radius: var(--r); background: var(--bg); font-size: 12.5px; line-height: 1.55; color: var(--ink-dim); white-space: pre-wrap; overflow-wrap: anywhere; }
+  .insp-actions { display: flex; flex-wrap: wrap; gap: var(--s2); margin-top: 4px; }
+  .insp-empty { color: var(--ink-faint); font-size: 12.5px; line-height: 1.6; }
+  .insp-empty p { margin: 0; }
+  .insp-skel { gap: 8px; }
+  .inspected { box-shadow: inset 3px 0 0 var(--accent); background-color: var(--accent-soft); }
+  .inspected.card, .inspected.note { box-shadow: 0 0 0 2px var(--accent); }
+  @media (max-width: 1100px) {
+    .inspector { position: absolute; top: 0; right: 40px; bottom: 0; width: min(300px, calc(100% - 100px)); flex: none; box-shadow: var(--shadow); z-index: 20; }
+  }
+
+  /* Drawers ---------------------------------------------------------------
+     The task and note sheets as a panel from the right edge, with the page
+     still visible behind the scrim. The centred sheet stays one click away. */
+  .overlay.drawer { display: flex; justify-content: flex-end; padding: 0; }
+  .overlay.drawer > .sheet {
+    position: relative; width: min(680px, 100%); height: 100%; border-radius: var(--r-lg) 0 0 var(--r-lg); border-right: 0;
+    animation: drawer-in 190ms cubic-bezier(.2, .8, .2, 1);
+  }
+  .overlay:not(.drawer) > .sheet { position: relative; }
+  @keyframes drawer-in { from { transform: translateX(32px); opacity: .4; } to { transform: none; opacity: 1; } }
+  .drawer-grip {
+    position: absolute; top: 12px; right: 56px; z-index: 2; width: 26px; height: 26px; display: grid; place-items: center; padding: 0;
+    border: 0; border-radius: var(--r-sm); background: transparent; color: var(--ink-faint);
+  }
+  .drawer-grip svg { width: 14px; height: 14px; }
+  .drawer-grip.inline { position: static; width: 28px; height: 28px; }
+  .drawer-grip:hover { background: var(--raised); color: var(--ink); }
+  .sheet:focus { outline: none; }
+  .overlay.drawer { background: var(--scrim); }
+
+  /* Page transitions and skeletons ------------------------------------------
+     A page fades up when you arrive on it from another page. Staying on the
+     same page (a filter, a tab inside it) repaints without it. */
+  .page-in { animation: page-in 170ms ease-out; }
+  @keyframes page-in { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: none; } }
+  .skel-page { display: grid; gap: 12px; opacity: 0; animation: skel-appear 160ms ease 120ms forwards; }
+  .content:has(.skel-page) .pane-loading { display: none; }
+  @keyframes skel-appear { to { opacity: 1; } }
+  .skel-group { display: grid; gap: 10px; }
+  .skel-group.stat { grid-template-columns: repeat(auto-fit, minmax(min(100%, 120px), 1fr)); }
+  .skel-group i, .insp-skel i {
+    display: block; height: 64px; border-radius: var(--r-lg);
+    background: linear-gradient(100deg, var(--raised) 30%, var(--line-soft) 50%, var(--raised) 70%); background-size: 200% 100%;
+    animation: skel 1.3s linear infinite;
+  }
+  .skel-group.bar i { height: 36px; }
+  .skel-group.row i { height: 56px; }
+  .insp-skel i { height: 18px; border-radius: var(--r-sm); }
+  @media (prefers-reduced-motion: reduce) {
+    .page-in, .inspector, .overlay.drawer > .sheet { animation: none; }
+    .skel-page { animation: none; opacity: 1; }
+    .skel-group i, .insp-skel i { animation: none; }
+  }
+
+  /* A project the agents are working in says so under its name. */
+  .sb-status { display: flex; align-items: center; gap: 6px; margin: -3px 0 4px 31px; padding: 0 10px; font-size: 11px; color: var(--ink-dim); min-width: 0; }
+  .sb-status::before { content: ""; width: 6px; height: 6px; flex: 0 0 6px; border-radius: 50%; background: var(--accent); animation: ts-pulse 1.4s ease-in-out infinite; }
+  .sb-status span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  @media (prefers-reduced-motion: reduce) { .sb-status::before { animation: none; } }
+  @media (max-width: 760px) { .sb-status { display: none; } }
 </style>
 
 </head>
@@ -4068,12 +4173,18 @@
       </div>
       <div class="content" id="content"></div>
     </main>
+
+    <!-- The inspector and its icon rail. Built and driven by polish-ui.js; the
+         panel is hidden until the rail's first button opens it. -->
+    <aside class="inspector" id="inspector" aria-label="Inspector" hidden></aside>
+    <nav class="irail" id="irail" aria-label="Tools"></nav>
   </div>
 
   <!-- Before app.js, which reads window.delphiTime at load. Its own file so
        tools/time_test.js can require the same code under Node. -->
   <script src="timefmt.js"></script>
   <script src="shell-ui.js"></script>
+  <script src="polish-ui.js"></script>
   <script src="memory-ui.js"></script>
   <script src="ext-frame.js"></script>
   <script src="extensions-ui.js"></script>
