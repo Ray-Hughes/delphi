@@ -4,7 +4,7 @@
 
 <h1>Vesra</h1>
 
-*Formerly Delphi.* Version 2.0 is the same app under a new name; it copies your Delphi data across on first launch and leaves the old folder untouched.
+*Formerly Delphi.* Vesra 2.0 renamed the app and 2.1 redesigned it. It copies your Delphi data across on first launch and leaves the old folder untouched. See the [migration guide](docs/migration.md).
 
 ### A project tracker with a knowledge graph, that your AI agents keep current themselves
 
@@ -38,7 +38,7 @@ learns is still there for the next session.
 
 <br>
 
-[**Why**](#why) · [**Install**](#install) · [**Use**](#use) · [**Sheets**](#sheets) · [**Workbenches**](#workbenches) · [**Agents**](#connecting-an-ai-agent) · [**Graph**](#the-knowledge-graph) · [**Memory bank**](#the-memory-bank) · [**Extensions**](#extensions) · [**Safety**](#safety-guard) · [**Data**](#your-data)
+[**Why**](#why) · [**Install**](#install) · [**Use**](#use) · [**Sheets**](#sheets) · [**Workbenches**](#workbenches) · [**Agents**](#connecting-an-ai-agent) · [**Graph**](#the-knowledge-graph) · [**Memory bank**](#the-memory-bank) · [**Extensions**](#extensions) · [**Safety**](#safety-guard) · [**Data**](#your-data) · [**Migrating**](docs/migration.md)
 
 </div>
 
@@ -178,9 +178,13 @@ choose Vesra. **Windows**: press <kbd>Win</kbd>+<kbd>R</kbd>, run
 | Add a task | Type on the Tasks tab and press Enter |
 | High priority | Start the task with `!` |
 | Link a ticket | Include a reference like `ABC-1234`; it is picked up automatically |
-| Search everything | Type in the top box, or press <kbd>Cmd</kbd>+<kbd>F</kbd> |
+| Search everything | The search box in the top bar, or <kbd>Cmd</kbd>+<kbd>F</kbd> |
 | Jump anywhere, or run an action | The command palette, <kbd>Ctrl</kbd>+<kbd>K</kbd> (<kbd>Cmd</kbd>+<kbd>K</kbd> on a Mac) |
-| Go to a page | Press <kbd>g</kbd>, then <kbd>t</kbd>, <kbd>i</kbd>, <kbd>r</kbd>, <kbd>a</kbd>, <kbd>m</kbd> or <kbd>s</kbd>. <kbd>?</kbd> lists every key |
+| Go to a page | Press <kbd>g</kbd>, then <kbd>h</kbd>, <kbd>i</kbd>, <kbd>r</kbd>, <kbd>a</kbd>, <kbd>m</kbd> or <kbd>s</kbd>. <kbd>?</kbd> lists every key |
+| Move through a list | <kbd>j</kbd> and <kbd>k</kbd> move, <kbd>x</kbd> ticks, <kbd>e</kbd> opens, <kbd>c</kbd> adds, <kbd>/</kbd> searches |
+| See tasks as a board, table or calendar | The **List, Board, Table, Calendar** switcher on any Tasks tab |
+| Group the list, or change many tasks | **Group by** on the list, and **Select** to tick several and mark them done, start them, queue them or delete them |
+| Hide the sidebar | <kbd>Ctrl</kbd>+<kbd>B</kbd>, or the toggle in the top bar |
 | Change status | Hover a task and click **status** to cycle todo, doing, blocked, done |
 | Move between projects | Hover a task and use the **move to** menu |
 | Store a finding | The **Memory** tab, per project |
@@ -190,18 +194,30 @@ choose Vesra. **Windows**: press <kbd>Win</kbd>+<kbd>R</kbd>, run
 | Run Claude Code, Codex or Copilot | The **Chat** tab, then the agent's tab |
 | Read a note as prose | **Memory** tab, switch **Formatted** and **Raw markdown** |
 | Filter the task list | Click any count on a project's **Overview** |
-| Paper (light) or dark | The half-moon button at the bottom of the left rail, or **Switch theme** in <kbd>Ctrl</kbd>+<kbd>K</kbd>. It cycles System, Paper (a warm beige) and Dark; System follows the computer |
+| Paper (light) or dark | The half-moon button at the bottom of the places rail, or **Switch theme** in <kbd>Ctrl</kbd>+<kbd>K</kbd>. It cycles System, Paper (a warm beige) and Dark; System follows the computer |
 | Undo a mistake | The **History** tab. Every change is reversible |
 | Dismiss | <kbd>Esc</kbd>, or click away |
 
 ### The app
 
-The sidebar has seven pages, then your projects, then the **Customizations** rail.
-Each page is a place of its own with its own header, not a tab of another:
+![Vesra Home in the Paper theme: greeting, key figures, focus tasks, agents, memory health, footprints and projects](docs/shot-home-light.png)
+
+The window is laid out the same way everywhere. A **top bar** carries the
+sidebar toggle, back and forward, a breadcrumb, the search box (it opens the
+command palette), a button for the inspector, and Vesra's own minimize, maximize
+and close buttons. The window is frameless, so those buttons are drawn by the
+page and a drawer opens flush to the top edge with its own set. macOS keeps its
+native traffic lights. Below the bar are a slim **places rail** of icons, a
+**sidebar** with your projects, and the **canvas** where the page opens. The
+sidebar shows as an overlay on a narrow window, and <kbd>Ctrl</kbd>+<kbd>B</kbd>
+hides it.
+
+The rail has one icon for each page, with the theme button and Settings at the
+foot. Each page is a place of its own with its own header, not a tab of another:
 
 | Page | Chord | What it is |
 | --- | --- | --- |
-| **Today** | <kbd>g</kbd> <kbd>t</kbd> | What is due, what needs you, what changed, and what your agents are doing |
+| **Home** | <kbd>g</kbd> <kbd>h</kbd> | A command centre, described below |
 | **Needs you** | <kbd>g</kbd> <kbd>i</kbd> | What waits on you across all projects: agents paused until you answer, finished runs to review, and proposals about where an item belongs. Its badge counts them |
 | **Runs** | <kbd>g</kbd> <kbd>r</kbd> | Agents working for you, across every project. Each run has its own Workbench and live Sheet |
 | **All work** | <kbd>g</kbd> <kbd>a</kbd> | Every open task across projects |
@@ -211,9 +227,33 @@ Each page is a place of its own with its own header, not a tab of another:
 
 A project opens on its **Overview**, with tabs for Chat, Tasks, Queue, Pads,
 Memory, Links and History. The chords work when you are not typing in a field.
-The titlebar has back and forward arrows, also <kbd>Ctrl</kbd>+<kbd>[</kbd> and
+The top bar has back and forward arrows, also <kbd>Ctrl</kbd>+<kbd>[</kbd> and
 <kbd>Ctrl</kbd>+<kbd>]</kbd> (<kbd>Cmd</kbd> on a Mac).
 
+**Home** opens when you start Vesra. It greets you, then gives five figures
+(open, late, finished, working, needs you) with 14 day sparklines where they
+make sense, and cards for the tasks in focus (late, due today and under way),
+agents working or waiting, memory health, footprints worn in by agents, how far
+each project has come, and the last 14 days of tasks added and finished. Every
+card has an **Open** button to the page that holds the detail. Cards show a
+skeleton while they load and a small illustration when there is nothing to show.
+
+**Task views.** Every Tasks tab, per project or across all of them, has a
+switcher for **List**, **Board**, **Table** and **Calendar**. The list can be
+grouped by status, project, due date or priority, and **Select** turns the done
+ticks into select boxes; a bar then offers **Done**, **Start**, **Queue** and
+**Delete** for everything selected. Delete is undoable from the project's History
+tab. The layout and grouping are remembered.
+
+**Keys.** In any list of work <kbd>j</kbd> and <kbd>k</kbd> move the focus,
+<kbd>x</kbd> ticks the task, <kbd>e</kbd> opens it, <kbd>c</kbd> jumps to the add
+box and <kbd>/</kbd> to search. They only act when no field has focus and nothing
+is open over the page. <kbd>?</kbd> shows the full sheet.
+
+**Themes.** System, **Paper** (a warm beige, the light theme) and **Dark**. The
+palette also changes density (comfortable or compact) and accent colour.
+Animation and view transitions are switched off when the system asks for reduced
+motion.
 **The command palette** (<kbd>Ctrl</kbd>+<kbd>K</kbd>, <kbd>Cmd</kbd>+<kbd>K</kbd>
 on a Mac, or the key badge in the search box) fuzzy matches pages, projects and
 their tabs, open tasks, the Memory console's tabs, Settings sections, and actions:
@@ -508,6 +548,14 @@ vesra activate vesra              # the project brief, as text
 vesra activate vesra --detail full --budget 1500
 ```
 
+The **Footprint trails** graph (Memory, Graph, Footprint trails) draws each footprint
+as a path of prints, one lane per project. A well worn trail is a thick, warm, solid
+line with sharp prints; one that has not been walked lately is thin and dotted with
+grass growing over it, which is the cue that it will be verified before an agent
+follows it. Home shows the most worn four.
+
+![Footprint trails in the Dark theme](docs/shot-trails-dark.png)
+
 #### The memory console
 
 **Memory** in the sidebar opens a console over the bank (once it exists), with seven
@@ -517,7 +565,7 @@ tabs:
 | --- | --- |
 | **Overview** | Counts, profile, policy and health |
 | **Items** | Search and filter memories; a drawer shows anchors, provenance, feedback, edges and version history, and lets you verify, improve, pin, set confidence or expiry, and act in bulk |
-| **Graph** | The memories and how they connect |
+| **Graph** | The memories and how they connect, as a memory graph, as **Footprint trails**, or as a notes and tasks map |
 | **Processes** | The curation queue, consolidation, the session cache, the staleness sweep, and reverting tuned weights |
 | **Audit** | Verify the hash chain and export it. Never shows content |
 | **Footprints** | Each footprint's path, wear and status, with **Is it safe?**, **Record a walk** and **Forget** |
@@ -564,6 +612,21 @@ version and rolls back if the new one does not start. There is no sandbox beyond
 process boundary and the permission checks, so install what you trust. There is no
 telemetry. The manifest, the `ctx` API, permissions, VA mode and the app's IPC are
 documented in [docs/extensions.md](docs/extensions.md).
+
+On the **Extensions** page every extension is a card of the same size: name,
+version and author, a switch, a short description, status chips and a count of the
+permissions it asks for. **See more** opens a dialog with the full description,
+the permissions in words, settings and the actions. The **Library** tab lists what
+the registry offers, [vesra-extensions](https://github.com/Ray-Hughes/vesra-extensions),
+published at `https://ray-hughes.github.io/vesra-extensions/registry.json`. Two
+extensions are listed there today:
+
+| Extension | What it does | Source |
+| --- | --- | --- |
+| PR Review Assistant | Reviews a pull request with a Copilot session and posts the findings as a GitHub review | [Ray-Hughes/vesra-pr-review](https://github.com/Ray-Hughes/vesra-pr-review) |
+| Repo Map | Maps how your projects' repos connect: APIs, topics, shared libraries and config. Powered by Gortex and run locally | [Ray-Hughes/repo-map](https://github.com/Ray-Hughes/repo-map) |
+
+![The Library tab listing PR Review Assistant and Repo Map](docs/shot-library-light.png)
 
 ---
 
@@ -804,6 +867,11 @@ that it is ignored, and it is never opened. The first time an installed copy
 starts with no database it looks for a pre-installer one in the usual places and
 brings it across, and never over one that exists.
 
+Coming from Delphi: the first launch of 2.x copies the `Delphi` data folder to
+`Vesra`, checks the copy, and leaves a `MIGRATED_TO_VESRA` marker in the old one.
+It never moves or deletes anything. The steps, what is not copied and what stops
+working in 2.2 are in the [migration guide](docs/migration.md).
+
 Set `VESRA_DATA_DIR` (a folder) or `VESRA_DB` (a file) to use somewhere else.
 `make dev` runs the checkout's app on `~/.vesra-dev` that way. Only one app runs
 per database: a second launch brings the first forward and quits.
@@ -856,6 +924,11 @@ reverse any change rather than only the most recent one.
 | `preload.js` | The only bridge the interface has to the data |
 | `app.js` | The interface |
 | `shell-ui.js` | The command palette, shortcut sheet and key chords |
+| `chrome-ui.js` | The window's own chrome: window buttons, places rail, breadcrumb and sidebar toggle |
+| `home-ui.js` | The Home page |
+| `tasks-ui.js`, `flow-ui.js` | The task layout switcher, grouping and select mode; the j, k, x, e, c keys |
+| `redesign.css` | The 2.1 look, layered over `index.html` |
+| `env.js` | The one place `VESRA_*` variables are read, with the `DELPHI_*` fallback |
 | `memory-ui.js` | The Memory console |
 | `extensions-ui.js` | The Extensions page |
 | `memory/` | The memory bank: store, recall, footprints, activation, audit, bundles, console |

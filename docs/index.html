@@ -410,6 +410,7 @@
     <h4>Reference</h4>
     <a href="#data">Where your data lives</a>
     <a href="#shortcuts">Keyboard shortcuts</a>
+    <a href="#migrating">Migrating from Delphi</a>
     <a href="#trouble">Troubleshooting</a>
     <a href="#source">Running from source</a>
   </aside>
@@ -417,7 +418,7 @@
   <main>
     <section class="hero" id="top">
       <p class="eyebrow">Free and open source</p>
-      <p class="formerly">Formerly Delphi. Same app, same data: version 2.0 copies your Delphi data across on first launch.</p>
+      <p class="formerly">Formerly Delphi. Same app, same data: 2.x copies your Delphi data across on first launch and leaves the old folder alone. <a href="#migrating">Migrating</a></p>
       <h1>A project tracker your AI agents keep current themselves</h1>
       <p class="lede">
         Projects hold tasks, memory notes and links. Claude Code and GitHub Copilot
@@ -439,8 +440,8 @@
 
       <div class="shot">
         <div class="shot-bar"><i></i><i></i><i></i></div>
-        <img id="shot-main" src="shot-home.png" width="1140" height="768"
-             alt="Vesra 1.9: the sidebar with Today, Needs you, Runs, All work, Memory, Extensions and Settings, a project's Overview with its progress ring and memory health, and the Customizations rail." />
+        <img data-shot="home" src="shot-home-light.png" width="1446" height="900"
+             alt="Vesra 2.1: the Home page with counts of open, late, finished, working and waiting work, a focus list, agents, memory health and a 14 day activity chart, under the top bar with the rail and sidebar on the left." />
       </div>
     </section>
 
@@ -572,15 +573,18 @@
     <section id="app">
       <h2>The app</h2>
       <p>
-        The sidebar has seven pages. Each is a place of its own with its own header,
-        not a tab of another. Below them are your projects, and at the foot a
-        folded <strong>Customizations</strong> rail.
+        Version 2.1 is a redesign. The top bar carries back and forward, the
+        breadcrumb, a search box that opens the palette, and Vesra's own minimize,
+        maximize and close buttons (on a Mac the native traffic lights stay). Down
+        the left is a narrow <strong>rail</strong> of places, then a
+        <strong>sidebar</strong> for the current place, then the page. The
+        sidebar hides with <kbd>Ctrl</kbd> <kbd>B</kbd>.
       </p>
       <div class="tablewrap">
         <table>
           <thead><tr><th>Page</th><th>Keys</th><th>What it is</th></tr></thead>
           <tbody>
-            <tr><td>Today</td><td><kbd>g</kbd> <kbd>t</kbd></td><td>What is due, what needs you, what changed, and what your agents are doing</td></tr>
+            <tr><td>Home</td><td><kbd>g</kbd> <kbd>h</kbd></td><td>The command centre: counts of open, late, finished, working and waiting work, a focus list, your agents, memory health, footprint wear, project progress and a 14 day activity chart</td></tr>
             <tr><td>Needs you</td><td><kbd>g</kbd> <kbd>i</kbd></td><td>What waits on you across all projects: agents paused until you answer, finished runs to review, and proposals about where an item belongs</td></tr>
             <tr><td>Runs</td><td><kbd>g</kbd> <kbd>r</kbd></td><td>Agents working for you, across every project, each with its own Workbench and live Sheet</td></tr>
             <tr><td>All work</td><td><kbd>g</kbd> <kbd>a</kbd></td><td>Every open task across projects</td></tr>
@@ -592,7 +596,37 @@
       </div>
       <p>
         A project opens on its Overview, with tabs for Chat, Tasks, Queue, Pads,
-        Memory, Links and History. The titlebar has back and forward arrows.
+        Memory, Links and History.
+      </p>
+      <figure>
+        <div class="shot">
+          <div class="shot-bar"><i></i><i></i><i></i></div>
+          <img data-shot="palette" src="shot-palette-light.png" width="1446" height="900" loading="lazy"
+               alt="The command palette open over Home, listing pages, projects and actions." />
+        </div>
+      </figure>
+      <h3>Task views</h3>
+      <p>
+        Open work can be shown as a <strong>List</strong>, a <strong>Board</strong>,
+        a <strong>Table</strong> or a <strong>Calendar</strong>. Group by status,
+        project, due date or priority. <strong>Select</strong> turns on tick boxes
+        and a bar to mark many tasks Done, Start them, Queue them or Delete them
+        at once. Your choice of view and grouping is remembered.
+      </p>
+      <figure>
+        <div class="shot">
+          <div class="shot-bar"><i></i><i></i><i></i></div>
+          <img data-shot="board" src="shot-board-light.png" width="1446" height="900" loading="lazy"
+               alt="All work as a Board with columns by status." />
+        </div>
+      </figure>
+      <h3>Themes and keys</h3>
+      <p>
+        Themes are <strong>System</strong>, <strong>Paper</strong> (the light one)
+        and <strong>Dark</strong>, with a choice of accent, comfortable or compact
+        density, and reduced motion. In a list of tasks, <kbd>j</kbd> and
+        <kbd>k</kbd> move, <kbd>x</kbd> ticks, <kbd>e</kbd> opens, <kbd>c</kbd>
+        starts a new task and <kbd>/</kbd> searches.
       </p>
       <h3>The command palette</h3>
       <p>
@@ -620,7 +654,7 @@
       <figure>
         <div class="shot">
           <div class="shot-bar"><i></i><i></i><i></i></div>
-          <img src="shot-settings.png" width="1140" height="768" loading="lazy"
+          <img data-shot="settings" src="shot-settings-light.png" width="1446" height="900" loading="lazy"
                alt="The Settings page with its list of sections on the left and the General and appearance cards beside it." />
         </div>
       </figure>
@@ -673,12 +707,13 @@
       <figure>
         <div class="shot">
           <div class="shot-bar"><i></i><i></i><i></i></div>
-          <img id="shot-memory" src="shot-memory-dark.png" width="1320" height="880"
-               alt="The Memory tab, showing a pinned gotcha and a decision note rendered as prose." />
+          <img data-shot="trails" src="shot-trails-light.png" width="1446" height="900" loading="lazy"
+               alt="The Memory console's Graph tab in Footprint trails mode, with each agent's trail drawn through the files and notes it touched." />
         </div>
         <figcaption>
           Notes are written as markdown and render as prose by default. Switch to
-          Raw markdown to edit the source, or double click a rendered note.
+          Raw markdown to edit the source, or double click a rendered note. The
+          picture is the Memory console's Graph tab in Footprint trails mode.
         </figcaption>
       </figure>
     </section>
@@ -773,6 +808,22 @@ vesra doctor</code></pre>
         </table>
       </div>
       <p>
+        Every extension is a card of the same size. <strong>See more</strong>
+        opens the full description, the permissions in words, settings and
+        actions. The library is a static file at
+        <code>https://ray-hughes.github.io/vesra-extensions/registry.json</code>
+        and lists two extensions today:
+      </p>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>Extension</th><th>What it does</th><th>Source</th></tr></thead>
+          <tbody>
+            <tr><td>PR Review Assistant</td><td>Reviews a pull request with a Copilot session and posts the findings as a GitHub review</td><td><a href="https://github.com/Ray-Hughes/vesra-pr-review">Ray-Hughes/vesra-pr-review</a></td></tr>
+            <tr><td>Repo Map</td><td>Maps how your projects' repos connect, run locally with Gortex</td><td><a href="https://github.com/Ray-Hughes/repo-map">Ray-Hughes/repo-map</a></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
         An install that already has a database counts as an upgrade, so what was
         working stays on.
       </p>
@@ -791,8 +842,8 @@ vesra ext update [id]  |  vesra ext rollback &lt;id&gt;  |  vesra ext remove &lt
       <figure>
         <div class="shot">
           <div class="shot-bar"><i></i><i></i><i></i></div>
-          <img src="shot-extensions.png" width="1140" height="768" loading="lazy"
-               alt="The Extensions page, showing built-in extensions as cards with an on and off switch, their status and the permissions each asks for." />
+          <img data-shot="library" src="shot-library-light.png" width="1446" height="900" loading="lazy"
+               alt="The Extensions page, Library tab, with uniform cards for each extension and a See more button." />
         </div>
       </figure>
       <p><a href="https://github.com/Ray-Hughes/vesra/blob/main/docs/extensions.md">Extensions in full: the manifest, the API, permissions, VA mode and the installer</a></p>
@@ -1052,7 +1103,9 @@ Windows    powershell -ExecutionPolicy Bypass -File install\mcp.ps1</code></pre>
           <tbody>
             <tr><td><kbd>Ctrl</kbd> <kbd>T</kbd></td><td>Show or hide Vesra, from anywhere</td></tr>
             <tr><td><kbd>Cmd</kbd> <kbd>K</kbd></td><td>Command palette</td></tr>
-            <tr><td><kbd>g</kbd> then <kbd>t</kbd> <kbd>i</kbd> <kbd>r</kbd> <kbd>a</kbd> <kbd>m</kbd> <kbd>s</kbd></td><td>Go to Today, Needs you, Runs, All work, Memory, Settings</td></tr>
+            <tr><td><kbd>g</kbd> then <kbd>h</kbd> <kbd>i</kbd> <kbd>r</kbd> <kbd>a</kbd> <kbd>m</kbd> <kbd>s</kbd></td><td>Go to Home, Needs you, Runs, All work, Memory, Settings</td></tr>
+            <tr><td><kbd>j</kbd> <kbd>k</kbd> <kbd>x</kbd> <kbd>e</kbd> <kbd>c</kbd> <kbd>/</kbd></td><td>In a task list: move, tick, open, new task, search</td></tr>
+            <tr><td><kbd>Ctrl</kbd> <kbd>B</kbd></td><td>Hide or show the sidebar</td></tr>
             <tr><td><kbd>?</kbd></td><td>The shortcut sheet</td></tr>
             <tr><td><kbd>Cmd</kbd> <kbd>,</kbd></td><td>Settings</td></tr>
             <tr><td><kbd>Cmd</kbd> <kbd>F</kbd></td><td>Search everything</td></tr>
@@ -1066,6 +1119,34 @@ Windows    powershell -ExecutionPolicy Bypass -File install\mcp.ps1</code></pre>
         </table>
       </div>
       <p>On Windows, read <kbd>Cmd</kbd> as <kbd>Ctrl</kbd> throughout.</p>
+    </section>
+
+    <section id="migrating">
+      <h2>Migrating from Delphi</h2>
+      <p>
+        Vesra 2.x was called Delphi in 1.x. On the first launch it
+        <strong>copies</strong> your <code>Delphi</code> data folder to
+        <code>Vesra</code> (the database and the memory bundle), never moves it, and writes a <code>MIGRATED_TO_VESRA</code>
+        marker in the old folder so it is not copied twice. Delete the old
+        folder when you are happy.
+      </p>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>Was</th><th>Is</th></tr></thead>
+          <tbody>
+            <tr><td><code>delphi</code> command</td><td><code>vesra</code></td></tr>
+            <tr><td><code>DELPHI_*</code> variables</td><td><code>VESRA_*</code></td></tr>
+            <tr><td><code>window.delphi</code></td><td><code>window.vesra</code></td></tr>
+            <tr><td><code>delphi-extension.json</code></td><td><code>vesra-extension.json</code></td></tr>
+            <tr><td>Delphi installers</td><td><code>Vesra-Setup.exe</code>, <code>Vesra-mac-*.dmg</code> and <code>.zip</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        The old names still work as fallbacks until 2.2. Run
+        <code>vesra setup</code> to repoint the MCP entries your editors hold.
+        <a href="https://github.com/Ray-Hughes/vesra/blob/main/docs/migration.md">The migration guide in full</a>
+      </p>
     </section>
 
     <section id="trouble">
@@ -1219,7 +1300,9 @@ make start</code></pre>
 
   function paintShots() {
     const suffix = current() === "dark" ? "dark" : "light";
-    document.getElementById("shot-memory").src = "shot-memory-" + suffix + ".png";
+    document.querySelectorAll("img[data-shot]").forEach(function (img) {
+      img.src = "shot-" + img.getAttribute("data-shot") + "-" + suffix + ".png";
+    });
     document.getElementById("shot-sheet").src = "shot-sheet-" + suffix + ".png";
     document.getElementById("shot-workbench").src = "shot-workbench-" + suffix + ".png";
   }

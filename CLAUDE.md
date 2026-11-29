@@ -50,6 +50,9 @@ or `%APPDATA%\Vesra` from a test, use a temp folder or `VESRA_HOME`.
 | `main.js` | Electron main process. Owns settings, the tray, the hotkey, the scheduler and every IPC handler |
 | `preload.js` | The only bridge. Exposes `window.vesra` and unwraps `{ok, data}` so the renderer can await plain values |
 | `app.js` | Renderer. Talks to the main process through `window.vesra` only |
+| `chrome-ui.js`, `home-ui.js`, `shell-ui.js`, `tasks-ui.js`, `flow-ui.js`, `polish-ui.js`, `redesign.css` | The 2.1 interface, loaded after `app.js`'s helpers and used at call time: window buttons, places rail and breadcrumb; the Home page; the command palette, shortcut sheet and `g` chords; the task List, Board, Table and Calendar switcher with group by and select mode; the `j k x e c /` keys; the inspector. Every node is built with `el()`, never from a string |
+| `env.js` | Reads `VESRA_*` variables, then `DELPHI_*` with a deprecation note |
+| `docs/` | The GitHub Pages site (`index.html`, served at https://ray-hughes.github.io/vesra/), the migration guide, and the extension and memory bank guides. Plain hyphens only, as everywhere else |
 | `index.html` | All styling. Design tokens at the top, components below |
 | `pads.js` | The scratchpad grammar. Pure text in, text out, no database and no dependencies |
 | `ai.js` | Talking to a model directly, for Vesra's own chat |

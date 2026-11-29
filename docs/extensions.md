@@ -92,7 +92,7 @@ Return values must be JSON. Logs: anything the extension writes to stdout or
 stderr goes to `<data>/extension-data/<id>/extension.log` (stdout is the wire,
 so `console.log` is safe: it is redirected).
 
-Build the package however you like. `vesra-pr-review-seed/scripts/pack.js` is a
+Build the package however you like. [`scripts/pack.js` in vesra-pr-review](https://github.com/Ray-Hughes/vesra-pr-review) is a
 dependency free example that writes `release/<id>-<version>.tgz` and a
 `.sha256` beside it.
 
@@ -260,11 +260,28 @@ runs when it is on.
 
 ## Library and installing
 
-The library is a static `registry.json` (see `vesra-extensions-seed/README.md`
+The library is a static `registry.json` (see the README of
+[Ray-Hughes/vesra-extensions](https://github.com/Ray-Hughes/vesra-extensions)
 for the format and the publish-by-PR flow). The address is
-`https://ray-hughes.github.io/vesra-extensions/registry.json` (the old `vesra-extensions` address is tried when it does not answer, and a stored copy of it follows the default) unless
+`https://ray-hughes.github.io/vesra-extensions/registry.json` (the old `delphi-extensions` address is tried when it does not answer, and a stored copy of it follows the default) unless
 `VESRA_LIBRARY_URL`, `vesra ext library <url>` or the `ext:setLibrary` IPC
 changes it. `file://` paths and loopback http work too.
+
+The registry lists two extensions at the moment:
+
+| id | name | source |
+| --- | --- | --- |
+| `pr-review` | PR Review Assistant: reviews a pull request with a Copilot session and posts the findings as a GitHub review | [Ray-Hughes/vesra-pr-review](https://github.com/Ray-Hughes/vesra-pr-review) |
+| `repo-map` | Repo Map: maps how your projects' repos connect (APIs, topics, shared libraries, config), powered by Gortex and run locally | [Ray-Hughes/repo-map](https://github.com/Ray-Hughes/repo-map) |
+
+Neither is `vaApproved`, so neither shows in the default library in VA mode.
+
+In the app, the **Library** tab and the **Installed** tab show the same kind of
+card: a fixed size, with the name, version, author, a description clipped to a
+few lines, chips and a count of permissions. **See more** opens a dialog with the
+whole description, each permission in words, the settings and the actions
+(install, update, roll back, remove). Nothing expands in place, so the grid stays
+even however much an extension has to say.
 
 Install steps (`src/extensions/installer.js`):
 

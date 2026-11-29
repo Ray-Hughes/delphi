@@ -167,8 +167,13 @@ Desktop and the Copilot CLI (`~/.copilot/mcp-config.json`), keeping a `.bak` of 
 file. The app does the same once on its first 2.0 launch. `VESRA_*` variables are read
 first and `DELPHI_*` after them, with a one-time deprecation note on stderr; the
 `delphi` command forwards to `vesra`. The old names stop working in 2.2. The data
-folder is copied (never moved) from `Delphi` to `Vesra` on first launch;
+folder is copied (never moved) from `Delphi` to `Vesra` on first launch, and the old
+folder gets a `MIGRATED_TO_VESRA` marker so it is not copied twice;
 `VESRA_HOME` overrides the folder, and `vesra doctor` reports which one is in use.
+In the renderer and in extension pages the bridge is `window.vesra` (`window.delphi`
+is the same object), and an extension's manifest is `vesra-extension.json` (the old
+`delphi-extension.json` is still read). All of the old names are removed in 2.2.
+`docs/migration.md` is the guide for people.
 
 ## Connecting
 
