@@ -33,7 +33,7 @@ function fuzzy(query, text) {
 }
 
 const PALETTE_PAGES = [
-  ["Today", "today", "sun", "g t", "What is due, what needs you, what changed"],
+  ["Home", "today", "sun", "g h", "What is late, who is working, what waits on you"],
   ["Needs you", "inbox", "inbox", "g i", "Questions and approvals waiting on you"],
   ["Runs", "runs", "runs", "g r", "Agents working and finished"],
   ["All work", "new", "list", "g a", "Every open task across projects"],
@@ -160,7 +160,10 @@ const SHORTCUTS = [
     [[MOD, "["], "Back"], [[MOD, "]"], "Forward"], [[MOD, ","], "Settings"], [[MOD, "\\"], "Show or hide the inspector"], [["Esc"], "Close, clear, or hide the window"],
   ]],
   ["Go to (press g, then)", [
-    [["g", "t"], "Today"], [["g", "i"], "Needs you"], [["g", "r"], "Runs"], [["g", "a"], "All work"], [["g", "m"], "Memory"], [["g", "s"], "Settings"],
+    [["g", "h"], "Home"], [["g", "i"], "Needs you"], [["g", "r"], "Runs"], [["g", "a"], "All work"], [["g", "m"], "Memory"], [["g", "s"], "Settings"],
+  ]],
+  ["Lists of work", [
+    [["j"], "Next row"], [["k"], "Previous row"], [["x"], "Tick or untick the row"], [["e"], "Open the row"], [["c"], "New item"], [["/"], "Search"], [[MOD, "B"], "Show or hide the sidebar"],
   ]],
   ["In a project", [
     [[MOD, "J"], "Flip between chat and terminal"], [["Enter"], "Open the focused row"], [["\u2191", "\u2193"], "Move through the sidebar"],
@@ -186,7 +189,7 @@ function openShortcuts() {
 
 // Keys ---------------------------------------------------------------------------
 
-const CHORDS = { t: "today", i: "inbox", r: "runs", a: "new", m: "memory", s: "settings" };
+const CHORDS = { h: "today", t: "today", i: "inbox", r: "runs", a: "new", m: "memory", s: "settings" };
 let chordAt = 0;
 
 /** Keeps the titlebar arrows honest after every navigation. */
