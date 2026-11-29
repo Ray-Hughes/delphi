@@ -245,7 +245,7 @@ function installChrome() {
   document.addEventListener("click", (e) => {
     if (!narrowShell() || !body.classList.contains("side-open") || !e.target.closest) return;
     if (e.target.closest("#tb-side")) return;
-    const choosing = e.target.closest("#sidebar .proj") && !e.target.closest(".proj-more");
+    const choosing = e.target.closest("#sidebar .proj, #sidebar .sb-link, #sidebar .cust-row") && !e.target.closest(".proj-more");
     if (!e.target.closest("#sidebar") || choosing) sidebarToggle(false);
   }, true);
   window.addEventListener("resize", () => {

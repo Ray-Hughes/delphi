@@ -38,7 +38,7 @@ const ui = read("extensions-ui.js");
 t.check("frames are sandboxed with scripts only", /setAttribute\("sandbox", "allow-scripts"\)/.test(ui) && !/allow-same-origin/.test(ui));
 t.check("messages are matched to a frame the host made", /contentWindow === event\.source/.test(ui));
 t.check("the palette lists extension views and commands", /function exPaletteEntries/.test(ui) && /exPaletteEntries\(go\)/.test(read("shell-ui.js")));
-t.check("the sidebar draws a row per view", /\.\.\.exNavRows\(navRow\)/.test(read("app.js")) && /exViewKey\(\)/.test(read("app.js")));
+t.check("the sidebar draws a row per view", /exViewList\(\)/.test(read("sidebar-ui.js")) && /go: sbGo\(`ext:\$\{v\.id\}`\)/.test(read("sidebar-ui.js")) && /exs\.rows/.test(read("app.js")));
 t.check("render() mounts ext: views and puts frames away elsewhere", /renderExtensionView/.test(read("app.js")) && /exHideFrames\(\)/.test(read("app.js")));
 t.check("settings are fields in the See more dialog, not a drawer", /d\.body\.append\(exSettings\(r\)\)/.test(ui) && !/mcDrawer\(`\$\{r\.name\} settings`/.test(ui));
 t.check("the script ships and loads before the page that uses it", /ext-frame\.js/.test(read("electron-builder.config.js")) && read("index.html").indexOf("ext-frame.js") < read("index.html").indexOf("extensions-ui.js"));

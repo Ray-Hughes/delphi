@@ -4617,6 +4617,10 @@ function renderTasks(root) {
     blocked: [(t) => t.status === "blocked", "blocked"],
     overdue: [isOverdue, "overdue"],
     done: [(t) => t.status === "done", "done"],
+    today: [(t) => t.status !== "done" && TIME.dueState(t.due) === "today", "due today"],
+    upcoming: [sbIsUpcoming, "coming up"],
+    unassigned: [(t) => t.status !== "done" && !t.assignee, "unassigned"],
+    high: [(t) => t.status !== "done" && t.priority === "high", "high priority"],
   };
   const active = filters[state.taskFilter];
   let shown = active ? state.tasks.filter(active[0]) : state.tasks;
@@ -7109,7 +7113,7 @@ async function renderSettings(root) {
   root.append(page);
 
   // Scroll-spy: the section nearest the top of the pane is the one being read.
-  const mark = (id) => { for (const [k, l] of links) l.setAttribute("aria-current", String(k === id)); };
+  const mark = (id) => { for (const [k, l] of links) l.setAttribute("aria-current", String(k === id)); if (typeof sbMarkSettings === "function") sbMarkSettings(id); };
   mark(categories[0].id);
   const seen = new Set();
   const io = new IntersectionObserver((entries) => {
@@ -11190,25 +11194,34 @@ function paintRuns(root) {
   const page = el("div", { className: "home-page" });
   page.append(slotsBar());
 
-  const running = runsIn(["running"]);
-  const queued = runsIn(["queued"]).sort(byQueueOrder);
-  const waiting = waitingRuns().sort(byWaitAge);
-  const finishedAll = runsIn(["done", "failed", "stopped"]);
-  const finished = state.runsEarlier ? finishedAll : finishedAll.filter((r) => isToday(r.finished_at || r.updated_at));
+  const f = state.runsFilter || "all";
+  const mine = (r) => !state.runsAgent || r.harness === state.runsAgent;
+  const running = runsIn(["running"]).filter(mine);
+  const queued = runsIn(["queued"]).filter(mine).sort(byQueueOrder);
+  const waiting = waitingRuns().filter(mine).sort(byWaitAge);
+  const finishedAll = runsIn(["done", "failed", "stopped"]).filter(mine);
+  // Done and Failed look further back than today, since that is what they were asked for.
+  const wide = state.runsEarlier || f === "done" || f === "failed";
+  const finished = (wide ? finishedAll : finishedAll.filter((r) => isToday(r.finished_at || r.updated_at)))
+    .filter((r) => f === "done" ? r.state === "done" : f === "failed" ? r.state !== "done" : true);
+  const showLeft = f !== "waiting";
+  const showRight = f === "all" || f === "waiting";
+  const show = (k) => f === "all" || f === k || (k === "finished" && (f === "done" || f === "failed"));
 
   const box = (rows, empty) => el("div", { className: "box" }, rows.length ? rows : el("div", { className: "empty-line", textContent: empty }));
 
   const left = el("div");
-  left.append(section("Running", running.length, "each in its own Workbench",
+  if (showLeft && show("running")) left.append(section("Running", running.length, "each in its own Workbench",
     box(running.map(runningRow), "Nothing is running. Hand a task to an agent from its panel, or approve one waiting on you.")));
-  if (queued.length) {
+  if (queued.length && show("queued") || f === "queued") {
     const hint = reorderOn() && queued.length > 1 ? "start in this order as slots free; drag to change it" : "start in this order as slots free";
-    left.append(section("Queued", queued.length, hint, box(queued.map((r, i) => queuedRow(r, i, queued)), "")));
+    left.append(section("Queued", queued.length, hint, box(queued.map((r, i) => queuedRow(r, i, queued)), "Nothing is queued.")));
   }
   const earlier = el("button", { className: "ts-linkbtn", type: "button", textContent: state.runsEarlier ? "Today only" : "Earlier" });
   earlier.onclick = () => { state.runsEarlier = !state.runsEarlier; render(); };
-  left.append(section(state.runsEarlier ? "Finished" : "Finished today", finished.length, earlier,
-    box(finished.map(finishedRow), state.runsEarlier ? "Nothing has finished yet." : "Nothing has finished today.")));
+  const word = f === "failed" ? "Failed" : f === "done" ? "Done" : state.runsEarlier ? "Finished" : "Finished today";
+  if (showLeft && show("finished")) left.append(section(word, finished.length, f === "all" ? earlier : "",
+    box(finished.map(finishedRow), f === "failed" ? "Nothing has failed." : wide ? "Nothing has finished yet." : "Nothing has finished today.")));
 
   // Each agent's own unit, summed per agent and never across them.
   const totals = new Map();
@@ -11219,7 +11232,7 @@ function paintRuns(root) {
     totals.set(r.harness, t);
   }
   const spent = [...totals.values()].filter((t) => t.usd || t.tokens);
-  if (spent.length) {
+  if (spent.length && left.lastChild) {
     const note = el("div", { className: "rule-note" }, "Today so far: ");
     spent.forEach((t, i) => note.append(i ? ", " : "", el("b", { textContent: `${t.label} ${t.usd ? `$${t.usd.toFixed(2)}` : `${compactNumber(t.tokens)} tokens`}` })));
     note.append(". Each agent reports its own unit, so they are not added together.");
@@ -11230,7 +11243,10 @@ function paintRuns(root) {
   right.append(section("Waiting on you", waiting.length, "paused until you answer",
     box(waiting.map(waitingRow), "Nothing is waiting on you.")));
 
-  page.append(el("div", { className: "runs-cols" }, left, right));
+  const cols = el("div", { className: "runs-cols" + (showLeft && showRight ? "" : " single") });
+  if (showLeft) cols.append(left);
+  if (showRight) cols.append(right);
+  page.append(cols);
   root.append(page);
 }
 
@@ -13230,6 +13246,8 @@ function renderSidebar() {
     state.runs.map((r) => [r.project_id, r.state]), needsYouTotal(),
     [...late], [...touched], (state.sessions || []).map((x) => [x.id, x.title, x.run_state, x.harness, sessionAgo(sessionLastActive(x))]), state.sessionId, state.pane,
     state.workspaces, state.workspaceId, exEnabledCount(), state.custOpen, exViewKey(),
+    state.inboxFilter, state.inboxGroup, state.runsFilter, state.runsAgent, mem.tab, exs.tab, state.taskFilter, localStorage.getItem("vesra.allview"),
+    state.everyTask.map((t) => `${t.status}${t.due || ""}${t.assignee || ""}${t.priority || ""}`).join("|"), (exs.rows || []).map((r) => [r.id, r.enabled, r.name]),
   ]);
   if (sig === sidebarSig && $("projects").childNodes.length) return;
   if (pointerDown && $("projects").childNodes.length) { afterPointer.add(renderSidebar); return; }
@@ -13250,44 +13268,6 @@ function paintSidebar() {
   box.onkeydown = sidebarArrows;
 
   const place = sidebarPlace();
-  const running = runsIn(["running"]);
-  const waiting = needsYouTotal();
-  // The same count All work's header gives, from the same list.
-  const openTasks = state.everyTask.filter((t) => t.status !== "done").length;
-  const notes = state.projects.reduce((n, p) => n + (p.note_count || 0), 0);
-
-  const navRow = (key, icon, label, right, go) => {
-    const row = el("div", { className: "proj" + (place === key ? " active" : ""), tabIndex: 0, role: "button" });
-    row.dataset.row = "nav-" + key;
-    row.title = label;
-    if (place === key) row.setAttribute("aria-current", "page");
-    row.append(el("span", { className: "ico" }, homeIcon(icon)), el("span", { className: "proj-name", textContent: label }));
-    if (right) row.append(right);
-    const open = () => { $("search").value = ""; go(); };
-    row.onclick = open;
-    row.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } };
-    return row;
-  };
-  const count = (n) => (n ? el("span", { className: "count", textContent: String(n) }) : null);
-  const nav = el("div", { className: "nav" });
-  nav.append(
-    navRow("today", "house", "Home", count(todayItems().length), () => navigate({ projectId: null, view: "today", query: "" })),
-    navRow("inbox", "inbox", "Needs you", waiting ? el("span", { className: "badge hot", textContent: String(waiting) }) : null,
-      () => navigate({ projectId: null, view: "inbox", query: "" })),
-    navRow("runs", "runs", "Runs", running.length ? el("span", { className: "badge live" }, el("span", { className: "live-dot" }), String(running.length)) : null,
-      () => navigate({ projectId: null, view: "runs", query: "" })),
-    navRow("all", "list", "All work", count(openTasks), () => navigate({ projectId: null, view: "new", query: "" })),
-    navRow("memory", "memory", "Memory", count(notes), () => navigate({ projectId: null, view: "memory", query: "" })),
-    navRow("extensions", "puzzle", "Extensions", count(exEnabledCount()), () => navigate({ projectId: null, view: "extensions", query: "" })),
-    ...exNavRows(navRow),
-    navRow("settings", "gear", "Settings", null, () => navigate({ projectId: null, view: "settings", query: "" })),
-  );
-  box.append(nav, el("div", { className: "side-sep" }));
-
-  if (!state.projects.length) {
-    box.append(el("div", { className: "pp-empty", textContent: "No projects yet. Make one with New project below, or file a task from an agent." }));
-  }
-
   const { pinned, active, rest, late } = sidebarGroups();
   const agentsOn = new Map();
   for (const r of state.runs) {
@@ -13340,45 +13320,59 @@ function paintSidebar() {
     return [r, ...status, kids];
   };
 
-  if (pinned.length) {
-    box.append(el("div", { className: "side-label" }, "Pinned"));
-    pinned.forEach((p) => box.append(...row(p)));
-  }
-  if (active.length) {
-    box.append(el("div", { className: "side-label" }, "Active", el("span", { className: "grow" }), el("span", { className: "n", textContent: `last ${ACTIVE_DAYS} days` })));
-    active.forEach((p) => box.append(...row(p)));
-  }
-  if (rest.length) {
-    const fold = el("div", { className: "fold-row" + (state.restOpen ? " open" : ""), tabIndex: 0, role: "button" });
-    fold.dataset.row = "fold";
-    fold.setAttribute("aria-expanded", String(!!state.restOpen));
-    // "More projects (14)" rather than "Everything else" and a bare number,
-    // which read as a place of its own rather than as the rest of this list.
-    const word = pinned.length || active.length ? "More projects" : "Projects";
-    fold.append(el("span", { className: "car", textContent: "▸" }), el("span", { className: "grow", textContent: `${word} (${rest.length})` }));
-    fold.title = `Projects with nothing new in the last ${ACTIVE_DAYS} days, or hidden from Active. Right click a project to pin or hide it.`;
-    const lateInside = rest.reduce((n, p) => n + (late.get(p.id) || 0), 0);
-    // Folded only: open, each row below says its own.
-    if (!state.restOpen && lateInside) fold.append(el("span", { className: "od", textContent: `${lateInside} late` }));
-    // Remembered in this window's storage: it is a view preference, and losing
-    // it to private storage costs nothing worse than a closed fold.
-    const toggle = () => {
-      state.restOpen = !state.restOpen;
-      try { localStorage.setItem("vesra.sidebar.moreOpen", state.restOpen ? "1" : "0"); } catch {}
-      renderSidebar();
-    };
-    fold.onclick = toggle;
-    fold.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(); } };
-    box.append(fold);
-    if (state.restOpen) rest.forEach((p) => box.append(...row(p)));
-    // Folded, the open project still shows, so the sidebar never hides where
-    // you are; marked, so it is plain why it is there.
-    else rest.filter((p) => p.id === state.projectId).forEach((p) => box.append(...row(p, { outside: true })));
-  }
+  // The project list, built as a section so any place can place it, and so its
+  // header can carry the New project button.
+  const projectsSection = () => {
+    const plist = el("div", { className: "sb-list" });
+    if (!state.projects.length) {
+      plist.append(el("div", { className: "pp-empty", textContent: "No projects yet. Make one with the + above, or file a task from an agent." }));
+    }
+    if (pinned.length) {
+      plist.append(el("div", { className: "side-label" }, "Pinned"));
+      pinned.forEach((p) => plist.append(...row(p)));
+    }
+    if (active.length) {
+      plist.append(el("div", { className: "side-label" }, "Active", el("span", { className: "grow" }), el("span", { className: "n", textContent: `last ${ACTIVE_DAYS} days` })));
+      active.forEach((p) => plist.append(...row(p)));
+    }
+    if (rest.length) {
+      const fold = el("div", { className: "fold-row" + (state.restOpen ? " open" : ""), tabIndex: 0, role: "button" });
+      fold.dataset.row = "fold";
+      fold.setAttribute("aria-expanded", String(!!state.restOpen));
+      // "More projects (14)" rather than "Everything else" and a bare number,
+      // which read as a place of its own rather than as the rest of this list.
+      const word = pinned.length || active.length ? "More projects" : "Projects";
+      fold.append(el("span", { className: "car", textContent: "▸" }), el("span", { className: "grow", textContent: `${word} (${rest.length})` }));
+      fold.title = `Projects with nothing new in the last ${ACTIVE_DAYS} days, or hidden from Active. Right click a project to pin or hide it.`;
+      const lateInside = rest.reduce((n, p) => n + (late.get(p.id) || 0), 0);
+      // Folded only: open, each row below says its own.
+      if (!state.restOpen && lateInside) fold.append(el("span", { className: "od", textContent: `${lateInside} late` }));
+      // Remembered in this window's storage: it is a view preference, and losing
+      // it to private storage costs nothing worse than a closed fold.
+      const toggle = () => {
+        state.restOpen = !state.restOpen;
+        try { localStorage.setItem("vesra.sidebar.moreOpen", state.restOpen ? "1" : "0"); } catch {}
+        renderSidebar();
+      };
+      fold.onclick = toggle;
+      fold.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(); } };
+      plist.append(fold);
+      if (state.restOpen) rest.forEach((p) => plist.append(...row(p)));
+      // Folded, the open project still shows, so the sidebar never hides where
+      // you are; marked, so it is plain why it is there.
+      else rest.filter((p) => p.id === state.projectId).forEach((p) => plist.append(...row(p, { outside: true })));
+    }
+    return el("section", { className: "sb-sec sb-projects" },
+      sbHead("Projects", { icon: "folder", action: { title: "New project", go: () => createProject() } }), plist);
+  };
 
-  const add = el("button", { className: "btn wide", type: "button" }, homeIcon("plus"), "New project");
-  add.onclick = () => createProject();
-  foot.append(customizations(), add);
+  const touched = projectPulse().touched;
+  const wrap = el("div", { className: "sb-ctx" + (sbSwap.place !== undefined && sbSwap.place !== (place || "project") ? " swap" : ""), "data-place": place || "project" });
+  wrap.dataset.place = place || "project";
+  sbSwap.place = place || "project";
+  wrap.append(...sbContext(place, { projectRows: row, projectsSection, touched }));
+  box.append(wrap);
+  foot.append(customizations());
 }
 
 /**
@@ -13398,7 +13392,8 @@ function customizations() {
   ];
   const box = el("div", { className: "cust" });
   const head = el("button", { className: "cust-head", type: "button", "aria-expanded": String(open) },
-    el("span", { className: "cust-caret", textContent: open ? "\u25BE" : "\u25B8" }), el("span", { textContent: "Customizations" }));
+    el("span", { className: "sb-ico" }, sbIcon("sliders")), el("span", { className: "sb-title", textContent: "Customizations" }), el("span", { className: "grow" }),
+    el("span", { className: "cust-caret", textContent: open ? "\u25BE" : "\u25B8" }));
   head.onclick = () => {
     state.custOpen = !open;
     try { localStorage.setItem("vesra.sidebar.custOpen", state.custOpen ? "1" : "0"); } catch {}
@@ -13408,7 +13403,7 @@ function customizations() {
   box.append(head);
   if (open) {
     for (const [label, n, section, icon, view] of items) {
-      const row = el("button", { className: "cust-row", type: "button" }, el("span", { className: "ico" }, homeIcon(icon)), el("span", { className: "cust-name", textContent: label }), el("span", { className: "count", textContent: String(n) }));
+      const row = el("button", { className: "cust-row", type: "button" }, el("span", { className: "sb-ico" }, sbIcon(icon)), el("span", { className: "cust-name", textContent: label }), el("span", { className: "sb-count", textContent: String(n) }));
       row.onclick = () => {
         $("search").value = "";
         navigate({ projectId: null, view: view || "settings", query: "" });
