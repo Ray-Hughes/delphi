@@ -4,7 +4,7 @@
  * main.js passes its own `handle` (the one that wraps results as { ok, data })
  * and `send`, so this file stays free of Electron and can be tested with fakes.
  * Channel names are the contract the Extensions screen is built against; they
- * are listed in docs/extensions.md and mirrored by window.delphi.extensions in
+ * are listed in docs/extensions.md and mirrored by window.vesra.extensions in
  * preload.js.
  */
 const state = require("./state");
@@ -37,7 +37,7 @@ function register({ handle, send, env = process.env, dbPath, dirs, callTool, bac
   state.seed(resolved, { dbPath });
   const { host, installer } = createHost({
     dirs: resolved, env, fetchImpl, appVersion,
-    backend: { ...backend, callTool: callTool || (async () => { throw new Error("The Delphi server is not available."); }) },
+    backend: { ...backend, callTool: callTool || (async () => { throw new Error("The Vesra server is not available."); }) },
     isCoreTool: () => false,
   });
 

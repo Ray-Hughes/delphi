@@ -49,7 +49,7 @@ export interface Context {
     status(): Promise<{ available: boolean; harness: string | null; fix: string | null }>;
     startSession(args: object): Promise<Json>; resumeSession(args: object): Promise<Json>; stopSession(args: object): Promise<Json>;
   };
-  /** github:read, github:review for writes; net:github for the host. Tokens come from GH_TOKEN or git credential, never Delphi. */
+  /** github:read, github:review for writes; net:github for the host. Tokens come from GH_TOKEN or git credential, never Vesra. */
   github: {
     request(args: { method?: string; path?: string; route?: string; params?: object; body?: Json; host?: string; accept?: string }): Promise<Json>;
     graphql(args: { query: string; variables?: object; host?: string }): Promise<Json>;

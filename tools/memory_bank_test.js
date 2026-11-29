@@ -17,7 +17,7 @@ const admin = require("../memory/admin");
 const { chunk, lexicalEmbedder } = require("../memory/text");
 const { extractEntities } = require("../memory/entities");
 
-const root = fs.mkdtempSync(path.join(os.tmpdir(), "delphi-bank-"));
+const root = fs.mkdtempSync(path.join(os.tmpdir(), "vesra-bank-"));
 let failures = 0;
 let checks = 0;
 function check(what, got, want) {
@@ -41,7 +41,7 @@ const STANDARD = 'profile = "standard"\n[redaction]\nlevel = "standard"\ninterna
 function bank(toml, options) {
   const dir = path.join(root, `b${++n}`);
   fs.mkdirSync(dir, { recursive: true });
-  if (toml !== null) fs.writeFileSync(path.join(dir, "delphi.toml"), toml);
+  if (toml !== null) fs.writeFileSync(path.join(dir, "vesra.toml"), toml);
   return Object.assign(openMemoryBank(dir, { now: () => Date.parse("2026-06-01T00:00:00Z"), ...options }), { dir });
 }
 const count = (b, t) => b.store.db.prepare(`SELECT COUNT(*) AS n FROM ${t}`).get().n;
@@ -53,7 +53,7 @@ const NOW = Date.parse("2026-06-01T00:00:00Z");
     const raw = config.parseToml('# c\nprofile = "standard"\n[weights]\nsemantic = 0.5 # trailing\n[a.b]\nlist = ["x", "y#z"]\nflag = true\n');
     check("toml reader", raw, { profile: "standard", weights: { semantic: 0.5 }, a: { b: { list: ["x", "y#z"], flag: true } } });
     check("toml round trip", config.parseToml(config.stringifyToml(raw)), raw);
-    check("a bad line is an error naming the line", (() => { try { config.parseToml("ok = 1\nnonsense"); } catch (e) { return e.message; } })(), 'delphi.toml line 2: cannot read "nonsense"');
+    check("a bad line is an error naming the line", (() => { try { config.parseToml("ok = 1\nnonsense"); } catch (e) { return e.message; } })(), 'vesra.toml line 2: cannot read "nonsense"');
     const noFile = config.effective({});
     check("default is the VA protected profile, strict, no network", [noFile.profile, noFile.redaction, noFile.network, noFile.embedding.provider], ["va_protected", { level: "strict", internal: true }, false, "none"]);
     const lowered = config.effective({ redaction: { level: "standard", internal: false }, embedding: { provider: "ollama" } });

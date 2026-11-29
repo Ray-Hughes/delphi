@@ -4,6 +4,7 @@
 // off takes its tools away, and an installed extension's tools are merged in
 // while it is on. Runs the real agent/mcp_server.js.
 
+const { env: getEnv } = require("../env");
 const fs = require("node:fs");
 const path = require("node:path");
 const t = require("./ext_helpers");
@@ -25,8 +26,8 @@ function open(box) {
     clientName: "ext-test",
     timeoutMs: 20000,
     env: {
-      DELPHI_DATA_DIR: box.env.DELPHI_DATA_DIR, DELPHI_DB: path.join(box.env.DELPHI_DATA_DIR, "delphi.db"),
-      DELPHI_EXTENSIONS_DIR: box.env.DELPHI_EXTENSIONS_DIR, DELPHI_EXT_DEFAULTS: "", DELPHI_VA_MODE: "",
+      VESRA_DATA_DIR: getEnv("DATA_DIR", box.env), VESRA_DB: path.join(getEnv("DATA_DIR", box.env), "vesra.db"),
+      VESRA_EXTENSIONS_DIR: getEnv("EXTENSIONS_DIR", box.env), VESRA_EXT_DEFAULTS: "", VESRA_VA_MODE: "",
     },
   });
   return server;
@@ -46,7 +47,7 @@ const hasNone = (list, unwanted) => unwanted.every((n) => !list.includes(n));
     t.check("the core tools are listed", hasAll(list, CORE));
     t.check("memory, worktrees, planner, agent and audit tools are not", hasNone(list, [...MEMORY, ...WORKTREES, ...QUEUE, ...AGENT, ...AUDIT]));
     const error = await t.thrown(() => server.call("memory_recall", { query: "x" }));
-    t.check("calling a tool of a disabled built-in says how to turn it on", Boolean(error) && /memory extension, which is off/.test(error.message) && /delphi ext enable memory/.test(error.message), error && error.message);
+    t.check("calling a tool of a disabled built-in says how to turn it on", Boolean(error) && /memory extension, which is off/.test(error.message) && /vesra ext enable memory/.test(error.message), error && error.message);
     server.close();
     box.cleanup();
   }
@@ -100,7 +101,7 @@ const hasNone = (list, unwanted) => unwanted.every((n) => !list.includes(n));
   t.section("upgrading keeps what was on");
   {
     const box = t.sandbox();
-    const db = path.join(box.root, "delphi.db");
+    const db = path.join(box.root, "vesra.db");
     fs.writeFileSync(db, "");
     state.seed(box.dirs, { dbPath: db });
     const seeded = state.load(box.dirs);

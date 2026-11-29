@@ -1,18 +1,19 @@
-// `delphi mem <verb>`: the memory API from the shell. JSON out, the same arguments
+// `vesra mem <verb>`: the memory API from the shell. JSON out, the same arguments
 // as the MCP tools (the table is memory/api.js, shared with the server).
 //
-//   delphi mem remember "Use pnpm here" --type convention --anchor file_hash:package.json
-//   delphi mem recall "pnpm" --mode keyword --limit 5
-//   delphi mem forget <id> --yes
+//   vesra mem remember "Use pnpm here" --type convention --anchor file_hash:package.json
+//   vesra mem recall "pnpm" --mode keyword --limit 5
+//   vesra mem forget <id> --yes
 //
 // Verbs go to the MCP server like every other command, so one process writes the
 // bank. Flags are the argument names with dashes (--include-stale), or --json
 // takes the whole argument object. Positionals fill the first arguments in order.
 //
 // A few verbs are never tools and never reach the server: `config`, `profile` and
-// `redaction` read and change delphi.toml directly, from here only. This file is
+// `redaction` read and change vesra.toml directly, from here only. This file is
 // loaded under any Node, so it requires nothing that needs node:sqlite.
 
+const { env: getEnv } = require("../env");
 const api = require("./api");
 const configs = require("./config");
 
@@ -110,7 +111,7 @@ function parseVerbArgs(entry, argv) {
 function helpText(verb) {
   if (verb && byVerb.has(verb)) {
     const e = byVerb.get(verb);
-    const lines = [`delphi mem ${e.verb}${e.positional.map((p) => ` <${p}>`).join("")} [options]`, e.description, ""];
+    const lines = [`vesra mem ${e.verb}${e.positional.map((p) => ` <${p}>`).join("")} [options]`, e.description, ""];
     for (const [name, spec] of Object.entries(e.properties)) {
       const need = (e.required || []).includes(name) ? " (required)" : "";
       lines.push(`  --${name.replace(/_/g, "-")} <${spec.type || "value"}>${need}  ${spec.description || ""}`);
@@ -121,7 +122,7 @@ function helpText(verb) {
     if (e.verb === "forget" || e.verb === "footprint-forget") lines.push("  --yes  Confirms the deletion. Needed, and refused in an agent's session.");
     return lines.join("\n") + "\n";
   }
-  const lines = ["delphi mem <verb>: the memory bank. JSON out; the same arguments as the MCP tools.", ""];
+  const lines = ["vesra mem <verb>: the memory bank. JSON out; the same arguments as the MCP tools.", ""];
   for (const e of api.VERBS) lines.push(`  ${e.verb.padEnd(17)} ${e.tool}`);
   lines.push(
     "",
@@ -129,7 +130,7 @@ function helpText(verb) {
     "  profile <va_protected|standard> --confirm \"change profile to <name>\"",
     "  redaction <standard|strict> --confirm \"change redaction to <level>\"",
     "",
-    "The profile and redaction level change here only, never through a tool. delphi mem help <verb> for a verb's arguments.",
+    "The profile and redaction level change here only, never through a tool. vesra mem help <verb> for a verb's arguments.",
     ""
   );
   return lines.join("\n");
@@ -138,19 +139,19 @@ function helpText(verb) {
 function localConfig(bundleDir) {
   const fs = require("fs");
   const path = require("path");
-  const file = path.join(bundleDir, configs.CONFIG_FILE);
+  const file = configs.configFile(bundleDir);
   const raw = fs.existsSync(file) ? configs.parseToml(fs.readFileSync(file, "utf8")) : {};
   return configs.effective(raw);
 }
 
 function refuseAgent(what) {
-  if (process.env.DELPHI_AUTHOR_TYPE === "agent") {
+  if (getEnv("AUTHOR_TYPE") === "agent") {
     throw new MemUsageError(`${what} is for a person to decide, and this is an agent's session. Nothing was changed.`);
   }
 }
 
 /**
- * @param {string[]} argv everything after `delphi mem`
+ * @param {string[]} argv everything after `vesra mem`
  * @param {{connect: () => object, bundleDir: () => string, out: (text: string) => void, pretty?: boolean}} io
  * @returns {Promise<number>} the exit code
  */
@@ -185,7 +186,7 @@ async function run(argv, io) {
   }
 
   const entry = byVerb.get(verb);
-  if (!entry) throw new MemUsageError(`no memory verb '${verb}'. delphi mem help lists them.`);
+  if (!entry) throw new MemUsageError(`no memory verb '${verb}'. vesra mem help lists them.`);
   const { args, yes, help } = parseVerbArgs(entry, rest);
   if (help) { io.out(helpText(verb)); return 0; }
 

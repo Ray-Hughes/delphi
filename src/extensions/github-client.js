@@ -11,7 +11,7 @@
  *      github.com (the names `gh` uses).
  *   3. `git credential fill` for that host, which is whatever the person already
  *      signed in with (Git Credential Manager, the keychain, `gh auth setup-git`).
- * Delphi's own database and settings never hold a token.
+ * Vesra's own database and settings never hold a token.
  *
  * A host `H` other than github.com is reached at https://H/api/v3 and
  * https://H/api/graphql. A loopback host (a test server) is reached over http.
@@ -267,7 +267,7 @@ class GitHubClient {
           authorization: `Bearer ${cred.token}`,
           accept: accept || "application/vnd.github+json",
           "x-github-api-version": "2022-11-28",
-          "user-agent": "Delphi-Extension-Host",
+          "user-agent": "Vesra-Extension-Host",
           ...(body !== undefined ? { "content-type": "application/json" } : {}),
           ...(extra || {}),
         },

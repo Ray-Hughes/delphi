@@ -7,16 +7,17 @@
 // named parameter 'sessionId'": node:sqlite refuses a bound name the
 // statement does not use. Every combination of filters is called here.
 
+const { env: getEnv } = require("../env");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
 
-const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "delphi-handoffs-")));
-process.env.DELPHI_DATA_DIR = dir;
+const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "vesra-handoffs-")));
+process.env.VESRA_DATA_DIR = dir;
 // An agent session carries the id of its own database, and every server this
 // starts would inherit it and refuse the temp one.
-delete process.env.DELPHI_DB_ID;
-process.env.DELPHI_DB = path.join(dir, "delphi.db");
+delete process.env.VESRA_DB_ID;
+process.env.VESRA_DB = path.join(dir, "vesra.db");
 
 const db = require("../db");
 

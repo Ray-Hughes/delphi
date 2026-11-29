@@ -19,6 +19,7 @@
  * scheme that survives being pasted into `sh -c` by someone in a hurry.
  */
 
+const { env: getEnv } = require("../env");
 const { spawn } = require("child_process");
 const path = require("path");
 const { splitCommand, resolveBinary, guardStatus } = require("./launch");
@@ -27,23 +28,23 @@ const { openServer: openClient } = require("../sheet/client");
 // --- options ----------------------------------------------------------------
 
 const DEFAULTS = {
-  queue: process.env.DELPHI_QUEUE || "ready",
+  queue: getEnv("QUEUE") || "ready",
   // Empty means the whole pool, which is what this did before there was a way to
   // say otherwise. It matters more here than anywhere else: there is one --cwd
   // for every task this runner claims, so a runner pointed at one checkout and
   // left on the whole pool will sooner or later be handed another project's work
   // and try to do it in the wrong repository.
-  project: process.env.DELPHI_PROJECT || "",
-  actor: process.env.DELPHI_ACTOR || "runner",
+  project: getEnv("PROJECT") || "",
+  actor: getEnv("ACTOR") || "runner",
   // "claude -p" is Claude Code's headless form. It is only a default: anything
   // that takes a prompt as its last argument and prints its answer works.
-  agent: process.env.DELPHI_AGENT_CMD || "claude -p",
-  timeout: Number(process.env.DELPHI_TASK_TIMEOUT || 900),
+  agent: getEnv("AGENT_CMD") || "claude -p",
+  timeout: Number(getEnv("TASK_TIMEOUT") || 900),
   concurrency: 1,
   idle: 15,
   maxIdle: 300,
-  cwd: process.env.DELPHI_RUNNER_CWD || process.cwd(),
-  server: process.env.DELPHI_MCP_SERVER || path.join(__dirname, "mcp_server.js"),
+  cwd: getEnv("RUNNER_CWD") || process.cwd(),
+  server: getEnv("MCP_SERVER") || path.join(__dirname, "mcp_server.js"),
   lease: 0,
   max: 0,
   dryRun: false,
@@ -57,7 +58,7 @@ const DEFAULTS = {
 };
 
 const USAGE = `
-Delphi queue runner: claims queued tasks and spawns a headless agent for each.
+Vesra queue runner: claims queued tasks and spawns a headless agent for each.
 
   node agent/queue_runner.js [options]
 
@@ -154,7 +155,7 @@ const warn = (...parts) => console.error(`[${new Date().toISOString().slice(11, 
 // --- command line into argv, the guard, and the server ---------------------
 //
 // splitCommand, resolveBinary and guardStatus live in agent/launch.js, and the
-// MCP client in sheet/client.js, because the delphi command line spawns things
+// MCP client in sheet/client.js, because the vesra command line spawns things
 // and talks to the server too, and two copies of either would drift.
 
 /** The runner's server: the shared client, attributed to this runner. */
@@ -162,7 +163,7 @@ function openServer(options) {
   return openClient({
     server: options.server,
     actor: options.actor,
-    clientName: "delphi-queue-runner",
+    clientName: "vesra-queue-runner",
     verbose: options.verbose,
     log,
     warn,
@@ -192,7 +193,7 @@ function buildBrief(claim, { workbench = null } = {}) {
   const task = claim.task;
   const lines = [];
 
-  lines.push(`You are an agent working one task from the Delphi queue, unattended.`);
+  lines.push(`You are an agent working one task from the Vesra queue, unattended.`);
   lines.push("");
   lines.push(`# Task ${task.id}: ${task.title}`);
   lines.push("");
@@ -293,13 +294,13 @@ async function prepareWorkbench(server, taskId) {
   for (const line of made.warnings || []) warn(`task ${taskId}: ${line}`);
   const wb = made.workbench;
   if (wb.state === "parked") {
-    return { refuse: `Its Workbench is parked: a person set it aside. Resuming it (delphi work ${taskId}) lets agents at it again.` };
+    return { refuse: `Its Workbench is parked: a person set it aside. Resuming it (vesra work ${taskId}) lets agents at it again.` };
   }
   if (wb.state === "closing") {
     return { refuse: `Its Workbench is being put away (a Finish or Discard is in progress or was interrupted). A person decides what happens to it.` };
   }
   if (wb.state === "missing") {
-    return { refuse: `Its Workbench folder (${wb.path}) is gone. A person can put it back with delphi work ${taskId}.` };
+    return { refuse: `Its Workbench folder (${wb.path}) is gone. A person can put it back with vesra work ${taskId}.` };
   }
   if (made.created && made.setup_cmd) {
     const { runEntry } = require("../sheet/run");
@@ -355,7 +356,7 @@ function runAgent(argv, brief, options, register) {
       cwd: options.cwd,
       detached: process.platform !== "win32",
       stdio: ["pipe", "pipe", "pipe"],
-      env: { ...process.env, DELPHI_ACTOR: options.childActor },
+      env: { ...process.env, VESRA_ACTOR: options.childActor },
     });
 
     let stdout = "";
@@ -449,7 +450,7 @@ async function main() {
     throw new Error(
       `Cannot find the agent command '${argv[0]}' on PATH.\n` +
       `The default is Claude Code's headless form, 'claude -p'. If you use something else,\n` +
-      `set DELPHI_AGENT_CMD or pass --agent "your-command --flags". The prompt is appended\n` +
+      `set VESRA_AGENT_CMD or pass --agent "your-command --flags". The prompt is appended\n` +
       `as the last argument, or substituted for a literal {} if the command contains one.`
     );
   }

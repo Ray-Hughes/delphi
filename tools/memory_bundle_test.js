@@ -11,7 +11,7 @@ const bundle = require("../memory/bundle");
 const { lexicalEmbedder } = require("../memory/text");
 const ops = require("../memory/ops_cli");
 
-const root = fs.mkdtempSync(path.join(os.tmpdir(), "delphi-bundle-"));
+const root = fs.mkdtempSync(path.join(os.tmpdir(), "vesra-bundle-"));
 let failures = 0;
 function check(what, got, want) {
   if (JSON.stringify(got) !== JSON.stringify(want)) {
@@ -30,7 +30,7 @@ let n = 0;
 function bank(toml = VA, opts = {}) {
   const dir = path.join(root, `b${++n}`);
   fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(path.join(dir, "delphi.toml"), toml);
+  fs.writeFileSync(path.join(dir, "vesra.toml"), toml);
   return Object.assign(openMemoryBank(dir, { root, actor: "claude", embedder: lexicalEmbedder, ...opts }), { dir });
 }
 const count = (b, table, where = "1=1") => b.store.db.prepare(`SELECT COUNT(*) AS n FROM ${table} WHERE ${where}`).get().n;
@@ -47,7 +47,7 @@ const actions = (b) => b.store.db.prepare("SELECT action FROM memory_audit ORDER
   await src.remember({ content: "Another project entirely, about Brunswick billing", project_id: "p2" });
   src.cachePut({ key: "k1", value: "cached" });
   src.feedback({ item_id: a.id, signal: "helpful" });
-  const file = path.join(root, "out", "p1.delphi");
+  const file = path.join(root, "out", "p1.vesra");
 
   console.log("export");
   const ex = bundle.exportBundle(src, { project: "p1", out: file });
@@ -65,7 +65,7 @@ const actions = (b) => b.store.db.prepare("SELECT action FROM memory_audit ORDER
     const std = bank(STANDARD);
     await std.remember({ content: "Staging host build-7.corp.example.internal runs the nightly job", project_id: "p1" });
     await std.remember({ content: "Sample claim file number 123456789 is in the fixture", project_id: "p1" });
-    const out = path.join(root, "std.delphi");
+    const out = path.join(root, "std.vesra");
     const r = bundle.exportBundle(std, { project: "p1", out });
     const body = [...bundle.unpack(fs.readFileSync(out)).values()].map((x) => x.toString()).join("\n");
     check("hostnames are redacted, PHI-like items are left out, origin is personal", [body.includes("corp.example.internal"), r.skipped_blocked >= 0, r.origin], [false, true, "personal"]);
@@ -114,7 +114,7 @@ const actions = (b) => b.store.db.prepare("SELECT action FROM memory_audit ORDER
   {
     const dst = bank();
     const bytes = fs.readFileSync(file);
-    const bad = path.join(root, "bad.delphi");
+    const bad = path.join(root, "bad.vesra");
     const flipped = Buffer.from(bytes);
     flipped[flipped.length - 30] ^= 0xff;
     fs.writeFileSync(bad, flipped);
@@ -122,18 +122,18 @@ const actions = (b) => b.store.db.prepare("SELECT action FROM memory_audit ORDER
     // Same archive with one entry swapped for different (valid) bytes, manifest unchanged.
     const swapped = new Map(entries);
     swapped.set("items.jsonl", Buffer.from(entries.get("items.jsonl").toString().replace("Glimmerton", "Glimmertxn")));
-    const forged = path.join(root, "forged.delphi");
+    const forged = path.join(root, "forged.vesra");
     fs.writeFileSync(forged, bundle.pack([...swapped]));
     throwsWith("a changed entry fails its checksum", () => bundle.importBundle(dst, forged), "checksum");
     check("and nothing was imported", count(dst, "memory_items"), 0);
-    const plain = path.join(root, "not.delphi");
+    const plain = path.join(root, "not.vesra");
     fs.writeFileSync(plain, "hello");
     throwsWith("a file that is not a bundle is refused", () => bundle.importBundle(dst, plain), "bad_format");
     check("the checksum refusal is audited", actions(dst).filter((x) => x === "bundle_import").length, 1);
 
     const personal = bank(STANDARD);
     await personal.remember({ content: "Personal project note about sourdough starters", project_id: "hobby" });
-    const pf = path.join(root, "personal.delphi");
+    const pf = path.join(root, "personal.vesra");
     bundle.exportBundle(personal, { project: "hobby", out: pf });
     throwsWith("a VA bundle refuses a non-work origin", () => bundle.importBundle(dst, pf), "origin");
     check("a standard bundle takes it", bundle.importBundle(personal, pf).existing, 1);
@@ -163,7 +163,7 @@ const actions = (b) => b.store.db.prepare("SELECT action FROM memory_audit ORDER
     b.close();
     let out = "";
     const io = { bundleDir: () => dir, out: (t) => { out += t; } };
-    const f = path.join(root, "cli.delphi");
+    const f = path.join(root, "cli.vesra");
     ops.run("bundle", ["export", "--project", "px", "--out", f], io);
     check("export prints a summary", JSON.parse(out).items, 1);
     const other = bank();

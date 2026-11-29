@@ -1,11 +1,12 @@
 // Makes every route to the network throw, and records the attempt in the file
-// named by DELPHI_OFFLINE_LOG. Loaded with `node --require` (or NODE_OPTIONS) so
+// named by VESRA_OFFLINE_LOG. Loaded with `node --require` (or NODE_OPTIONS) so
 // a child process, such as the MCP server a doctor run starts, is covered too.
 // Used by tools/memory_offline_test.js; nothing in the product loads it.
 
+const { env: getEnv } = require("../env");
 const fs = require("fs");
 
-const log = process.env.DELPHI_OFFLINE_LOG;
+const log = getEnv("OFFLINE_LOG");
 function blocked(what) {
   return function () {
     if (log) { try { fs.appendFileSync(log, `${what}\n`); } catch {} }

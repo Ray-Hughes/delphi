@@ -10,6 +10,18 @@ const PL_STORE = {
   set(key, value) { try { localStorage.setItem(key, value); } catch { /* private storage costs a remembered layout, nothing worse */ } },
 };
 
+// Settings remembered under delphi.* keys by an earlier version came across with the
+// data folder; they are copied to vesra.* once, here, before anything reads them.
+// legacy: delphi, remove in 2.2
+try {
+  for (let i = localStorage.length - 1; i >= 0; i--) {
+    const key = localStorage.key(i);
+    if (key && key.startsWith("delphi.") && localStorage.getItem("vesra." + key.slice(7)) === null) {
+      localStorage.setItem("vesra." + key.slice(7), localStorage.getItem(key));
+    }
+  }
+} catch { /* no storage, no remembered layout */ }
+
 const plIcon = (...paths) => mcSvg("svg", { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", "stroke-width": "1.9", "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true" },
   ...paths.map((d) => mcSvg("path", { d })));
 
@@ -25,11 +37,11 @@ const PL_ICONS = {
 
 // Inspector -----------------------------------------------------------------
 
-const insp = { open: PL_STORE.get("delphi.inspector.open", "0") === "1", sel: null, token: 0 };
+const insp = { open: PL_STORE.get("vesra.inspector.open", "0") === "1", sel: null, token: 0 };
 
 function inspectorToggle(next = !insp.open) {
   insp.open = next;
-  PL_STORE.set("delphi.inspector.open", next ? "1" : "0");
+  PL_STORE.set("vesra.inspector.open", next ? "1" : "0");
   paintRail();
   paintInspector();
   if (next) { const c = document.querySelector("#inspector .insp-close"); if (c && !insp.sel) c.focus({ preventScroll: true }); }
@@ -37,7 +49,7 @@ function inspectorToggle(next = !insp.open) {
 
 function inspectSelect(kind, id) {
   insp.sel = { kind, id: String(id) };
-  if (!insp.open) { insp.open = true; PL_STORE.set("delphi.inspector.open", "1"); paintRail(); }
+  if (!insp.open) { insp.open = true; PL_STORE.set("vesra.inspector.open", "1"); paintRail(); }
   paintInspector();
 }
 
@@ -87,7 +99,7 @@ const plExcerpt = (text, n = 600) => {
 
 async function inspectorContent(sel) {
   if (sel.kind === "task") {
-    const d = await window.delphi.tasks.detail(Number(sel.id));
+    const d = await window.vesra.tasks.detail(Number(sel.id));
     if (!d) return { empty: "That task is gone." };
     const t = d.task;
     const done = (d.subtasks || []).filter((s) => s.status === "done").length;
@@ -104,7 +116,7 @@ async function inspectorContent(sel) {
       ],
       actions: [
         plAction("Open", () => openTaskSheet(t.id), "primary"),
-        plAction(t.status === "done" ? "Reopen" : "Mark done", async () => { await window.delphi.tasks.update(t.id, { status: t.status === "done" ? "todo" : "done" }); await refresh(); paintInspector(); }),
+        plAction(t.status === "done" ? "Reopen" : "Mark done", async () => { await window.vesra.tasks.update(t.id, { status: t.status === "done" ? "todo" : "done" }); await refresh(); paintInspector(); }),
       ],
     };
   }
@@ -136,7 +148,7 @@ async function inspectorContent(sel) {
     };
   }
   if (sel.kind === "memory") {
-    const d = await window.delphi.memory.detail(sel.id);
+    const d = await window.vesra.memory.detail(sel.id);
     const it = d.item;
     return {
       label: "Memory", title: String(it.content || "").split("\n")[0].slice(0, 140),
@@ -252,10 +264,10 @@ function installInspector() {
 
 const plDrawers = new Set();
 
-const sheetStyle = () => (PL_STORE.get("delphi.sheets.style", "drawer") === "modal" ? "modal" : "drawer");
+const sheetStyle = () => (PL_STORE.get("vesra.sheets.style", "drawer") === "modal" ? "modal" : "drawer");
 
 function setSheetStyle(style) {
-  PL_STORE.set("delphi.sheets.style", style);
+  PL_STORE.set("vesra.sheets.style", style);
   for (const d of plDrawers) d.apply();
 }
 

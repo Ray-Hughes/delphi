@@ -580,7 +580,7 @@ function makeItemStore({
     // the one error plain SQL can raise, and it ends the batch before
     // anything is written. A pad edited in that gap is read again once.
     const guards = record.pads.map((pad) => [
-      "SELECT CASE WHEN (SELECT body FROM scratchpads WHERE id = :p1) IS NOT :p2 THEN json('delphi: the pad changed') END",
+      "SELECT CASE WHEN (SELECT body FROM scratchpads WHERE id = :p1) IS NOT :p2 THEN json('vesra: the pad changed') END",
       [pad.id, pad.body_before]]);
     try {
       runAll([...guards, ...statements]);
@@ -1126,11 +1126,11 @@ function makeItemStore({
    */
   function decide(flagId, { approve, ops = null, note = null, by = null, byType = null, via = null, entryId = null } = {}) {
     // The window is the only place a person can be told apart from an agent
-    // claiming to be one: the command line takes whatever DELPHI_ACTOR and
-    // DELPHI_AUTHOR_TYPE it is given, and the guard can be spelled around. So
+    // claiming to be one: the command line takes whatever VESRA_ACTOR and
+    // VESRA_AUTHOR_TYPE it is given, and the guard can be spelled around. So
     // only main.js passes via "window", and nothing the server or the command
     // line loads ever does.
-    if (via !== "window") throw new Error("Approve or reject this in the Delphi window.");
+    if (via !== "window") throw new Error("Approve or reject this in the Vesra window.");
     const row = requireFlag(flagId);
     const type = byType || writerType;
     const who = by || writer;
@@ -1141,7 +1141,7 @@ function makeItemStore({
     // name that merely looks like a person's is how an agent with no type set
     // approved its own proposal through the command line.
     if (type !== "human") {
-      throw new Error("Approving or rejecting a proposal is a person's decision, and this writer has not said it is a person (DELPHI_AUTHOR_TYPE=human). Nothing was changed.");
+      throw new Error("Approving or rejecting a proposal is a person's decision, and this writer has not said it is a person (VESRA_AUTHOR_TYPE=human). Nothing was changed.");
     }
     // Nobody decides their own proposal, and nobody but a person decides on a
     // flag an agent raised under the same name. A person approving the

@@ -1,5 +1,5 @@
 /**
- * Which binary Delphi may start as an agent, followed to the file it really is.
+ * Which binary Vesra may start as an agent, followed to the file it really is.
  *
  * Lifted out of agent/dispatch.js so the job dispatcher and second_opinion ask
  * the same question the same way. second_opinion once found its binary with a
@@ -124,7 +124,7 @@ function jobCommand(row, { resolveBinary = launch.resolveBinary, which = harness
     r.only ? r.only === binary : (real.includes(PACKAGE[binary] || "\0") || stem(real) === binary)));
   if (ok) return { path: found };
   return {
-    error: `${label}'s command (${configured}, which is ${real}) is not ${binary || "the agent"} as an installer put it, so Delphi cannot know what flags it adds. ` +
+    error: `${label}'s command (${configured}, which is ${real}) is not ${binary || "the agent"} as an installer put it, so Vesra cannot know what flags it adds. ` +
       `If you trust it, click "Trust this command" under Settings, Agents, ${label}; otherwise point it at ${binary || "the agent"} itself`,
   };
 }

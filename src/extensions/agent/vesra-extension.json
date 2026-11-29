@@ -4,7 +4,7 @@
   "version": "1.0.0",
   "description": "Hand work to other agents and ask for a second opinion. The Copilot session service for extensions plugs in here.",
   "author": "ray-hughes",
-  "delphi": ">=1.8.0",
+  "vesra": ">=2.0.0",
   "main": "main.js",
   "builtin": true,
   "requires": [],

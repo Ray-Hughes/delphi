@@ -12,6 +12,7 @@
  * two ways in and the better one is tried first. See openDatabase below.
  */
 
+const { env: getEnv } = require("../env");
 const { execFileSync } = require("child_process");
 const { pathToFileURL } = require("url");
 const path = require("path");
@@ -25,7 +26,7 @@ const os = require("os");
  * installed copy, while paths.js preferred the checkout when run from source.
  * Each was right alone and together they were the bug: the app read one file
  * and every agent wrote the other, and nothing errored. agent/locate.js is now
- * the only place this is decided. DELPHI_DB still names a file outright, which
+ * the only place this is decided. VESRA_DB still names a file outright, which
  * is what the app passes to every agent it launches.
  */
 const locate = require("./locate");
@@ -41,7 +42,7 @@ extensionState.seed(EXT_DIRS, { dbPath: DB });
 
 const directives = require("./directives");
 // settings.json lives in the data folder, which is the database's own folder
-// unless DELPHI_DATA_DIR says otherwise, exactly as the app reads it.
+// unless VESRA_DATA_DIR says otherwise, exactly as the app reads it.
 const SETTINGS_FILE = path.join(RESOLVED.dataDir, "settings.json");
 const readSettings = directives.makeSettingsReader(SETTINGS_FILE);
 
@@ -112,7 +113,7 @@ const SECOND_OPINION_TOOLS = new Set(["second_opinion", "queue_complete", "add_c
 // repeating itself so often that the model learns to skip it.
 const SECOND_OPINION_REMIND_MS = 60 * 60 * 1000;
 let secondOpinionRemindedAt = 0;
-const ACTOR = process.env.DELPHI_ACTOR || "agent";
+const ACTOR = getEnv("ACTOR") || "agent";
 
 /**
  * Finds the sqlite3 binary, for when node:sqlite is not available.
@@ -124,7 +125,7 @@ const ACTOR = process.env.DELPHI_ACTOR || "agent";
  */
 function findSqlite() {
   const candidates = [
-    process.env.DELPHI_SQLITE,
+    getEnv("SQLITE"),
     ...(process.platform === "win32"
       ? [
           path.join(process.env.LOCALAPPDATA || "", "Microsoft", "WinGet", "Links", "sqlite3.exe"),
@@ -153,12 +154,12 @@ function findSqlite() {
  * available unflagged later, so requiring it throws on plenty of the versions an
  * editor might be running. That throw is the whole test.
  *
- * DELPHI_SQLITE_ROUTE=binary skips it. That is for the tests, which have to
+ * VESRA_SQLITE_ROUTE=binary skips it. That is for the tests, which have to
  * prove both routes on a machine where node:sqlite is always there.
  */
 function openDatabase() {
   try {
-    if (process.env.DELPHI_SQLITE_ROUTE === "binary") throw new Error("binary route asked for");
+    if (getEnv("SQLITE_ROUTE") === "binary") throw new Error("binary route asked for");
     const { DatabaseSync } = require("node:sqlite");
     const handle = new DatabaseSync(DB);
     // Wait for another writer rather than failing on contention. Two agents
@@ -176,13 +177,13 @@ function openDatabase() {
       // Several statements as one unit, for a move that must land whole. A
       // savepoint so it nests if a caller ever holds a transaction already.
       batch(statements) {
-        handle.exec("SAVEPOINT delphi_batch");
+        handle.exec("SAVEPOINT vesra_batch");
         try {
           for (const statement of statements) handle.prepare(statement).all();
-          handle.exec("RELEASE delphi_batch");
+          handle.exec("RELEASE vesra_batch");
         } catch (error) {
-          handle.exec("ROLLBACK TO delphi_batch");
-          handle.exec("RELEASE delphi_batch");
+          handle.exec("ROLLBACK TO vesra_batch");
+          handle.exec("RELEASE vesra_batch");
           throw error;
         }
       },
@@ -204,7 +205,7 @@ function openDatabase() {
         // value it set, and that line lands in stdout ahead of the results,
         // where it makes the JSON unparseable and every query look empty.
         const lines = [".timeout 5000", ".mode json", ".headers on", statement];
-        const file = path.join(os.tmpdir(), `delphi-${process.pid}-${Date.now()}.sql`);
+        const file = path.join(os.tmpdir(), `vesra-${process.pid}-${Date.now()}.sql`);
         fs.writeFileSync(file, lines.join("\n"));
         try {
           const out = execFileSync(binary, [DB], {
@@ -231,7 +232,7 @@ function openDatabase() {
       batch(statements) {
         const lines = [".timeout 5000", ".bail on", "BEGIN IMMEDIATE;",
           ...statements.map((q) => (q.trim().endsWith(";") ? q : `${q};`)), "COMMIT;"];
-        const file = path.join(os.tmpdir(), `delphi-${process.pid}-${Date.now()}-batch.sql`);
+        const file = path.join(os.tmpdir(), `vesra-${process.pid}-${Date.now()}-batch.sql`);
         fs.writeFileSync(file, lines.join("\n"));
         try {
           execFileSync(binary, [DB], { input: `.read ${file}\n`, encoding: "utf8", maxBuffer: 32 * 1024 * 1024, stdio: ["pipe", "pipe", "pipe"] });
@@ -269,7 +270,7 @@ function openDatabase() {
 function readIdReadOnly() {
   const statement = "SELECT value FROM meta WHERE key = 'db_id'";
   let DatabaseSync = null;
-  if (process.env.DELPHI_SQLITE_ROUTE !== "binary") {
+  if (getEnv("SQLITE_ROUTE") !== "binary") {
     try { ({ DatabaseSync } = require("node:sqlite")); } catch {}
   }
   const walSize = () => { try { return fs.statSync(DB + "-wal").size; } catch { return 0; } };
@@ -318,8 +319,8 @@ function readIdFrom(statement, DatabaseSync, targets) {
 // where the client's MCP log will show it. fs.writeSync rather than
 // process.stderr.write, because on macOS a pipe is written asynchronously and
 // process.exit does not wait for it.
-if (process.env.DELPHI_DB_ID) {
-  const wanted = process.env.DELPHI_DB_ID;
+if (getEnv("DB_ID")) {
+  const wanted = getEnv("DB_ID");
   const exists = fs.existsSync(DB);
   const found = exists ? readIdReadOnly() : null;
   if (found !== wanted) {
@@ -329,12 +330,12 @@ if (process.env.DELPHI_DB_ID) {
     const beat = require("./identity").readAlive(RESOLVED);
     const appStale = Boolean(beat && beat.db_id === wanted);
     fs.writeSync(2,
-      `delphi: refusing to start. This server was launched for the database with id ${wanted}, but ` +
-      (exists ? `${DB} ${found ? `has the id ${found}` : "has no Delphi id at all"}. ` : `there is no file at ${DB}. `) +
+      `vesra: refusing to start. This server was launched for the database with id ${wanted}, but ` +
+      (exists ? `${DB} ${found ? `has the id ${found}` : "has no Vesra id at all"}. ` : `there is no file at ${DB}. `) +
       `Nothing was read, written or created. ` +
       (appStale
-        ? `The Delphi app still has the database with id ${wanted} open, but the file at that path is now a different one: restart the Delphi app.\n`
-        : `Start the agent again from the Delphi app that owns the database, or unset DELPHI_DB_ID if this file is the one you meant.\n`));
+        ? `The Vesra app still has the database with id ${wanted} open, but the file at that path is now a different one: restart the Vesra app.\n`
+        : `Start the agent again from the Vesra app that owns the database, or unset VESRA_DB_ID if this file is the one you meant.\n`));
     process.exit(1);
   }
 }
@@ -350,7 +351,7 @@ if (DATABASE.kind !== "node:sqlite") {
     const version = String(DATABASE.query("SELECT sqlite_version() AS v;")[0].v);
     const [major, minor] = version.split(".").map(Number);
     if (major < 3 || (major === 3 && minor < 35)) {
-      process.stderr.write(`delphi: ${DATABASE.kind} is SQLite ${version}; Sheets need 3.35 or newer, so writes to them will fail. Install a newer sqlite3 or set DELPHI_SQLITE to one.\n`);
+      process.stderr.write(`vesra: ${DATABASE.kind} is SQLite ${version}; Sheets need 3.35 or newer, so writes to them will fail. Install a newer sqlite3 or set VESRA_SQLITE to one.\n`);
     }
   } catch {}
 }
@@ -367,7 +368,7 @@ if (DATABASE.kind !== "node:sqlite") {
 const schemaLater = require("./schema_later");
 const MIGRATED = schemaLater.apply((statement) => DATABASE.query(statement));
 for (const failure of MIGRATED.errors) {
-  process.stderr.write(`delphi: could not migrate (${failure.message}): ${failure.statement.split("\n")[0]}\n`);
+  process.stderr.write(`vesra: could not migrate (${failure.message}): ${failure.statement.split("\n")[0]}\n`);
 }
 
 /**
@@ -385,20 +386,20 @@ let IDENTITY = { db_id: null, created_at: null };
 try {
   IDENTITY = identity.ensure((statement) => DATABASE.query(statement));
 } catch (error) {
-  process.stderr.write(`delphi: could not read this database's identity (${error.message})\n`);
+  process.stderr.write(`vesra: could not read this database's identity (${error.message})\n`);
 }
 
-// A checkout's own delphi.db is never used now, and that deserves saying once
+// A checkout's own vesra.db is never used now, and that deserves saying once
 // rather than on every start: stderr from here reaches a person running the
-// delphi command on every command. "Once" is remembered in the database, per
+// vesra command on every command. "Once" is remembered in the database, per
 // checkout path, so a different checkout is still mentioned. Only when nothing
-// was overridden: with DELPHI_DB or DELPHI_DATA_DIR set, a file was chosen on
+// was overridden: with VESRA_DB or VESRA_DATA_DIR set, a file was chosen on
 // purpose and the checkout one is not being ignored by surprise.
 if (RESOLVED.source === "default" && RESOLVED.checkoutDbIgnored && IDENTITY.db_id) {
   try {
     const said = (DATABASE.query("SELECT value FROM meta WHERE key = 'checkout_db_noticed';")[0] || {}).value;
     if (said !== RESOLVED.checkoutDbIgnored) {
-      process.stderr.write(`${locate.ignoredNotice(RESOLVED)} Run delphi doctor to see it again.\n`);
+      process.stderr.write(`${locate.ignoredNotice(RESOLVED)} Run vesra doctor to see it again.\n`);
       const quoted = `'${RESOLVED.checkoutDbIgnored.replace(/'/g, "''")}'`;
       DATABASE.query(`INSERT INTO meta (key, value) VALUES ('checkout_db_noticed', ${quoted}) ON CONFLICT(key) DO UPDATE SET value = excluded.value;`);
     }
@@ -516,8 +517,8 @@ const pads = require("../pads");
 // of sheet/store.js.
 const { makeSheetStore, pidAlive } = require("../sheet/store");
 const sheetFormat = require("../sheet/format");
-const AUTHOR_TYPE = ["human", "agent", "tool"].includes(process.env.DELPHI_AUTHOR_TYPE)
-  ? process.env.DELPHI_AUTHOR_TYPE : null;
+const AUTHOR_TYPE = ["human", "agent", "tool"].includes(getEnv("AUTHOR_TYPE"))
+  ? getEnv("AUTHOR_TYPE") : null;
 // Who this process writes as, and the step each tool call's rows share. See
 // agent/audit.js. The step lives in AsyncLocalStorage rather than a variable,
 // because an async tool (second_opinion, a Workbench's setup) can still be
@@ -876,7 +877,7 @@ function derivePad(padId) {
 
 // --- tools ------------------------------------------------------------------
 
-/** Whether a Delphi app is running against this database: true, false or "unknown". See agent/identity.js. */
+/** Whether a Vesra app is running against this database: true, false or "unknown". See agent/identity.js. */
 const appState = () => identity.appState(RESOLVED, { isAlive: pidAlive });
 
 /**
@@ -886,7 +887,7 @@ const appState = () => identity.appState(RESOLVED, { isAlive: pidAlive });
  * agent makes when it is unsure of its footing, and it has to answer.
  */
 function projectScope() {
-  const raw = process.env.DELPHI_PROJECT;
+  const raw = getEnv("PROJECT");
   if (!raw) return null;
   try {
     const row = /^\d+$/.test(raw)
@@ -982,7 +983,7 @@ function addComment(taskId, body) {
 const TOOLS = {
   whoami: {
     description:
-      "Your database, who your writes are attributed to, and whether a Delphi app is running to dispatch handoffs (app_running: true, false or \"unknown\"). Call it when unsure your work lands where the person sees it.",
+      "Your database, who your writes are attributed to, and whether a Vesra app is running to dispatch handoffs (app_running: true, false or \"unknown\"). Call it when unsure your work lands where the person sees it.",
     schema: { type: "object", properties: {} },
     run: () => {
       const app = appState();
@@ -1210,9 +1211,9 @@ const TOOLS = {
       // setting the column here used to leave the task filed under an epic in
       // the project it had left.
       if (a.project_id !== undefined && a.project_id !== null && Number(a.project_id) !== Number(before.project_id)) {
-        // Only for a named writer: with no DELPHI_ACTOR every agent is
+        // Only for a named writer: with no VESRA_ACTOR every agent is
         // "agent", and "you filed it" would let one move another's work.
-        const named = Boolean(process.env.DELPHI_ACTOR) && ACTOR !== "agent";
+        const named = Boolean(getEnv("ACTOR")) && ACTOR !== "agent";
         // The actor column says who filed it; the suffix is all a row from
         // before that column has, so it is the fallback.
         const suffix = `(by ${ACTOR})`;
@@ -1283,7 +1284,7 @@ const TOOLS = {
       // Blocked work is not available work: something outside the task is
       // being waited on, and an agent given it can only hand it back. Values
       // are literals here because this text is spliced into several statements.
-      // The statuses are named rather than excluded, so one a newer Delphi
+      // The statuses are named rather than excluded, so one a newer Vesra
       // wrote (In review) is never handed out by this one.
       const stepId = auditor.step();
       const chosen = `SELECT id FROM tasks
@@ -1513,7 +1514,7 @@ const TOOLS = {
   // --- the Sheet ---------------------------------------------------------------
   //
   // A task's Sheet is its comments, each with a kind. These tools never take an
-  // author: every entry is DELPHI_ACTOR's, so History cannot be told otherwise.
+  // author: every entry is VESRA_ACTOR's, so History cannot be told otherwise.
 
   sheet_read: {
     description:
@@ -1670,7 +1671,7 @@ const TOOLS = {
         why: { type: "string" },
       },
     },
-    // A person answering here (the delphi command, the Sheet in a terminal)
+    // A person answering here (the vesra command, the Sheet in a terminal)
     // puts the job waiting on the question back in the queue in the same
     // call, so the app's dispatcher starts it as soon as it sees the write
     // rather than at its next pass. jobs.resumeAnswered counts only a
@@ -1754,8 +1755,8 @@ const TOOLS = {
     run: (a) => (a.task_id != null ? TOOLS.workbench_status.run(a) : benches.list({ projectId: resolveProjectId(a) })),
   },
 
-  // The rest are for the delphi command line only: left out of tools/list and
-  // refused unless DELPHI_CLIENT says the CLI is calling. That is a courtesy,
+  // The rest are for the vesra command line only: left out of tools/list and
+  // refused unless VESRA_CLIENT says the CLI is calling. That is a courtesy,
   // not a boundary, and nothing here depends on it: no tool in this server
   // removes a folder that has anything in it without keeping a copy first.
   // Discard in particular has no tool. The command line does its git work in
@@ -1940,7 +1941,7 @@ const TOOLS = {
       "  - [x] a finished one\n" +
       "    - [ ] an indented one is a subtask\n" +
       "So write the plan as checkboxes, and do not also add_task the same work.\n\n" +
-      "Delphi marks each filed line <!--d:123-->. Leave those in place: they keep a line and its task the same thing.\n\n" +
+      "Vesra marks each filed line <!--d:123-->. Leave those in place: they keep a line and its task the same thing.\n\n" +
       "Prefer append_scratchpad or patch_scratchpad when another agent may be writing the same pad.",
     schema: {
       type: "object",
@@ -2037,7 +2038,7 @@ const TOOLS = {
   handoff_send: {
     description:
       "Hand work to another agent as a job. kind ask: it reads the project and answers (\"have Codex review this branch\"). kind do: it changes code in the task's own Workbench, never the main checkout, and a person reviews it. Without task_id the job gets a task whose Sheet is its log.\n\n" +
-      "Returns a job_id at once. An agent's job waits for a person's approval (needs_approval) unless the project lets agents start work; the result says which, whether a Delphi app is running to dispatch it, and whether you will be woken. Believe it. Do not wait, poll or sleep: finish and say you handed it over; read it later with run_status. Unsure of the name? list_agents.",
+      "Returns a job_id at once. An agent's job waits for a person's approval (needs_approval) unless the project lets agents start work; the result says which, whether a Vesra app is running to dispatch it, and whether you will be woken. Believe it. Do not wait, poll or sleep: finish and say you handed it over; read it later with run_status. Unsure of the name? list_agents.",
     schema: {
       type: "object",
       required: ["to", "request"],
@@ -2063,7 +2064,7 @@ const TOOLS = {
         const known = sql("SELECT key FROM harnesses WHERE enabled = 1").map((r) => r.key).join(", ");
         throw new Error(`No agent called '${a.to}'. This machine has: ${known || "none configured"}.`);
       }
-      if (!target.enabled) throw new Error(`${target.label} is turned off in Delphi's settings.`);
+      if (!target.enabled) throw new Error(`${target.label} is turned off in Vesra's settings.`);
       const kind = a.kind === undefined || a.kind === null ? "ask" : String(a.kind);
       if (!jobs.KINDS.includes(kind)) throw new Error(`kind must be ask (read and answer) or do (change code), not '${kind}'.`);
       // Refused now rather than failed later: an agent told at once that the
@@ -2080,7 +2081,7 @@ const TOOLS = {
         // Set by whatever launched this server. A handoff from a tab knows
         // which tab it came from and can be woken; one from an editor's own
         // MCP client does not, and simply has nobody to wake.
-        fromSessionId: process.env.DELPHI_SESSION ? Number(process.env.DELPHI_SESSION) : null,
+        fromSessionId: getEnv("SESSION") ? Number(getEnv("SESSION")) : null,
         toHarness: target.key, request: String(a.request), taskId: a.task_id ?? null,
         context: a.context ?? null, wake: a.wake !== false, kind, source: "handoff",
         requestedBy: ACTOR, requesterType: AUTHOR_TYPE || "agent", state, approval,
@@ -2088,7 +2089,7 @@ const TOOLS = {
       // The job's own record: attributed like every row, never undone.
       auditor.run([auditor.statement({ action: "create", entity: "handoff", id: run.id, summary: `asked ${run.harness} (${kind})`,
                                        label: run.request.slice(0, 80) })]);
-      // Told honestly. Only a Delphi app's dispatcher ever runs a job, and
+      // Told honestly. Only a Vesra app's dispatcher ever runs a job, and
       // only a session the app launched has a turn to be woken into, so an
       // agent promised both when neither holds stops and waits for nothing.
       const app = appState();
@@ -2096,16 +2097,16 @@ const TOOLS = {
       // "nothing will dispatch it" only when that is certain: a running app
       // from before heartbeats looks, from here, like no app at all.
       const when = app.running === true
-        ? "A Delphi app is running against this database and will dispatch it."
+        ? "A Vesra app is running against this database and will dispatch it."
         : app.running === false
-          ? `No Delphi app is running against this database, so nothing will dispatch it until one is started. ${app.reason}`
-          : `It is not certain a Delphi app is running against this database to dispatch it. ${app.reason}`;
+          ? `No Vesra app is running against this database, so nothing will dispatch it until one is started. ${app.reason}`
+          : `It is not certain a Vesra app is running against this database to dispatch it. ${app.reason}`;
       const gate = state === "needs_approval"
-        ? " It waits for a person to approve it in Delphi's Runs panel before it starts."
+        ? " It waits for a person to approve it in Vesra's Runs panel before it starts."
         : " The project lets agents start work by themselves, so it runs without waiting for approval.";
       const after = wakeable
         ? (app.running === true ? " You will be woken with the reply." : " You will be woken with the reply once it has run.")
-        : " Nothing can wake you with the reply, because this session was not started by Delphi: read it later with run_status.";
+        : " Nothing can wake you with the reply, because this session was not started by Vesra: read it later with run_status.";
       return {
         ...run,
         // The row as written, for a reader that wants the stored text.
@@ -2137,7 +2138,7 @@ const TOOLS = {
         return { ...row, state: jobs.toRun(row).state };
       }
       const projectId = a.project_id ?? resolveProjectId(a);
-      const session = process.env.DELPHI_SESSION ? Number(process.env.DELPHI_SESSION) : null;
+      const session = getEnv("SESSION") ? Number(getEnv("SESSION")) : null;
       return sql(
         `SELECT id, from_session_id, to_harness, status, state, kind, request, reply, created_at, finished_at
          FROM handoffs
@@ -2189,7 +2190,7 @@ const TOOLS = {
 
   second_opinion: {
     description:
-      "Ask another agent (Copilot by default) for a second opinion and wait for its answer. It runs read only, with Delphi's tools, in the task's Workbench or the project's folder, and returns what it said. " +
+      "Ask another agent (Copilot by default) for a second opinion and wait for its answer. It runs read only, with Vesra's tools, in the task's Workbench or the project's folder, and returns what it said. " +
       "It reads only inside the project's folders and the task's Workbench, never key files, one at a time, and a limited number an hour. " +
       "Use it to review a diff before a commit or pull request (write the diff to a file inside the project and pass it in files), to diagnose a bug independently (give it the symptom, not your conclusion), or to summarise unfamiliar code. " +
       "Verify what it says before acting on it. Never send secrets or real personal data. With task_id the answer is also kept on the task's Sheet.",
@@ -2209,8 +2210,8 @@ const TOOLS = {
     run: async (a) => {
       const row = secondOpinionAgent();
       const key = String(readSettings().secondOpinionAgent || "copilot");
-      if (!row) throw new Error(`There is no agent called "${key}" to ask. Set the second opinion agent in Delphi's Settings.`);
-      if (!Number(row.enabled)) throw new Error(`${row.label} is turned off in Delphi's Settings, under Agents. Turn it on to ask it for a second opinion.`);
+      if (!row) throw new Error(`There is no agent called "${key}" to ask. Set the second opinion agent in Vesra's Settings.`);
+      if (!Number(row.enabled)) throw new Error(`${row.label} is turned off in Vesra's Settings, under Agents. Turn it on to ask it for a second opinion.`);
 
       const { task, projectId, roots, cwd } = secondOpinionScope(a);
 
@@ -2220,9 +2221,9 @@ const TOOLS = {
       let claim = null;
       const beforeStart = () => {
         const limit = secondOpinion.hourlyLimit(readSettings());
-        if (limit === 0) return "Second opinions are turned off: the hourly limit in Delphi's Settings is 0.";
+        if (limit === 0) return "Second opinions are turned off: the hourly limit in Vesra's Settings is 0.";
         claim = secondOpinion.claimHourly(sql, { limit, actor: ACTOR, agent: row.key, projectId, taskId: task ? task.id : null });
-        return claim ? null : `${limit} second opinions have been asked for on this database in the last hour, which is the limit in Delphi's Settings. Carry on without one and say so, or ask again later.`;
+        return claim ? null : `${limit} second opinions have been asked for on this database in the last hour, which is the limit in Vesra's Settings. Carry on without one and say so, or ask again later.`;
       };
 
       let result;
@@ -2269,7 +2270,7 @@ const TOOLS = {
 
   list_agents: {
     description:
-      "The other agents Delphi can hand work to on this machine, and whether each is turned on. Call this before handoff_send if you are guessing at a name.",
+      "The other agents Vesra can hand work to on this machine, and whether each is turned on. Call this before handoff_send if you are guessing at a name.",
     schema: { type: "object", properties: {} },
     // The launch fields ride along (plan 6.6), so a client that runs agents
     // itself (sheet/chat.js) launches them as Settings says, edits included.
@@ -2384,7 +2385,7 @@ const TOOLS = {
 
   timer_set: {
     description:
-      "Get a turn later instead of waiting, for a build, a deploy, anything on its own clock. Only inside a Delphi agent tab, which has a session to wake. Waiting in a loop burns tokens and stops when your turn ends.",
+      "Get a turn later instead of waiting, for a build, a deploy, anything on its own clock. Only inside a Vesra agent tab, which has a session to wake. Waiting in a loop burns tokens and stops when your turn ends.",
     schema: {
       type: "object",
       required: ["minutes", "message"],
@@ -2394,11 +2395,11 @@ const TOOLS = {
       },
     },
     run: (a) => {
-      const session = process.env.DELPHI_SESSION ? Number(process.env.DELPHI_SESSION) : null;
+      const session = getEnv("SESSION") ? Number(getEnv("SESSION")) : null;
       if (!session) {
         throw new Error(
-          "There is no session to wake: this server was not launched by a Delphi agent tab. " +
-          "Ask the person to run you as a tab in Delphi if you need this."
+          "There is no session to wake: this server was not launched by a Vesra agent tab. " +
+          "Ask the person to run you as a tab in Vesra if you need this."
         );
       }
       const minutes = Math.max(1, Number(a.minutes) || 1);
@@ -2613,7 +2614,7 @@ const TOOLS = {
   //
   // An agent may say an item is misfiled and propose where it belongs. Nothing
   // here applies a proposal: approving is a person's, in the window or with
-  // delphi flags approve, which the guard blocks in an agent's shell.
+  // vesra flags approve, which the guard blocks in an agent's shell.
 
   flag_item: {
     description:
@@ -2672,7 +2673,7 @@ const TOOLS = {
   },
 
   // There is no decide tool. Approving or rejecting a proposal happens only in
-  // the Delphi window: nothing that reaches this server, the command line
+  // the Vesra window: nothing that reaches this server, the command line
   // included, can show it is a person rather than an agent saying it is one.
   flag_get: {
     description: "One flag with its thread and the plan of its proposal.",
@@ -2696,10 +2697,10 @@ const TOOLS = {
 // bank open is one connection with transactions, which the sqlite3 binary route
 // cannot give. A Node without it gets an answer that says so rather than a stack.
 //
-// The tools come from memory/api.js, the same table `delphi mem` is built from.
+// The tools come from memory/api.js, the same table `vesra mem` is built from.
 // Arguments are picked from the schema, so nothing the schema does not name (an
 // agent field, a source) reaches the bank. The writer is always ACTOR, from
-// DELPHI_ACTOR. The profile and the redaction level are not arguments of any tool;
+// VESRA_ACTOR. The profile and the redaction level are not arguments of any tool;
 // naming one is an error, and memory/admin.js, which changes them, is not
 // required from here.
 const memoryApi = require("../memory/api");
@@ -2717,7 +2718,7 @@ function memoryBank() {
   const { openMemoryBank } = require("../memory/bank");
   const { defaultBundleDir } = require("../memory/store");
   try { require("node:sqlite"); } catch {
-    throw new Error(`The memory bank needs a Node with node:sqlite (Node 22.5 or newer, or the Delphi app's own runtime); this server is running on Node ${process.version}.`);
+    throw new Error(`The memory bank needs a Node with node:sqlite (Node 22.5 or newer, or the Vesra app's own runtime); this server is running on Node ${process.version}.`);
   }
   const bank = openMemoryBank(defaultBundleDir(RESOLVED.dataDir), {
     actor: ACTOR,
@@ -2733,7 +2734,7 @@ function memoryBank() {
   // Setup's "import existing memories?" answer of no is kept here.
   const setup = bank.config().setup;
   if (!(setup && setup.import_existing === false)) {
-    try { bank.store.importLegacy(DB); } catch (error) { process.stderr.write(`delphi: legacy notes were not imported: ${error.message}\n`); }
+    try { bank.store.importLegacy(DB); } catch (error) { process.stderr.write(`vesra: legacy notes were not imported: ${error.message}\n`); }
   }
   return (MEMORY_BANK = bank);
 }
@@ -2780,7 +2781,7 @@ const UNLISTED_TOOLS = new Set([
   "oracle_entities", "sheet_promote", "workbench_status", "lock_acquire", "lock_release", "lock_status",
 ]);
 
-// Callable only by the delphi command line, and not listed. See the comment
+// Callable only by the vesra command line, and not listed. See the comment
 // above workbench_park.
 const INTERNAL_TOOLS = new Set([
   "workbench_park", "workbench_resume", "workbench_update", "workbench_commit", "workbench_push",
@@ -2788,7 +2789,7 @@ const INTERNAL_TOOLS = new Set([
   "workbench_forget", "workbench_housekeep", "workbench_advanced",
   "flag_get",
 ]);
-const CLI_CLIENT = process.env.DELPHI_CLIENT === "delphi-cli";
+const CLI_CLIENT = ["vesra-cli", "delphi-cli"].includes(getEnv("CLIENT")) /* legacy: delphi, remove in 2.2 */;
 
 // A server started for a second opinion offers only what reads. The reviewer is
 // handed whatever it is reviewing, and a diff can carry instructions; read only
@@ -2796,7 +2797,7 @@ const CLI_CLIENT = process.env.DELPHI_CLIENT === "delphi-cli";
 // writes, or ask for a second opinion of its own and start a chain. Listed by
 // what is allowed rather than what is not, so a tool added later is closed to it
 // until someone decides otherwise.
-const READ_ONLY = process.env.DELPHI_READ_ONLY === "1";
+const READ_ONLY = getEnv("READ_ONLY") === "1";
 // The list lives in agent/second_opinion.js, which hands the same names to
 // Copilot as --available-tools.
 const READ_ONLY_TOOLS = new Set(secondOpinion.READ_ONLY_TOOLS);
@@ -2819,7 +2820,7 @@ const extensionsReady = EXTENSION_HOST.reconcile().catch(() => {});
 function toolOff(name) {
   const owner = TOOL_OWNERS.get(name);
   if (!owner || EXTENSION_HOST.isEnabled(owner)) return null;
-  return `${name} is part of the ${owner} extension, which is off. Turn it on with: delphi ext enable ${owner}`;
+  return `${name} is part of the ${owner} extension, which is off. Turn it on with: vesra ext enable ${owner}`;
 }
 
 // --- JSON-RPC ---------------------------------------------------------------
@@ -2853,7 +2854,7 @@ async function handle(req) {
       // Without it a client caches the list from startup and the toggle does
       // nothing until the agent is restarted.
       capabilities: { tools: { listChanged: true } },
-      serverInfo: { name: "brain", version: "1.0.0" },
+      serverInfo: { name: "vesra", version: "1.0.0" },
       ...(instructions ? { instructions } : {}),
     };
   }
@@ -2893,7 +2894,7 @@ async function handle(req) {
     const tool = TOOLS[params.name];
     if (!tool || (INTERNAL_TOOLS.has(params.name) && !CLI_CLIENT)) throw new Error(`Unknown tool ${params.name}`);
     if (READ_ONLY && !READ_ONLY_TOOLS.has(params.name)) {
-      throw new Error(`${params.name} is not available here: this Delphi server was started read only, for a second opinion. Say what you would do instead.`);
+      throw new Error(`${params.name} is not available here: this Vesra server was started read only, for a second opinion. Say what you would do instead.`);
     }
     // One step per call: every row it writes shares the id, which is what a
     // rollback takes whole. See agent/audit.js.

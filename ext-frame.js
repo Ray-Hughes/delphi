@@ -1,10 +1,10 @@
 // Mounting an installed extension's view: the document it returns is shown in a
-// sandboxed iframe and talks to Delphi only through postMessage. Pure text and
+// sandboxed iframe and talks to Vesra only through postMessage. Pure text and
 // rules, no DOM and no requires, so a plain Node test can load it; extensions-ui.js
 // does the mounting.
 //
 // The frame has sandbox="allow-scripts" and no allow-same-origin, so it runs with
-// an opaque origin: no access to Delphi's window, storage or preload bridge. Its
+// an opaque origin: no access to Vesra's window, storage or preload bridge. Its
 // Content-Security-Policy forbids the network, so the only way out is the bridge,
 // and the bridge answers only what an extension may do for itself.
 
@@ -30,7 +30,7 @@ function tokenCss(tokens, scheme) {
   return `:root:root:root{${decls.join(";")}${decls.length ? ";" : ""}color-scheme:${scheme === "dark" ? "dark" : "light"}}`;
 }
 
-// The frame's half of the bridge. It gives the page the same window.delphi.extensions
+// The frame's half of the bridge. It gives the page the same window.vesra.extensions
 // a view sees when it runs in the host's own window, so a view written against that
 // needs no change to run here.
 const FRAME_SHIM = `(function(){
@@ -39,19 +39,19 @@ const FRAME_SHIM = `(function(){
     return new Promise(function (resolve, reject) {
       var id = ++n;
       pending[id] = { resolve: resolve, reject: reject };
-      parent.postMessage({ delphiBridge: 1, id: id, method: method, args: args }, "*");
+      parent.postMessage({ vesraBridge: 1, id: id, method: method, args: args }, "*");
     });
   }
   function paint(m) {
-    var style = document.getElementById("delphi-host-tokens");
+    var style = document.getElementById("vesra-host-tokens");
     if (style) style.textContent = m.css;
     document.documentElement.setAttribute("data-theme", m.scheme === "dark" ? "dark" : "light");
-    document.documentElement.setAttribute("data-delphi-host", "1");
+    document.documentElement.setAttribute("data-vesra-host", "1");
   }
   window.addEventListener("message", function (e) {
     if (e.source !== parent) return;
     var m = e.data;
-    if (!m || m.delphiBridge !== 1) return;
+    if (!m || m.vesraBridge !== 1) return;
     if (m.type === "theme") return paint(m);
     var p = pending[m.id];
     if (!p) return;
@@ -59,7 +59,7 @@ const FRAME_SHIM = `(function(){
     if (m.ok) p.resolve(m.result);
     else { var err = new Error(m.error && m.error.message || "failed"); err.code = m.error && m.error.code; p.reject(err); }
   });
-  window.delphi = { extensions: {
+  window.vesra = window.delphi = { extensions: { // window.delphi: legacy, remove in 2.2
     runView: function (id, args) { return send("runView", { id: id, args: args }); },
     runCommand: function (id, args) { return send("runCommand", { id: id, args: args }); },
     notify: function (message) { return send("notify", { message: String(message) }); },
@@ -85,7 +85,7 @@ const FRAME_SHIM = `(function(){
  * tokens and the bridge ahead of anything the page runs.
  */
 function buildSrcdoc(html, { tokens, scheme } = {}) {
-  const head = `<meta http-equiv="Content-Security-Policy" content="${FRAME_CSP}"><style id="delphi-host-tokens">${tokenCss(tokens, scheme)}</style><script>${FRAME_SHIM.replace(/<\/script/gi, "<\\/script")}</script>`;
+  const head = `<meta http-equiv="Content-Security-Policy" content="${FRAME_CSP}"><style id="vesra-host-tokens">${tokenCss(tokens, scheme)}</style><script>${FRAME_SHIM.replace(/<\/script/gi, "<\\/script")}</script>`;
   const text = String(html || "");
   const open = /<head[^>]*>/i.exec(text);
   if (open) return text.slice(0, open.index + open[0].length) + head + text.slice(open.index + open[0].length);

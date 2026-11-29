@@ -1,4 +1,4 @@
-// Running somebody else's agent inside Delphi.
+// Running somebody else's agent inside Vesra.
 //
 // Claude Code, Codex and Copilot are harnesses: each one wraps a model in a
 // loop that can read files, run commands and edit code. This is the layer above
@@ -18,7 +18,7 @@
 // to rebuild when Electron updates. One native module costs more than the
 // feature is worth.
 //
-// And once for a better reason. A terminal gives Delphi bytes. Every one of
+// And once for a better reason. A terminal gives Vesra bytes. Every one of
 // these CLIs has a headless mode that gives it events: this is a tool call,
 // this is the reply, this is the token count, this is the session id. With
 // events, a turn is a row, a tool call is a row, and the tracker can search,
@@ -93,7 +93,7 @@ const forgetPaths = () => whichCache.clear();
 //
 // These are seed rows, not code. The whole promise of a harness for harnesses is
 // that when one of these CLIs renames a flag in its next release, the fix is an
-// edit in Settings rather than a new version of Delphi. So the argv is data, and
+// edit in Settings rather than a new version of Vesra. So the argv is data, and
 // what follows is only the shape that data takes.
 //
 // A template is a list. A plain string is an argument. A nested list is a group
@@ -104,7 +104,7 @@ const forgetPaths = () => whichCache.clear();
 //   {prompt} {model} {system} {resume} {cwd}   substituted
 //   {mcpFlags}                                 splices in however many arguments
 //                                              this harness needs to be told
-//                                              about Delphi's own MCP server
+//                                              about Vesra's own MCP server
 //   {if:autoAllow} {ifnot:autoAllow}           gate a group and are then removed
 //   {if:jobWrite} {if:jobRead} {if:jobUnguarded}
 //                                              the same, for a job the dispatcher
@@ -136,16 +136,16 @@ const BUILTINS = [
       // somebody makes rather than a default they inherit.
       ["--permission-mode", "bypassPermissions", "{if:autoAllow}"],
       ["--tools", "", "{ifnot:autoAllow}", "{ifnot:jobWrite}", "{ifnot:jobRead}"],
-      // A job that only reads gets the reading tools, and Delphi's own MCP
-      // tools (the server is registered as "delphi"), which in -p mode are
+      // A job that only reads gets the reading tools, and Vesra's own MCP
+      // tools (the server is registered as "vesra"), which in -p mode are
       // refused unless allowed: without them it could not ask a person
       // anything on the Sheet.
-      ["--tools", "Read,Glob,Grep", "--allowedTools", "mcp__delphi", "{if:jobRead}"],
+      ["--tools", "Read,Glob,Grep", "--allowedTools", "mcp__vesra", "{if:jobRead}"],
       // A job that changes code: edits accepted, which Claude Code keeps to the
       // folder it runs in (the Workbench), and Bash allowed, which is why the
       // dispatcher runs this only with agent/guard.py installed as the hook, or
       // with the project's explicit say-so. Never bypassPermissions.
-      ["--permission-mode", "acceptEdits", "--allowedTools", "Bash,mcp__delphi", "{if:jobWrite}"],
+      ["--permission-mode", "acceptEdits", "--allowedTools", "Bash,mcp__vesra", "{if:jobWrite}"],
       "{mcpFlags}",
     ],
   },
@@ -196,8 +196,8 @@ const BUILTINS = [
       // Nothing can guard Copilot's commands, so a job gets its tools only in a
       // project that has said unguarded agents may run there.
       ["--allow-all-tools", "{if:jobUnguarded}"],
-      // Delphi's own MCP server, by name, for a job that only reads.
-      ["--allow-tool", "delphi", "{if:jobRead}"],
+      // Vesra's own MCP server, by name, for a job that only reads.
+      ["--allow-tool", "vesra", "{if:jobRead}"],
       // --session-id rather than --resume. --resume takes an optional value, so
       // passing it without one opens an interactive picker, and there is nobody
       // here to pick.
@@ -272,10 +272,10 @@ function expand(template, values) {
 }
 
 // ---------------------------------------------------------------------------
-// Wiring the harness back to Delphi
+// Wiring the harness back to Vesra
 //
-// This is the part that makes the rest worth having. Every harness Delphi
-// launches is handed Delphi's own MCP server, scoped to the project it is
+// This is the part that makes the rest worth having. Every harness Vesra
+// launches is handed Vesra's own MCP server, scoped to the project it is
 // running in and named after the session it is running as. So the agent can read
 // the pads, file tasks and hand work to another agent, and every write it makes
 // is attributed in the audit trail to the harness that made it rather than to
@@ -304,20 +304,20 @@ function serverLaunch({ dbPath, dbId, projectId, sessionId, actor, readOnly = fa
     args: [serverPath()],
     env: {
       ELECTRON_RUN_AS_NODE: "1",
-      DELPHI_DB: dbPath,
+      VESRA_DB: dbPath,
       // The id as well as the path. The server refuses to start when the file
       // at the path is not this database, so an agent the app launched can
       // never write anywhere the app is not looking.
-      ...(dbId ? { DELPHI_DB_ID: dbId } : {}),
-      DELPHI_ACTOR: actor,
-      ...(projectId ? { DELPHI_PROJECT: String(projectId) } : {}),
-      ...(sessionId ? { DELPHI_SESSION: String(sessionId) } : {}),
+      ...(dbId ? { VESRA_DB_ID: dbId } : {}),
+      VESRA_ACTOR: actor,
+      ...(projectId ? { VESRA_PROJECT: String(projectId) } : {}),
+      ...(sessionId ? { VESRA_SESSION: String(sessionId) } : {}),
       // A server that offers only the tools that read. See READ_ONLY_TOOLS in
       // agent/mcp_server.js.
-      // Typed as an agent too, because the caller's own DELPHI_AUTHOR_TYPE is
+      // Typed as an agent too, because the caller's own VESRA_AUTHOR_TYPE is
       // taken out of the reviewer's environment and a server that cannot tell
       // would draw it as a person.
-      ...(readOnly ? { DELPHI_READ_ONLY: "1", DELPHI_AUTHOR_TYPE: "agent" } : {}),
+      ...(readOnly ? { VESRA_READ_ONLY: "1", VESRA_AUTHOR_TYPE: "agent" } : {}),
     },
   };
 }
@@ -332,7 +332,7 @@ function toml(value) {
 }
 
 /**
- * The arguments that tell one harness about Delphi's MCP server.
+ * The arguments that tell one harness about Vesra's MCP server.
  *
  * Returns the list {mcpFlags} splices in, and the path of any file it wrote so
  * the caller can clean up. Styles rather than a single mechanism because the
@@ -342,10 +342,10 @@ function toml(value) {
 function mcpFlags(style, context) {
   if (!style || style === "none") return { flags: [], file: null };
   const launch = serverLaunch(context);
-  // "delphi" unless the caller names it. A second opinion names its read only
+  // "vesra" unless the caller names it. A second opinion names its read only
   // server apart, because Copilot merges an added server into the person's own
-  // config by name, and one called "delphi" would meet their read-write entry.
-  const name = /^[A-Za-z0-9_]+$/.test(String(context.serverName || "")) ? String(context.serverName) : "delphi";
+  // config by name, and one called "vesra" would meet their read-write entry.
+  const name = /^[A-Za-z0-9_]+$/.test(String(context.serverName || "")) ? String(context.serverName) : "vesra";
 
   if (style === "codex-config") {
     return {
@@ -367,7 +367,7 @@ function mcpFlags(style, context) {
   // it cannot reach it. The others have no such field, so it is added only for
   // the flag that wants it rather than to everyone.
   const entry = flag === "--additional-mcp-config" ? { ...launch, tools: ["*"] } : launch;
-  const dir = path.join(os.tmpdir(), "delphi-mcp");
+  const dir = path.join(os.tmpdir(), "vesra-mcp");
   fs.mkdirSync(dir, { recursive: true });
   // One file per launch, never per session: two turns on the same task at
   // once (a chat in the terminal and one in the Sheet) would otherwise share a
@@ -609,14 +609,14 @@ function start(options, emit) {
     actor: sessionActor,
   });
   // The same identity in the agent's own environment, not only in its MCP
-  // config. An agent that shells out to `delphi` starts a second MCP server
+  // config. An agent that shells out to `vesra` starts a second MCP server
   // from that environment; without these it would be recorded as the person,
   // on whatever database the shell found.
   const identity = {
-    DELPHI_ACTOR: sessionActor,
-    DELPHI_AUTHOR_TYPE: "agent",
-    ...(dbPath ? { DELPHI_DB: dbPath } : {}),
-    ...(dbId ? { DELPHI_DB_ID: dbId } : {}),
+    VESRA_ACTOR: sessionActor,
+    VESRA_AUTHOR_TYPE: "agent",
+    ...(dbPath ? { VESRA_DB: dbPath } : {}),
+    ...(dbId ? { VESRA_DB_ID: dbId } : {}),
   };
 
   const template = typeof harness.args === "string" ? JSON.parse(harness.args) : harness.args;

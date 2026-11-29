@@ -4,7 +4,7 @@
   "version": "1.0.0",
   "description": "Recent activity and the extension audit log. Always on in VA mode.",
   "author": "ray-hughes",
-  "delphi": ">=1.8.0",
+  "vesra": ">=2.0.0",
   "main": "main.js",
   "builtin": true,
   "requires": [],

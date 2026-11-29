@@ -13,39 +13,40 @@
 // modules. The MCP tools and the command line are then driven the way an agent
 // and a person would, against the same database.
 
+const { env: getEnv } = require("../env");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const { execFileSync, spawnSync } = require("child_process");
 
-const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "delphi-workbench-")));
-process.env.DELPHI_DATA_DIR = path.join(dir, "data");
+const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "vesra-workbench-")));
+process.env.VESRA_DATA_DIR = path.join(dir, "data");
 // An agent session carries the id of its own database, and every server this
 // starts would inherit it and refuse the temp one.
-delete process.env.DELPHI_DB_ID;
-process.env.DELPHI_DB = path.join(dir, "data", "delphi.db");
-fs.mkdirSync(process.env.DELPHI_DATA_DIR);
-for (const real of [path.join(os.homedir(), "va", "delphi", "delphi.db"),
-                    path.join(os.homedir(), "Library", "Application Support", "Delphi", "delphi.db")]) {
-  if (path.resolve(process.env.DELPHI_DB) === real) { console.error("refusing to run against a real database"); process.exit(1); }
+delete process.env.VESRA_DB_ID;
+process.env.VESRA_DB = path.join(dir, "data", "vesra.db");
+fs.mkdirSync(getEnv("DATA_DIR"));
+for (const real of [path.join(os.homedir(), "va", "vesra", "vesra.db"),
+                    path.join(os.homedir(), "Library", "Application Support", "Vesra", "vesra.db")]) {
+  if (path.resolve(getEnv("DB")) === real) { console.error("refusing to run against a real database"); process.exit(1); }
 }
 
 // git sees none of the owner's configuration.
 const home = path.join(dir, "home");
 fs.mkdirSync(home);
 fs.writeFileSync(path.join(home, ".gitconfig"),
-  "[user]\n\tname = Delphi Test\n\temail = test@example.invalid\n[init]\n\tdefaultBranch = main\n[commit]\n\tgpgsign = false\n");
+  "[user]\n\tname = Vesra Test\n\temail = test@example.invalid\n[init]\n\tdefaultBranch = main\n[commit]\n\tgpgsign = false\n");
 Object.assign(process.env, {
   HOME: home,
   GIT_CONFIG_NOSYSTEM: "1",
   GIT_CONFIG_GLOBAL: path.join(home, ".gitconfig"),
   XDG_CONFIG_HOME: path.join(home, ".config"),
-  GIT_AUTHOR_NAME: "Delphi Test", GIT_AUTHOR_EMAIL: "test@example.invalid",
-  GIT_COMMITTER_NAME: "Delphi Test", GIT_COMMITTER_EMAIL: "test@example.invalid",
-  DELPHI_GH: "none",
+  GIT_AUTHOR_NAME: "Vesra Test", GIT_AUTHOR_EMAIL: "test@example.invalid",
+  GIT_COMMITTER_NAME: "Vesra Test", GIT_COMMITTER_EMAIL: "test@example.invalid",
+  VESRA_GH: "none",
 });
-delete process.env.DELPHI_WORKBENCH_DIR;
-delete process.env.DELPHI_BRANCH_PREFIX;
+delete process.env.VESRA_WORKBENCH_DIR;
+delete process.env.VESRA_BRANCH_PREFIX;
 delete process.env.GIT_DIR;
 delete process.env.GIT_WORK_TREE;
 
@@ -366,8 +367,8 @@ async function main() {
   check("folder gone, branch gone", [exists(wd.path), gitOk(app, "rev-parse", "--verify", `refs/heads/${wd.branch}`)], [false, false]);
   check("the Sheet records what went, and how to get it back", notes(td.id).pop(),
     `discarded workbench with 1 unsaved file (loose.txt), 1 local commit; the branch ${wd.branch} was deleted. ` +
-    `Everything in it is kept until ${gone.until} as refs/delphi/discarded/${td.id}-${wd.id}. To get it back: ` +
-    `git -C ${fs.realpathSync(app)} worktree add -b ${wd.branch}-recovered-${wd.id} ${wd.path}-recovered-${wd.id} refs/delphi/discarded/${td.id}-${wd.id}`);
+    `Everything in it is kept until ${gone.until} as refs/vesra/discarded/${td.id}-${wd.id}. To get it back: ` +
+    `git -C ${fs.realpathSync(app)} worktree add -b ${wd.branch}-recovered-${wd.id} ${wd.path}-recovered-${wd.id} refs/vesra/discarded/${td.id}-${wd.id}`);
 
   const tp = task("Throw away pushed");
   const wp = (await benches.start(tp.id, { runSetup: false })).workbench;
@@ -391,7 +392,7 @@ async function main() {
   git(app, "worktree", "add", "--quiet", "-b", "feature/stray", strayPath, "origin/main");
   const found = await benches.housekeep();
   const adopted = store.live(to1.id);
-  check("an orphan with a Delphi branch is adopted", [Boolean(adopted), adopted && found.adopted.includes(adopted.id), adopted && adopted.branch], [true, true, orphanBranch]);
+  check("an orphan with a Vesra branch is adopted", [Boolean(adopted), adopted && found.adopted.includes(adopted.id), adopted && adopted.branch], [true, true, orphanBranch]);
   check("anything else is reported, not taken", found.unmanaged.map((u) => [u.branch, path.basename(u.path)]), [["feature/stray", "stray"]]);
   check("and shown under Advanced", benches.advanced(adopted.id).unmanaged.length, 1);
   check("Advanced has the real commands", benches.advanced(adopted.id).commands[0], `cd ${adopted.path}`);
@@ -409,13 +410,13 @@ async function main() {
   await rejects("a two line setup command is refused", Promise.resolve().then(() => store.updateRepo(repoRow.id, { setup_cmd: "a\nb" })), /one line/);
   await rejects("a bad base branch is refused", Promise.resolve().then(() => store.updateRepo(repoRow.id, { base_branch: "../x" })), /not a branch name/);
 
-  section("DELPHI_WORKBENCH_DIR");
+  section("VESRA_WORKBENCH_DIR");
   const override = path.join(dir, "wbroot");
-  process.env.DELPHI_WORKBENCH_DIR = override;
+  process.env.VESRA_WORKBENCH_DIR = override;
   const tw = task("Elsewhere please");
   const rw = await benches.start(tw.id, { runSetup: false });
   check("folders go under the override", rw.workbench.path, path.join(fs.realpathSync(override), "app", `${tw.id}-elsewhere-please`));
-  delete process.env.DELPHI_WORKBENCH_DIR;
+  delete process.env.VESRA_WORKBENCH_DIR;
 
   section("offline and no remote");
   const offline = path.join(work, "offline");
@@ -493,7 +494,7 @@ async function main() {
 async function mcp(t1) {
   delete process.env.ELECTRON_RUN_AS_NODE;
   section("the MCP tools");
-  const agent = openServer({ actor: "claude-code:3", env: { DELPHI_AUTHOR_TYPE: "agent", DELPHI_BRANCH_PREFIX: "agent" }, clientName: "test", warn: () => {} });
+  const agent = openServer({ actor: "claude-code:3", env: { VESRA_AUTHOR_TYPE: "agent", VESRA_BRANCH_PREFIX: "agent" }, clientName: "test", warn: () => {} });
   await agent.start();
   try {
     const names = (await agent.request("tools/list", {})).tools.map((t) => t.name);
@@ -543,7 +544,7 @@ async function mcp(t1) {
   }
 
   // The binary route substitutes literals, so the same calls are made there once.
-  const binary = openServer({ actor: "claude-code:5", env: { DELPHI_SQLITE_ROUTE: "binary" }, clientName: "test", warn: () => {} });
+  const binary = openServer({ actor: "claude-code:5", env: { VESRA_SQLITE_ROUTE: "binary" }, clientName: "test", warn: () => {} });
   await binary.start();
   try {
     const tb = task("Binary route");
@@ -560,10 +561,10 @@ async function mcp(t1) {
 
 function cli() {
   section("the command line");
-  const CLI = path.join(__dirname, "..", "bin", "delphi");
+  const CLI = path.join(__dirname, "..", "bin", "vesra");
   const run = (args, env = {}) => {
     const r = spawnSync(process.execPath, [CLI, ...args], {
-      env: { ...process.env, ELECTRON_RUN_AS_NODE: "1", DELPHI_ACTOR: "ray", ...env }, encoding: "utf8", timeout: 120000,
+      env: { ...process.env, ELECTRON_RUN_AS_NODE: "1", VESRA_ACTOR: "ray", ...env }, encoding: "utf8", timeout: 120000,
     });
     return { code: r.status, out: r.stdout, err: r.stderr };
   };
@@ -585,7 +586,7 @@ function cli() {
   const fin = run(["finish", String(tc.id)]);
   check("finish without a terminal refuses unsaved work in words", [fin.code, /unsaved change.*x\.txt/.test(fin.err)], [1, true]);
   const done = run(["done", String(tc.id)]);
-  check("done marks the task and points at finish", [done.code, /Task \d+ is done/.test(done.out), /still has a Workbench .* delphi finish/.test(done.err)], [0, true, true]);
+  check("done marks the task and points at finish", [done.code, /Task \d+ is done/.test(done.out), /still has a Workbench .* vesra finish/.test(done.err)], [0, true, true]);
   const init = run(["shell-init", "zsh"]);
   check("shell-init defines work with a real cd", [init.code, /work\(\) \{/.test(init.out), /cd "\$dir"/.test(init.out)], [0, true, true]);
   check("shell-init refuses fish", run(["shell-init", "fish"]).code, 1);

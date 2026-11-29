@@ -477,7 +477,7 @@ function makeRecall({ sql, hasTable = () => true, embedQuery = async () => null 
        ORDER BY kind = 'project' DESC, mentions DESC LIMIT 1`, [`%${name}%`])[0] || null;
   }
 
-  /** The projects a project entity stands for: "Delphi" is two of them. */
+  /** The projects a project entity stands for: "Vesra" is two of them. */
   function projectsNamed(name) {
     return sql(
       `SELECT id, name FROM projects
@@ -490,7 +490,7 @@ function makeRecall({ sql, hasTable = () => true, embedQuery = async () => null 
   function context(name, { limit = 8, budget = 1500, kind = null } = {}) {
     const graphed = hasTable("entities") && hasTable("edges");
     if (!name) {
-      if (!graphed) return { entities: [], note: "The graph has not been built yet: open the Delphi app once." };
+      if (!graphed) return { entities: [], note: "The graph has not been built yet: open the Vesra app once." };
       const params = kind ? [kind, 60] : [60];
       const rows = sql(`SELECT kind, name, mentions FROM entities ${kind ? "WHERE kind = :p1" : ""}
                         ORDER BY mentions DESC LIMIT :p${params.length}`, params);
@@ -549,7 +549,7 @@ function makeRecall({ sql, hasTable = () => true, embedQuery = async () => null 
       (b.title.toLowerCase().includes(lname) - a.title.toLowerCase().includes(lname)) ||
       ((kindRank[a.kind] ?? 3) - (kindRank[b.kind] ?? 3)) ||
       String(b.updated_at).localeCompare(String(a.updated_at)));
-    // A status missing here is one a newer Delphi wrote (In review). It reads
+    // A status missing here is one a newer Vesra wrote (In review). It reads
     // as in progress, so it ranks just after doing rather than with todo.
     const statusRank = { doing: 0, blocked: 2, todo: 3, done: 4 };
     const taskList = [...tasks.values()].sort((a, b) =>

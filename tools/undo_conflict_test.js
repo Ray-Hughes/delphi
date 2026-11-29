@@ -12,17 +12,18 @@
 //   - undoing a task's creation deleted other people's comments on it, unasked
 //   - undoing a handoff's row failed with an SQL error and stopped undoLast
 
+const { env: getEnv } = require("../env");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
 
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), "delphi-undo-conflict-"));
-process.env.DELPHI_DATA_DIR = dir;
-delete process.env.DELPHI_DB_ID;
-process.env.DELPHI_DB = path.join(dir, "delphi.db");
-for (const real of [path.join(os.homedir(), "va", "delphi", "delphi.db"),
-                    path.join(os.homedir(), "Library", "Application Support", "Delphi", "delphi.db")]) {
-  if (path.resolve(process.env.DELPHI_DB) === real) { console.error("refusing to run against a real database"); process.exit(1); }
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), "vesra-undo-conflict-"));
+process.env.VESRA_DATA_DIR = dir;
+delete process.env.VESRA_DB_ID;
+process.env.VESRA_DB = path.join(dir, "vesra.db");
+for (const real of [path.join(os.homedir(), "va", "vesra", "vesra.db"),
+                    path.join(os.homedir(), "Library", "Application Support", "Vesra", "vesra.db")]) {
+  if (path.resolve(getEnv("DB")) === real) { console.error("refusing to run against a real database"); process.exit(1); }
 }
 
 const db = require("../db");
@@ -69,7 +70,7 @@ async function client(actor, env) {
 async function route(name, routeEnv) {
   const tag = name.replace(/[^a-z]/g, "");
   const P = db.createProject({ key: `p-${tag}`, name: `P ${tag}` });
-  const agent = await client("claude-code:4", { DELPHI_AUTHOR_TYPE: "agent", ...routeEnv });
+  const agent = await client("claude-code:4", { VESRA_AUTHOR_TYPE: "agent", ...routeEnv });
   try {
     section(`${name}: an agent's change, then a person's newer edit`);
     const t = await agent.call("add_task", { title: "agent wrote this", project_id: P.id });
@@ -116,8 +117,8 @@ async function route(name, routeEnv) {
     section(`${name}: a Workbench and a job`);
     const w = await agent.call("add_task", { title: "has a Workbench", project_id: P.id });
     const repo = db.handle().prepare("INSERT INTO repos (project_id, name, path) VALUES (?, 'r', ?) RETURNING id").get(P.id, path.join(dir, `r-${tag}`));
-    db.handle().prepare("INSERT INTO workbenches (task_id, repo_id, path, branch, base) VALUES (?, ?, ?, 'delphi/t1-x', 'main')").run(w.id, repo.id, path.join(dir, `wb-${tag}`));
-    refuses("a live Workbench stops it", () => db.undo(auditFor("task", w.id, "created%").id), /it has a Workbench on delphi\/t1-x; Finish or Discard it first/);
+    db.handle().prepare("INSERT INTO workbenches (task_id, repo_id, path, branch, base) VALUES (?, ?, ?, 'vesra/t1-x', 'main')").run(w.id, repo.id, path.join(dir, `wb-${tag}`));
+    refuses("a live Workbench stops it", () => db.undo(auditFor("task", w.id, "created%").id), /it has a Workbench on vesra\/t1-x; Finish or Discard it first/);
 
     section(`${name}: a Sheet entry`);
     const q = await agent.call("add_task", { title: "a question", project_id: P.id });
@@ -174,7 +175,7 @@ section("the window: legacy rows, a handoff, and undoLast");
   check("undoLast follows the rule too, and says why it stopped", [stopped.undone, /has changed since \(title\)/.test(stopped.stopped || "")], [0, true]);
 
   await route("node:sqlite", {});
-  await route("sqlite3 binary", { DELPHI_SQLITE_ROUTE: "binary" });
+  await route("sqlite3 binary", { VESRA_SQLITE_ROUTE: "binary" });
   console.log(`\n${checks - failures}/${checks} checks passed`);
   fs.rmSync(dir, { recursive: true, force: true });
   process.exit(failures ? 1 : 0);

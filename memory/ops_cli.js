@@ -1,13 +1,14 @@
-// `delphi audit <verify|show|export|rollup>` and `delphi bundle <export|import>`.
+// `vesra audit <verify|show|export|rollup>` and `vesra bundle <export|import>`.
 //
 // Command line only. They are not in memory/api.js, so no MCP tool exists for
 // them: an agent can neither read the audit log nor move memories in or out.
 
+const { env: getEnv } = require("../env");
 const fs = require("fs");
 
 const USAGE = {
-  audit: "delphi audit verify | show [--from D] [--to D] [--agent A] [--action X] [--project P] [--limit N] | export --format jsonl|csv [--from D] [--to D] [--out FILE] | rollup",
-  bundle: "delphi bundle export --project <id> --out file.delphi | import file.delphi",
+  audit: "vesra audit verify | show [--from D] [--to D] [--agent A] [--action X] [--project P] [--limit N] | export --format jsonl|csv [--from D] [--to D] [--out FILE] | rollup",
+  bundle: "vesra bundle export --project <id> --out file.vesra | import file.vesra",
 };
 
 class OpsUsageError extends Error {}
@@ -36,8 +37,8 @@ function flags(argv) {
  * @returns {number} the exit code
  */
 function run(command, argv, io) {
-  if (process.env.DELPHI_AUTHOR_TYPE === "agent") {
-    throw new OpsUsageError(`delphi ${command} is for a person, and this is an agent's session. Nothing was done.`);
+  if (getEnv("AUTHOR_TYPE") === "agent") {
+    throw new OpsUsageError(`vesra ${command} is for a person, and this is an agent's session. Nothing was done.`);
   }
   const verb = argv[0];
   const f = flags(argv.slice(1));
@@ -51,7 +52,7 @@ function run(command, argv, io) {
     const store = openMemoryStore(io.bundleDir());
     try {
       const watch = configs.watchConfig(store.dir);
-      const audit = makeAudit({ store, getConfig: () => watch.get(), actor: () => process.env.DELPHI_ACTOR || "cli" });
+      const audit = makeAudit({ store, getConfig: () => watch.get(), actor: () => getEnv("ACTOR") || "cli" });
       if (verb === "verify") {
         const r = audit.verify();
         print(r.ok ? { ok: true, rows: r.rows } : { ok: false, rows: r.rows, first_broken_row: r.broken.id, reason: r.broken.reason });
@@ -71,7 +72,7 @@ function run(command, argv, io) {
   const bundle = require("./bundle");
   const { openMemoryBank } = require("./bank");
   if (verb !== "export" && verb !== "import") throw new OpsUsageError(USAGE.bundle);
-  const bank = openMemoryBank(io.bundleDir(), { actor: process.env.DELPHI_ACTOR || "cli" });
+  const bank = openMemoryBank(io.bundleDir(), { actor: getEnv("ACTOR") || "cli" });
   try {
     if (verb === "export") { print(bundle.exportBundle(bank, { project: f.project, out: f.out })); return 0; }
     if (!f._[0]) throw new OpsUsageError(USAGE.bundle);

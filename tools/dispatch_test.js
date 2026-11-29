@@ -10,31 +10,32 @@
 // refuses to start if any row points anywhere else. Everything lives in a
 // temp directory, and git sees none of the owner's configuration.
 
+const { env: getEnv } = require("../env");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const { execFileSync, spawnSync } = require("child_process");
 
-const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "delphi-dispatch-")));
-process.env.DELPHI_DATA_DIR = path.join(dir, "data");
-process.env.DELPHI_DB = path.join(dir, "data", "delphi.db");
-fs.mkdirSync(process.env.DELPHI_DATA_DIR);
-for (const real of [path.join(os.homedir(), "va", "delphi", "delphi.db"),
-                    path.join(os.homedir(), "Library", "Application Support", "Delphi", "delphi.db")]) {
-  if (path.resolve(process.env.DELPHI_DB) === real) { console.error("refusing to run against a real database"); process.exit(1); }
+const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "vesra-dispatch-")));
+process.env.VESRA_DATA_DIR = path.join(dir, "data");
+process.env.VESRA_DB = path.join(dir, "data", "vesra.db");
+fs.mkdirSync(getEnv("DATA_DIR"));
+for (const real of [path.join(os.homedir(), "va", "vesra", "vesra.db"),
+                    path.join(os.homedir(), "Library", "Application Support", "Vesra", "vesra.db")]) {
+  if (path.resolve(getEnv("DB")) === real) { console.error("refusing to run against a real database"); process.exit(1); }
 }
 const home = path.join(dir, "home");
 fs.mkdirSync(home);
 fs.writeFileSync(path.join(home, ".gitconfig"),
-  "[user]\n\tname = Delphi Test\n\temail = test@example.invalid\n[init]\n\tdefaultBranch = main\n[commit]\n\tgpgsign = false\n");
+  "[user]\n\tname = Vesra Test\n\temail = test@example.invalid\n[init]\n\tdefaultBranch = main\n[commit]\n\tgpgsign = false\n");
 Object.assign(process.env, {
   HOME: home, USERPROFILE: home, GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: path.join(home, ".gitconfig"),
   XDG_CONFIG_HOME: path.join(home, ".config"),
-  GIT_AUTHOR_NAME: "Delphi Test", GIT_AUTHOR_EMAIL: "test@example.invalid",
-  GIT_COMMITTER_NAME: "Delphi Test", GIT_COMMITTER_EMAIL: "test@example.invalid",
-  DELPHI_GH: "none",
+  GIT_AUTHOR_NAME: "Vesra Test", GIT_AUTHOR_EMAIL: "test@example.invalid",
+  GIT_COMMITTER_NAME: "Vesra Test", GIT_COMMITTER_EMAIL: "test@example.invalid",
+  VESRA_GH: "none",
 });
-for (const name of ["DELPHI_WORKBENCH_DIR", "DELPHI_BRANCH_PREFIX", "GIT_DIR", "GIT_WORK_TREE", "DELPHI_ACTOR", "DELPHI_SESSION", "DELPHI_CLIENT"]) delete process.env[name];
+for (const name of ["VESRA_WORKBENCH_DIR", "VESRA_BRANCH_PREFIX", "GIT_DIR", "GIT_WORK_TREE", "VESRA_ACTOR", "VESRA_SESSION", "VESRA_CLIENT"]) delete process.env[name];
 
 const db = require("../db");
 const harness = require("../harness");
@@ -189,22 +190,22 @@ for (const row of db.listHarnesses()) {
   }
 }
 const agentRuns = () => (fs.existsSync(agentLog) ? fs.readFileSync(agentLog, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l)) : []);
-const runsOf = (jobId) => agentRuns().filter((r) => r.env.DELPHI_JOB === String(jobId));
+const runsOf = (jobId) => agentRuns().filter((r) => getEnv("JOB", r.env) === String(jobId));
 const times = () => (fs.existsSync(agentTimes) ? fs.readFileSync(agentTimes, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l)) : []);
 
 // --- the dispatcher, as main.js makes it ------------------------------------------------
 
-const logDir = path.join(process.env.DELPHI_DATA_DIR, "sheets");
+const logDir = path.join(getEnv("DATA_DIR"), "sheets");
 const settings = { jobConcurrency: 3, jobHarnessLimits: {} };
 const changes = [];
 const finished = [];
 const benches = createWorkbench({
-  store: makeWorkbenchStore({ sql: db.sqlP, actor: "delphi" }),
-  sheet: makeSheetStore({ sql: db.sqlP, actor: "delphi", authorType: "tool" }),
+  store: makeWorkbenchStore({ sql: db.sqlP, actor: "vesra" }),
+  sheet: makeSheetStore({ sql: db.sqlP, actor: "vesra", authorType: "tool" }),
   runEntry, logDir, settings: () => ({}),
 });
 const makeDispatcher = (extra = {}) => createDispatcher({
-  sql: db.sqlP, benches, logDir, dbPath: process.env.DELPHI_DB, settings: () => settings, hourlyLimit: 1000,
+  sql: db.sqlP, benches, logDir, dbPath: getEnv("DB"), settings: () => settings, hourlyLimit: 1000,
   onChange: (c) => changes.push(c), onFinished: (r) => finished.push(r.id), log: () => {}, ...extra,
 });
 const d = makeDispatcher();
@@ -245,7 +246,7 @@ async function main() {
   const claudeArgv = argvOf(0);
   check("Claude Code: edits accepted and Bash allowed, behind the guard",
     [claudeArgv.includes("acceptEdits"), claudeArgv[claudeArgv.indexOf("--allowedTools") + 1], claudeArgv.includes("--tools"), claudeArgv.includes("bypassPermissions")],
-    [true, "Bash,mcp__delphi", false, false]);
+    [true, "Bash,mcp__vesra", false, false]);
   const codexArgv = argvOf(1);
   check("Codex: its workspace-write sandbox, nothing wider",
     [codexArgv[codexArgv.indexOf("-s") + 1], codexArgv.filter((a) => a === "-s").length, codexArgv.includes("danger-full-access")], ["workspace-write", 1, false]);
@@ -297,16 +298,16 @@ async function main() {
   check("the global limit counts every harness", [d.running(), d.get(g2.id).state], [[g1.id], "queued"]);
   await waitFor("both global jobs done", () => d.get(g2.id).state === "done");
   const claudeAskArgv = runsOf(g2.id)[0].argv;
-  check("Claude Code reading gets the reading tools, and Delphi's own MCP tools only",
+  check("Claude Code reading gets the reading tools, and Vesra's own MCP tools only",
     [claudeAskArgv[claudeAskArgv.indexOf("--tools") + 1], claudeAskArgv[claudeAskArgv.indexOf("--allowedTools") + 1], claudeAskArgv.includes("--permission-mode")],
-    ["Read,Glob,Grep", "mcp__delphi", false]);
+    ["Read,Glob,Grep", "mcp__vesra", false]);
   settings.jobConcurrency = 3;
 
   // ------------------------------------------------------------------------------------
   section("an agent's job waits for a person");
   const client = openServer({
     actor: "claude-code:outside", clientName: "test-agent", warn: () => {},
-    env: { DELPHI_DB: process.env.DELPHI_DB, DELPHI_DATA_DIR: process.env.DELPHI_DATA_DIR, DELPHI_AUTHOR_TYPE: "agent", DELPHI_CLIENT: "" },
+    env: { VESRA_DB: getEnv("DB"), VESRA_DATA_DIR: getEnv("DATA_DIR"), VESRA_AUTHOR_TYPE: "agent", VESRA_CLIENT: "" },
   });
   await client.start();
   const tools = (await client.request("tools/list", {})).tools.map((x) => x.name);
@@ -316,7 +317,7 @@ async function main() {
   check("and says honestly that no app is dispatching", sent.dispatcher_running === true, false);
   d.tick();
   check("an unapproved job does not run", [d.running().length, d.get(sent.job_id).state], [0, "needs_approval"]);
-  check("its old status cannot be run by an older Delphi", db.sqlP("SELECT status FROM handoffs WHERE id = :p1", [sent.job_id])[0].status, "running");
+  check("its old status cannot be run by an older Vesra", db.sqlP("SELECT status FROM handoffs WHERE id = :p1", [sent.job_id])[0].status, "running");
   const viaTool = await client.call("run_status", { job_id: sent.job_id });
   check("run_status reports it", [viaTool.state, viaTool.harness], ["needs_approval", "claude-code"]);
   let replyError = null;
@@ -470,7 +471,7 @@ async function main() {
   db.sqlP("UPDATE projects SET auto_approve = 0 WHERE id = :p1", [project.id]);
   tight.tick();
   check("a person's job waits and says why", [tight.get(hp.id).state, /^Waiting: 1 jobs finished/.test(tight.get(hp.id).last_activity)], ["queued", true]);
-  check("an agent's is stopped, since that is how a loop shows", [tight.get(ha.job_id).state, /Delphi stopped this one/.test(tight.get(ha.job_id).reply)], ["failed", true]);
+  check("an agent's is stopped, since that is how a loop shows", [tight.get(ha.job_id).state, /Vesra stopped this one/.test(tight.get(ha.job_id).reply)], ["failed", true]);
   tight.stop(hp.id);
 
   section("an answer from an agent is not a person's");
@@ -634,17 +635,17 @@ async function main() {
   const gt = db.createTask({ projectId: unguardedProject.id, title: "guarded?" });
   const gj = noGuard.create({ projectId: unguardedProject.id, harness: "claude-code", request: "edit", taskId: gt.id, kind: "do" });
   await waitFor("refused", () => (noGuard.tick(), noGuard.get(gj.id).state === "failed"));
-  check("Claude Code without the guard is refused unless the project allows it", /guard\.py is not installed.*turn on "Allow agents without Delphi's safety guard" in project Strict's settings/.test(noGuard.get(gj.id).reply), true);
+  check("Claude Code without the guard is refused unless the project allows it", /guard\.py is not installed.*turn on "Allow agents without Vesra's safety guard" in project Strict's settings/.test(noGuard.get(gj.id).reply), true);
   const ct = db.createTask({ projectId: unguardedProject.id, title: "copilot?" });
   const cj = d.create({ projectId: unguardedProject.id, harness: "copilot", request: "edit", taskId: ct.id, kind: "do" });
   await waitFor("refused", () => (d.tick(), d.get(cj.id).state === "failed"));
-  check("Copilot changing code needs the project's say-so, naming the toggle as the window does", /"Allow agents without Delphi's safety guard"/.test(d.get(cj.id).reply), true);
+  check("Copilot changing code needs the project's say-so, naming the toggle as the window does", /"Allow agents without Vesra's safety guard"/.test(d.get(cj.id).reply), true);
   section("the allowlist");
   const builtin = (key) => harness.BUILTINS.find((b) => b.key === key).args;
   const real = (key, kind, extra = {}) => harness.expand(builtin(key), {
     jobWrite: kind === "do", jobRead: kind === "ask", jobUnguarded: Boolean(extra.unguarded), autoAllow: false,
-    prompt: extra.prompt, resume: extra.resume, mcpFlags: ["--mcp-config", "/tmp/delphi-mcp/x.json"] });
-  const ok = (key, parser, kind, extra = {}) => checkArgv(real(key, kind, extra), { parser, kind, unguarded: Boolean(extra.unguarded), mcpFlags: ["--mcp-config", "/tmp/delphi-mcp/x.json"], prompt: extra.prompt ?? null, resume: extra.resume ?? null });
+    prompt: extra.prompt, resume: extra.resume, mcpFlags: ["--mcp-config", "/tmp/vesra-mcp/x.json"] });
+  const ok = (key, parser, kind, extra = {}) => checkArgv(real(key, kind, extra), { parser, kind, unguarded: Boolean(extra.unguarded), mcpFlags: ["--mcp-config", "/tmp/vesra-mcp/x.json"], prompt: extra.prompt ?? null, resume: extra.resume ?? null });
   check("every built-in job command line passes, first turn and resumed",
     [ok("claude-code", "claude-stream-json", "do"), ok("claude-code", "claude-stream-json", "ask", { resume: "s1" }),
      ok("codex", "codex-json", "do", { prompt: "go" }), ok("codex", "codex-json", "ask", { prompt: "go", resume: "t1" }),
@@ -680,22 +681,22 @@ async function main() {
   ], Array(19).fill(true));
   check("a job that only reads may not be given a tool that writes", [
     denied(["-p", "--allowedTools", "Bash"], claudeAskCtx),
-    denied(["-p", "--allowedTools", "mcp__delphi,Edit"], claudeAskCtx),
+    denied(["-p", "--allowedTools", "mcp__vesra,Edit"], claudeAskCtx),
     denied(["-p", "--allowedTools", "Write"], claudeAskCtx),
     denied(["-p", "--permission-mode", "acceptEdits"], claudeAskCtx),
     denied(["-p", "--tools", "Read,Bash"], claudeAskCtx),
     denied(["exec", "-s", "workspace-write", "go"], codexAskCtx),
     denied(["--prompt=go", "--allow-tool", "shell"], copAsk),
     denied(["--prompt=go", "--allow-all-tools"], copAsk),
-    denied(["-p", "--permission-mode", "plan", "--allowedTools", "mcp__delphi"], claudeAskCtx),
+    denied(["-p", "--permission-mode", "plan", "--allowedTools", "mcp__vesra"], claudeAskCtx),
   ], [true, true, true, true, true, true, true, true, false]);
-  check("only Delphi's own MCP wiring, as Delphi made it",
-    [checkArgv(["-p", "--mcp-config", "/tmp/delphi-mcp/x.json"], { ...claudeDoCtx, mcpFlags: ["--mcp-config", "/tmp/delphi-mcp/x.json"] }),
-     denied(["-p", "--mcp-config", "/tmp/evil.json"], { ...claudeDoCtx, mcpFlags: ["--mcp-config", "/tmp/delphi-mcp/x.json"] })],
+  check("only Vesra's own MCP wiring, as Vesra made it",
+    [checkArgv(["-p", "--mcp-config", "/tmp/vesra-mcp/x.json"], { ...claudeDoCtx, mcpFlags: ["--mcp-config", "/tmp/vesra-mcp/x.json"] }),
+     denied(["-p", "--mcp-config", "/tmp/evil.json"], { ...claudeDoCtx, mcpFlags: ["--mcp-config", "/tmp/vesra-mcp/x.json"] })],
     [null, true]);
-  const M = ["--mcp-config", "/tmp/delphi-mcp/x.json"];
+  const M = ["--mcp-config", "/tmp/vesra-mcp/x.json"];
   const CA = ["--additional-mcp-config", "@/x.json"];
-  check("Delphi's MCP flags are parsed in place, never as another flag's value", [
+  check("Vesra's MCP flags are parsed in place, never as another flag's value", [
     denied(["-p", "--output-format", "stream-json", "--model", ...M, "--dangerously-skip-permissions"], { ...claudeAskCtx, mcpFlags: M }),
     denied(["-p", "--append-system-prompt", ...M, "--permission-mode", "bypassPermissions"], { ...claudeAskCtx, mcpFlags: M }),
     denied(["--prompt=hi", "--model", ...CA, "--allow-all-tools"], { parser: "copilot-json", kind: "ask", mcpFlags: CA, prompt: "hi" }),
@@ -810,7 +811,7 @@ async function main() {
     actor: "ray", clientName: "test-person", warn: () => {},
     // The sqlite3 binary route, where every call is its own process: the
     // decision and the resume are separate statements and must both land.
-    env: { DELPHI_DB: process.env.DELPHI_DB, DELPHI_DATA_DIR: process.env.DELPHI_DATA_DIR, DELPHI_AUTHOR_TYPE: "human", DELPHI_CLIENT: "", DELPHI_SQLITE_ROUTE: "binary" },
+    env: { VESRA_DB: getEnv("DB"), VESRA_DATA_DIR: getEnv("DATA_DIR"), VESRA_AUTHOR_TYPE: "human", VESRA_CLIENT: "", VESRA_SQLITE_ROUTE: "binary" },
   });
   await human.start();
   const byPerson = await human.call("sheet_decide", { ask_id: nq2.id, choice: "a", why: "go on" });

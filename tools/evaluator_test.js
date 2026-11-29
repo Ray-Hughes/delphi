@@ -9,17 +9,18 @@
 // be "move it to the tracker's project and keep it shown in Offerworks", from
 // the neighbours and the flag's words alone.
 
+const { env: getEnv } = require("../env");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
 
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), "delphi-eval-"));
-process.env.DELPHI_DATA_DIR = dir;
-delete process.env.DELPHI_DB_ID;
-process.env.DELPHI_DB = path.join(dir, "delphi.db");
-for (const real of [path.join(os.homedir(), "va", "delphi", "delphi.db"),
-                    path.join(os.homedir(), "Library", "Application Support", "Delphi", "delphi.db")]) {
-  if (path.resolve(process.env.DELPHI_DB) === real) { console.error("refusing to run against a real database"); process.exit(1); }
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), "vesra-eval-"));
+process.env.VESRA_DATA_DIR = dir;
+delete process.env.VESRA_DB_ID;
+process.env.VESRA_DB = path.join(dir, "vesra.db");
+for (const real of [path.join(os.homedir(), "va", "vesra", "vesra.db"),
+                    path.join(os.homedir(), "Library", "Application Support", "Vesra", "vesra.db")]) {
+  if (path.resolve(getEnv("DB")) === real) { console.error("refusing to run against a real database"); process.exit(1); }
 }
 
 const db = require("../db");
@@ -55,7 +56,7 @@ note(brain.id, "MCP server identity check",
 note(offer.id, "Offer letter template", "Offer letters use the pricing table and the candidate's start date. Legal reviews each offer.");
 note(offer.id, "Offer pricing tiers", "Pricing tiers for offers: base, plus, enterprise. Discounts need approval from sales.");
 note(offer.id, "Stranded handoffs to Offerworks", "Handoffs for Offerworks offer letters were stranded while agents wrote elsewhere.");
-const misfiled = note(offer.id, "Delphi split-brain: app and MCP read different databases",
+const misfiled = note(offer.id, "Vesra split-brain: app and MCP read different databases",
   "The app and the MCP server read different sqlite database files, so the tracker showed nothing an agent wrote. The database path resolver and the server identity check fix it.");
 
 // Notes in the fallback project, near-copies of the misfiled one: they must
@@ -82,9 +83,9 @@ const thread = items.getFlag(flagged.flag.id);
 check("the evaluation is a note entry carrying the proposal", thread.entries.some((e) => e.kind === "note" && e.meta && e.meta.proposal), true);
 
 section("the person's words come first: the mockup's flag text");
-const secondCopy = db.createNote({ projectId: offer.id, title: "Delphi split-brain, the second copy",
+const secondCopy = db.createNote({ projectId: offer.id, title: "Vesra split-brain, the second copy",
   body: "The app and the MCP server read different sqlite database files, so the tracker showed nothing an agent wrote." });
-const mock = items.flag({ entity: "note", id: secondCopy.id, note: "This is about Delphi's own database. Keep it visible in Offerworks too." }).flag;
+const mock = items.flag({ entity: "note", id: secondCopy.id, note: "This is about Vesra's own database. Keep it visible in Offerworks too." }).flag;
 const mockOp = mock.proposal && mock.proposal.ops[0];
 check("move to the tracker's project, kept visible in Offerworks", mockOp && [mockOp.op, mockOp.to, Boolean(mockOp.options && mockOp.options.keepInSource)], ["move", brain.id, true]);
 check("citing the phrase it acted on", /You wrote "Keep it visible in Offerworks too", so it stays shown in Offerworks\./.test(mock.proposal.reasoning), true);
@@ -100,8 +101,8 @@ check("move here and also show it elsewhere is a move plus an association",
   told("Move it to Beta, and also show it in SSNR / MPI").ops, [["move", beta.id, false], ["associate", ssnr.id, false]]);
 check("copy, not move, when it says copy", told("Copy it to Beta").ops, [["copy", beta.id, false]]);
 check("in both, with a target, keeps the home", told("It belongs in Beta, in both places really").ops, [["move", beta.id, true]]);
-const tracker = db.createProject({ key: "delphi-tracker", name: "Delphi tracker" });
-check("a name that resolves to exactly one project is used", told("This belongs with Delphi").ops, [["move", tracker.id, false]]);
+const tracker = db.createProject({ key: "vesra-tracker", name: "Vesra tracker" });
+check("a name that resolves to exactly one project is used", told("This belongs with Vesra").ops, [["move", tracker.id, false]]);
 
 section("named intent");
 const t1 = db.createNote({ projectId: offer.id, title: "n1", body: "x" });
@@ -114,32 +115,32 @@ const ops = (id, words) => {
 check("copy to a named project", ops(t1.id, "We also need it in Beta, copy it there"), [["copy", beta.id, false]]);
 check("also show it", ops(t2.id, "Please also show this in Beta"), [["associate", beta.id, false]]);
 check("belongs in", ops(t3.id, "This belongs in Beta"), [["move", beta.id, false]]);
-db.createProject({ key: "delphi-tasks", name: "Delphi: the task system" });
-db.createProject({ key: "delphi-queue", name: "Delphi: the agent queue" });
+db.createProject({ key: "vesra-tasks", name: "Vesra: the task system" });
+db.createProject({ key: "vesra-queue", name: "Vesra: the agent queue" });
 const t4 = db.createNote({ projectId: offer.id, title: "unrelated thing", body: "quarterly gardening rota" });
-const amb = items.flag({ entity: "note", id: t4.id, note: "This belongs in Delphi" }).flag;
-check("an ambiguous name is not guessed", [amb.status, (items.getFlag(amb.id).entries.find((e) => e.meta && e.meta.signals) || { meta: { signals: {} } }).meta.signals.ambiguous.map((a) => a.word)], ["open", ["delphi"]]);
+const amb = items.flag({ entity: "note", id: t4.id, note: "This belongs in Vesra" }).flag;
+check("an ambiguous name is not guessed", [amb.status, (items.getFlag(amb.id).entries.find((e) => e.meta && e.meta.signals) || { meta: { signals: {} } }).meta.signals.ambiguous.map((a) => a.word)], ["open", ["vesra"]]);
 const lastEntry = items.getFlag(amb.id).entries.slice(-1)[0];
-check("it asks which one, naming all three, instead of guessing", [lastEntry.kind, /"delphi" could be Delphi tracker \(\d+\), Delphi: the task system \(\d+\) or Delphi: the agent queue \(\d+\)\. Which one\?/.test(lastEntry.body)], ["ask", true]);
+check("it asks which one, naming all three, instead of guessing", [lastEntry.kind, /"vesra" could be Vesra tracker \(\d+\), Vesra: the task system \(\d+\) or Vesra: the agent queue \(\d+\)\. Which one\?/.test(lastEntry.body)], ["ask", true]);
 check("so it shows in Needs you as a question", items.needsYou().some((r) => r.id === amb.id && r.kind === "question"), true);
 check("the Oracle's question is the Oracle's, not the person's", [lastEntry.author, lastEntry.author_type], ["oracle", "tool"]);
-const systemId = db.handle().prepare("SELECT id FROM projects WHERE key = 'delphi-tasks'").get().id;
-const answered = items.reply(amb.id, `Delphi: the task system (${systemId})`);
+const systemId = db.handle().prepare("SELECT id FROM projects WHERE key = 'vesra-tasks'").get().id;
+const answered = items.reply(amb.id, `Vesra: the task system (${systemId})`);
 const afterAnswer = items.getFlag(amb.id);
 check("a reply naming one, as the window's choice does, settles it and proposes it",
   [answered.kind, afterAnswer.flag.status, afterAnswer.flag.proposal && afterAnswer.flag.proposal.ops[0].to], ["say", "proposed", systemId]);
 check("the question is not asked again", afterAnswer.entries.filter((e) => e.kind === "ask").length, 1);
 check("and the proposal is the Oracle's too", [afterAnswer.entries.slice(-1)[0].author, afterAnswer.entries.slice(-1)[0].author_type], ["oracle", "tool"]);
-for (const [what, reply] of [["by key", "delphi-queue"], ["by #id", `#${db.handle().prepare("SELECT id FROM projects WHERE key = 'delphi-queue'").get().id}`]]) {
+for (const [what, reply] of [["by key", "vesra-queue"], ["by #id", `#${db.handle().prepare("SELECT id FROM projects WHERE key = 'vesra-queue'").get().id}`]]) {
   const n = db.createNote({ projectId: offer.id, title: `answer ${what}`, body: "q" });
-  const f = items.flag({ entity: "note", id: n.id, note: "This belongs with Delphi" }).flag;
+  const f = items.flag({ entity: "note", id: n.id, note: "This belongs with Vesra" }).flag;
   items.reply(f.id, reply);
   const got = items.getFlag(f.id);
   check(`an answer ${what} settles it`, [got.flag.proposal && got.flag.proposal.ops[0].to, got.entries.filter((e) => e.kind === "ask").length],
-    [db.handle().prepare("SELECT id FROM projects WHERE key = 'delphi-queue'").get().id, 1]);
+    [db.handle().prepare("SELECT id FROM projects WHERE key = 'vesra-queue'").get().id, 1]);
 }
 const vague = db.createNote({ projectId: offer.id, title: "vague answer", body: "q" });
-const vf = items.flag({ entity: "note", id: vague.id, note: "This belongs with Delphi" }).flag;
+const vf = items.flag({ entity: "note", id: vague.id, note: "This belongs with Vesra" }).flag;
 items.reply(vf.id, "not sure, you pick");
 const vgot = items.getFlag(vf.id);
 check("a reply that names none is told so once, not asked again", [vgot.entries.filter((e) => e.kind === "ask").length,

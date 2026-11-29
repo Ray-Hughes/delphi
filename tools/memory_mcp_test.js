@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // The memory tools over MCP and the CLI: cross-actor recall, anchored staleness,
 // the forget approval gate, the profile that tools cannot change, and the tool
-// list agreeing with `delphi mem` verbs.
+// list agreeing with `vesra mem` verbs.
 //
 //   ELECTRON_RUN_AS_NODE=1 <electron> tools/memory_mcp_test.js
 
@@ -12,10 +12,10 @@ const { openServer } = require("../sheet/client");
 const api = require("../memory/api");
 const memCli = require("../memory/cli");
 
-const root = fs.mkdtempSync(path.join(os.tmpdir(), "delphi-mcpmem-"));
+const root = fs.mkdtempSync(path.join(os.tmpdir(), "vesra-mcpmem-"));
 const bundle = path.join(root, "bundle");
 fs.mkdirSync(bundle);
-fs.writeFileSync(path.join(bundle, "delphi.toml"), 'profile = "standard"\n[redaction]\nlevel = "standard"\ninternal = false\n');
+fs.writeFileSync(path.join(bundle, "vesra.toml"), 'profile = "standard"\n[redaction]\nlevel = "standard"\ninternal = false\n');
 
 let failures = 0;
 function check(what, got, want) {
@@ -28,7 +28,7 @@ function check(what, got, want) {
 function server(actor) {
   const c = openServer({
     actor, warn: () => {}, clientName: "memory-test",
-    env: { DELPHI_DB: path.join(root, "delphi-test.db"), DELPHI_MEMORY_DIR: bundle, DELPHI_DATA_DIR: root },
+    env: { VESRA_DB: path.join(root, "vesra-test.db"), VESRA_MEMORY_DIR: bundle, VESRA_DATA_DIR: root },
   });
   return c;
 }
@@ -52,7 +52,7 @@ async function fails(client, tool, args) {
     check("each schema has the shared properties", listed.map((t) => [t.name, Object.keys(t.inputSchema.properties).sort()]).sort(), api.VERBS.map((v) => [v.tool, Object.keys(v.properties).sort()]).sort());
     let out = "";
     await memCli.run(["help", "--json"], { out: (t) => { out += t; } });
-    check("delphi mem help lists the same tools", JSON.parse(out).map((v) => v.tool).sort(), listed.map((t) => t.name).sort());
+    check("vesra mem help lists the same tools", JSON.parse(out).map((v) => v.tool).sort(), listed.map((t) => t.name).sort());
     check("no tool takes profile or redaction", listed.some((t) => /profile|redaction/.test(Object.keys(t.inputSchema.properties).join())), false);
 
     console.log("cross-actor recall");

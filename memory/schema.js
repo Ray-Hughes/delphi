@@ -5,7 +5,7 @@
 // its first statement, and the triggers below contain semicolons of their own.
 // No requires, so it loads under a plain Node from Resources/.
 //
-// This is a separate database from the tracker's delphi.db. A bundle is the
+// This is a separate database from the tracker's vesra.db. A bundle is the
 // thing that gets copied or exported, and it must carry memories, not every task
 // and note the person has. Its own `meta` table is therefore the bundle's.
 //
@@ -37,7 +37,7 @@ const STATEMENTS = [
     content       TEXT NOT NULL,                  -- text, or extracted text/caption for non-text
     blob_sha      TEXT,                           -- points into blobs/ for non-text sources
     project_id    TEXT,
-    task_id       TEXT,                           -- links into the Delphi task system
+    task_id       TEXT,                           -- links into the Vesra task system
     agent         TEXT,                           -- claude | copilot | legacy | other connector name
     confidence    REAL DEFAULT 0.7,
     created_at    TEXT NOT NULL,

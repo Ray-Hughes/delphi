@@ -16,18 +16,19 @@
 // hidden, the hotkey and the tray are stubbed, and on macOS the app never
 // becomes active, so the test takes no focus and no key.
 
+const { env: getEnv } = require("../env");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const Module = require("module");
 
-const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "delphi-sidebar-")));
-process.env.DELPHI_DATA_DIR = dir;
-process.env.DELPHI_DB = path.join(dir, "delphi.db");
-delete process.env.DELPHI_DB_ID;
-for (const real of [path.join(os.homedir(), "va", "delphi", "delphi.db"),
-                    path.join(os.homedir(), "Library", "Application Support", "Delphi", "delphi.db")]) {
-  if (path.resolve(process.env.DELPHI_DB) === real) { console.error("refusing to run against a real database"); process.exit(1); }
+const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "vesra-sidebar-")));
+process.env.VESRA_DATA_DIR = dir;
+process.env.VESRA_DB = path.join(dir, "vesra.db");
+delete process.env.VESRA_DB_ID;
+for (const real of [path.join(os.homedir(), "va", "vesra", "vesra.db"),
+                    path.join(os.homedir(), "Library", "Application Support", "Vesra", "vesra.db")]) {
+  if (path.resolve(getEnv("DB")) === real) { console.error("refusing to run against a real database"); process.exit(1); }
 }
 // No vault: its default folder is outside the temp directory.
 fs.writeFileSync(path.join(dir, "settings.json"), JSON.stringify({ vaultEnabled: false }));
@@ -123,14 +124,14 @@ async function main() {
   console.log("\nremoving a session");
   const made = db.listSessions(project.id)[0];
   db.sqlP(`INSERT INTO audit (action, entity, entity_id, summary, label) VALUES ('update', 'task', 1, 'status to done (by claude-code:${made.id}0)', 'x')`);
-  check("another session's rows are not counted", await js(`window.delphi.sessions.changes(${made.id})`), 0);
+  check("another session's rows are not counted", await js(`window.vesra.sessions.changes(${made.id})`), 0);
   const kept = db.createSession({ projectId: project.id, harness: "claude-code", title: "Did things" });
   db.sqlP(`INSERT INTO audit (action, entity, entity_id, summary, label) VALUES ('update', 'task', 1, 'status to done (by claude-code:${kept.id})', 'x')`);
   check("a session with recorded changes cannot be deleted",
-    await js(`window.delphi.sessions.remove(${kept.id}).then(() => "deleted", () => "refused")`), "refused");
-  check("but can be archived", (await js(`window.delphi.sessions.archive(${kept.id})`)).status, "archived");
+    await js(`window.vesra.sessions.remove(${kept.id}).then(() => "deleted", () => "refused")`), "refused");
+  check("but can be archived", (await js(`window.vesra.sessions.archive(${kept.id})`)).status, "archived");
   check("and an archived one leaves the list", db.listSessions(project.id).map((s) => s.id), [made.id]);
-  check("one that changed nothing can be deleted", await js(`window.delphi.sessions.remove(${made.id}).then(() => "deleted", (e) => e.message)`), "deleted");
+  check("one that changed nothing can be deleted", await js(`window.vesra.sessions.remove(${made.id}).then(() => "deleted", (e) => e.message)`), "deleted");
 
   console.log("\nbringing an archived session back");
   await js(`refresh()`);

@@ -17,7 +17,7 @@ const api = require("../memory/api");
 const memCli = require("../memory/cli");
 const { openServer } = require("../sheet/client");
 
-const root = fs.mkdtempSync(path.join(os.tmpdir(), "delphi-foot-"));
+const root = fs.mkdtempSync(path.join(os.tmpdir(), "vesra-foot-"));
 let failures = 0;
 function check(what, got, want) {
   if (JSON.stringify(got) !== JSON.stringify(want)) {
@@ -39,7 +39,7 @@ let n = 0;
 function bank(toml = STANDARD, opts = {}) {
   const dir = path.join(root, `b${++n}`);
   fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(path.join(dir, "delphi.toml"), toml);
+  fs.writeFileSync(path.join(dir, "vesra.toml"), toml);
   return Object.assign(openMemoryBank(dir, { root, actor: "claude", now: () => clock, ...opts }), { dir });
 }
 const proj = path.join(root, "proj");
@@ -76,7 +76,7 @@ const cfgOf = (toml) => configs.effective(configs.parseToml(toml));
     check("more failures than successes is overgrown however fresh", wear(base({ walk_count: 3, success_count: 1, failed_count: 2 }), cfg, at(0)).status, "overgrown");
     near("a partial walk counts half", wear(base({ walk_count: 2, success_count: 1, partial_count: 1 }), cfg, at(0)).score, 0.75 * 0.75);
     const slow = cfgOf(`${STANDARD}[footprints]\nhalf_life_days = 600\n`);
-    near("the half-life comes from delphi.toml", wear(three, slow, at(60)).score, 0.875 * Math.pow(0.5, 0.1));
+    near("the half-life comes from vesra.toml", wear(three, slow, at(60)).score, 0.875 * Math.pow(0.5, 0.1));
     check("default half-life is 60 days", cfg.footprints.half_life_days, 60);
   }
 
@@ -176,7 +176,7 @@ const cfgOf = (toml) => configs.effective(configs.parseToml(toml));
     check("no row remains in any footprint table", left, [0, 0, 0, 0]);
     check("list is empty", bb.footprintList(), []);
     bb.close();
-    const raw = fs.readFileSync(path.join(bb.dir, "delphi.db"));
+    const raw = fs.readFileSync(path.join(bb.dir, "vesra.db"));
     check("the title is not left readable in the file", raw.includes("Quietly secret route title"), false);
   }
 
@@ -257,7 +257,7 @@ const cfgOf = (toml) => configs.effective(configs.parseToml(toml));
     sql("INSERT INTO locks (project_id, key, holder, expires_at) VALUES (1, 'deploy', 'copilot', datetime('now', '+1 hour'))");
     sql("INSERT INTO locks (project_id, key, holder, expires_at) VALUES (1, 'old', 'copilot', datetime('now', '-1 hour'))");
     sql("INSERT INTO repos (id, project_id, name, path) VALUES (1, 1, 'alpha', '/tmp/alpha')");
-    sql("INSERT INTO workbenches (task_id, repo_id, path, branch, base) VALUES (1, 1, '/tmp/wb', 'delphi/1-fix', 'main')");
+    sql("INSERT INTO workbenches (task_id, repo_id, path, branch, base) VALUES (1, 1, '/tmp/wb', 'vesra/1-fix', 'main')");
     const tracker = makeTrackerView(sql);
     const ab = bank(STANDARD, { resolvers: { tracker, task: (id) => sql("SELECT id, project_id FROM tasks WHERE id = :p1", [id])[0] || null } });
     await ab.remember({ content: "Exporter retries use exponential backoff", type: "decision", project_id: "1" });
@@ -283,7 +283,7 @@ const cfgOf = (toml) => configs.effective(configs.parseToml(toml));
     check("footprints are verified: the moved lockfile means re-walk", /Cut a release.*RE-WALK WITH CHECKS \(file changed: lock\.json/.test(brief), true);
     check("a footprint on the task still holds and is safe", /Fix exporter retry.*SAFE, walk it/.test(brief), true);
     check("locks in play show, expired ones do not", [/lock deploy held by copilot/.test(brief), /lock old/.test(brief)], [true, false]);
-    check("workbenches show", /workbench #1 task 1 on delphi\/1-fix/.test(brief), true);
+    check("workbenches show", /workbench #1 task 1 on vesra\/1-fix/.test(brief), true);
     check("a suggested next step is given", /NEXT: Task #1.*walk footprint/s.test(brief), true);
     check("pending curation jobs are counted", /CURATION \d+ jobs? waiting/.test((await (async () => { ab.store.db.prepare("INSERT INTO curation_jobs (id, kind, input, output_schema, status, created_at) VALUES ('j1', 'consolidate', '{}', '{}', 'pending', 'x')").run(); return ab.activate({ name: "alpha" }); })()).brief), true);
     check("the default answer is text with a size, not the whole structure", [typeof out.brief, out.tokens <= out.budget_tokens, "tasks" in out, "memories" in out], ["string", true, false, false]);
@@ -313,13 +313,13 @@ const cfgOf = (toml) => configs.effective(configs.parseToml(toml));
     const dir = path.join(root, "mcp");
     const bundle = path.join(dir, "bundle");
     fs.mkdirSync(bundle, { recursive: true });
-    fs.writeFileSync(path.join(bundle, "delphi.toml"), STANDARD);
-    const seedDb = new DatabaseSync(path.join(dir, "delphi-test.db"));
+    fs.writeFileSync(path.join(bundle, "vesra.toml"), STANDARD);
+    const seedDb = new DatabaseSync(path.join(dir, "vesra-test.db"));
     seedDb.exec(fs.readFileSync(path.join(__dirname, "..", "schema.sql"), "utf8"));
     seedDb.close();
     const client = openServer({
       actor: "claude", warn: () => {}, clientName: "footprints-test",
-      env: { DELPHI_DB: path.join(dir, "delphi-test.db"), DELPHI_MEMORY_DIR: bundle, DELPHI_DATA_DIR: dir },
+      env: { VESRA_DB: path.join(dir, "vesra-test.db"), VESRA_MEMORY_DIR: bundle, VESRA_DATA_DIR: dir },
     });
     try {
       await client.start();
@@ -329,7 +329,7 @@ const cfgOf = (toml) => configs.effective(configs.parseToml(toml));
       check("the CLI table and the tools agree", api.VERBS.map((v) => v.tool).filter((t) => !tools.includes(t)), []);
       let help = "";
       await memCli.run(["help", "--json"], { out: (t) => { help += t; } });
-      check("delphi mem help lists them", mine.every((t) => JSON.parse(help).some((v) => v.tool === t)), true);
+      check("vesra mem help lists them", mine.every((t) => JSON.parse(help).some((v) => v.tool === t)), true);
 
       const aAbs = path.join(root, "a.js");
       const proj1 = await client.call("add_project", { key: "gamma", name: "Gamma", summary: "Gamma project" });
@@ -361,7 +361,7 @@ const cfgOf = (toml) => configs.effective(configs.parseToml(toml));
       check("project_activate over MCP finds the project and the task", [/PROJECT gamma/.test(act.brief), /Wire the gamma exporter/.test(act.brief), /Gamma route/.test(act.brief)], [true, true, true]);
       cliOut = "";
       await memCli.run(["activate", "gamma"], { ...io, text: true });
-      check("delphi activate prints the brief as text", [/^PROJECT gamma/.test(cliOut), cliOut.startsWith("{")], [true, false]);
+      check("vesra activate prints the brief as text", [/^PROJECT gamma/.test(cliOut), cliOut.startsWith("{")], [true, false]);
       cliOut = "";
       await memCli.run(["activate", "gamma", "--detail", "full"], { ...io, text: true });
       check("--detail full prints JSON", JSON.parse(cliOut).detail, "full");

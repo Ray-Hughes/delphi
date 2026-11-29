@@ -13,7 +13,7 @@ const { openMemoryBank } = require("../memory/bank");
 const { createConsole, ERASE_PHRASE } = require("../memory/console");
 const { DB_FILE } = require("../memory/store");
 
-const root = fs.mkdtempSync(path.join(os.tmpdir(), "delphi-console-"));
+const root = fs.mkdtempSync(path.join(os.tmpdir(), "vesra-console-"));
 let failures = 0;
 function check(what, got, want) {
   if (JSON.stringify(got) !== JSON.stringify(want)) {
@@ -29,7 +29,7 @@ async function rejects(what, fn, pattern) {
 (async () => {
   const dir = path.join(root, "memory");
   fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(path.join(dir, "delphi.toml"), 'profile = "standard"\n[redaction]\nlevel = "standard"\ninternal = false\n');
+  fs.writeFileSync(path.join(dir, "vesra.toml"), 'profile = "standard"\n[redaction]\nlevel = "standard"\ninternal = false\n');
   const seed = openMemoryBank(dir, { actor: "agent:1", root });
   const a = await seed.remember({ type: "fact", content: "Terminal sessions are limited to eight per window." });
   const b = await seed.remember({ type: "fact", content: "Exports write CSV with a comma separator." });

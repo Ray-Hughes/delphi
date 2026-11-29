@@ -18,7 +18,7 @@
  * binary route cannot do safely. `state` is the job's real state and has no
  * CHECK; `status` is kept in step with it through LEGACY so older readers see
  * something true. needs_approval maps to 'running' rather than 'queued' so an
- * older Delphi's dispatcher, which runs every 'queued' row it finds, can never
+ * older Vesra's dispatcher, which runs every 'queued' row it finds, can never
  * run a job nobody approved.
  */
 
@@ -102,11 +102,11 @@ function folderProblem(sql, projectId) {
   const list = folders(sql, projectId);
   if (!list.length) {
     return `Project ${project.name} has no folder, so there is nowhere for an agent to work. ` +
-      `In Delphi, open the project's settings and set its Folder to where its code is (or add a repository to it), then ask again.`;
+      `In Vesra, open the project's settings and set its Folder to where its code is (or add a repository to it), then ask again.`;
   }
   if (!list.some(isDir)) {
     return `Project ${project.name}'s folder (${list[0]}) is not there any more. ` +
-      `In Delphi, open the project's settings and point its Folder at where the code is now, then ask again.`;
+      `In Vesra, open the project's settings and point its Folder at where the code is now, then ask again.`;
   }
   return null;
 }

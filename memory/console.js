@@ -10,7 +10,7 @@
 const fs = require("fs");
 const path = require("path");
 const { openMemoryBank } = require("./bank");
-const { defaultBundleDir, DB_FILE } = require("./store");
+const { defaultBundleDir, DB_FILE, dbFile } = require("./store");
 const configs = require("./config");
 const admin = require("./admin");
 const schema = require("./schema");
@@ -36,7 +36,7 @@ function createConsole({ dataDir, root, resolvers } = {}) {
   let bank = null;
   let opened = null;
   const dir = () => defaultBundleDir(dataDir);
-  const exists = () => fs.existsSync(path.join(dir(), DB_FILE));
+  const exists = () => fs.existsSync(dbFile(dir()));
 
   const open = () => {
     const want = dir();

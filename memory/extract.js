@@ -1,4 +1,4 @@
-// Turning a file into memory text with no model: what Delphi can read itself.
+// Turning a file into memory text with no model: what Vesra can read itself.
 //
 //   text   decoded as UTF-8, kept as it is
 //   code   a summary of its symbols with the file path (the source stays in the blob)
@@ -304,7 +304,7 @@ function extractFile(file, { label } = {}) {
       if (!(error instanceof ExtractError)) throw error;
       return {
         modality: "pdf",
-        text: `PDF file "${base}" (${human(st.size)}, sha ${short}). Text pending: Delphi could not read it (${error.message}); an agent will add it.`,
+        text: `PDF file "${base}" (${human(st.size)}, sha ${short}). Text pending: Vesra could not read it (${error.message}); an agent will add it.`,
         bytes, symbols: [], anchor: false, note: error.message,
         job: { kind: "extract_pdf_text", input: { file_name: base, media: "pdf", bytes: st.size, reason: error.message } },
       };

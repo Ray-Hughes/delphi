@@ -105,11 +105,12 @@ function cleanPath(name) {
  * manifest is not at the root (npm pack puts everything under package/), that
  * folder is stripped. Returns the list of relative file paths written.
  */
-function extract(entries, dest, { manifestFile = "delphi-extension.json" } = {}) {
+function extract(entries, dest, { manifestFile = ["vesra-extension.json", "delphi-extension.json"] } = {}) { // legacy: delphi, remove in 2.2
+  const names = [].concat(manifestFile);
   const items = entries.map((e) => ({ ...e, path: cleanPath(e.path) })).filter((e) => e.path);
-  const hasRoot = items.some((e) => e.type === "file" && e.path === manifestFile);
+  const hasRoot = items.some((e) => e.type === "file" && names.includes(e.path));
   const tops = new Set(items.map((e) => e.path.split("/")[0]));
-  const strip = !hasRoot && tops.size === 1 && items.some((e) => e.path === `${[...tops][0]}/${manifestFile}`);
+  const strip = !hasRoot && tops.size === 1 && items.some((e) => names.some((n) => e.path === `${[...tops][0]}/${n}`));
   const written = [];
   const root = path.resolve(dest);
   fs.mkdirSync(root, { recursive: true });

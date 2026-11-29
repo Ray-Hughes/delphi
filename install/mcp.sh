@@ -29,12 +29,12 @@ echo ""
 # --- Claude Code -------------------------------------------------------------
 
 if command -v claude >/dev/null 2>&1; then
-  claude mcp remove delphi >/dev/null 2>&1 || true
+  claude mcp remove vesra >/dev/null 2>&1 || true
   claude mcp remove brain  >/dev/null 2>&1 || true
-  if claude mcp add delphi --scope user -e DELPHI_ACTOR=claude -- "$NODE_REAL" "$SERVER" >/dev/null 2>&1; then
+  if claude mcp add vesra --scope user -e VESRA_ACTOR=claude -- "$NODE_REAL" "$SERVER" >/dev/null 2>&1; then
     echo "  Claude Code    registered"
   else
-    echo "  Claude Code    failed, run: claude mcp add delphi --scope user -- $NODE_REAL $SERVER"
+    echo "  Claude Code    failed, run: claude mcp add vesra --scope user -- $NODE_REAL $SERVER"
   fi
 else
   echo "  Claude Code    not installed, skipped"
@@ -69,11 +69,11 @@ servers = config.get("servers")
 if not isinstance(servers, dict):
     servers = {}
 servers.pop("brain", None)
-servers["delphi"] = {
+servers["vesra"] = {
     "type": "stdio",
     "command": os.environ["NODE_REAL"],
     "args": [os.environ["SERVER"]],
-    "env": {"DELPHI_ACTOR": "copilot"},
+    "env": {"VESRA_ACTOR": "copilot"},
 }
 config["servers"] = servers
 target.parent.mkdir(parents=True, exist_ok=True)

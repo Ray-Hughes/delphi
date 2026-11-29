@@ -1,10 +1,10 @@
-// `delphi setup status|questions|apply`. JSON out, so Copilot can drive it.
+// `vesra setup status|questions|apply`. JSON out, so Copilot can drive it.
 
 const fs = require("fs");
 const conn = require("./connectors");
 const setup = require("./setup");
 
-const USAGE = "delphi setup <status|questions|apply> [--json] [--agent claude] [--dry-run] [answers.json]";
+const USAGE = "vesra setup <status|questions|apply> [--json] [--agent claude] [--dry-run] [answers.json]";
 
 function parse(argv) {
   const out = { verb: argv[0], file: null, agent: null, dryRun: false };
@@ -40,14 +40,14 @@ function runSetup(argv, io = {}) {
       print(result);
       return result.ok ? 0 : 1;
     }
-    err(`delphi: ${USAGE}\n`);
+    err(`vesra: ${USAGE}\n`);
     return 2;
   } catch (e) {
     if (e instanceof setup.SetupError) {
       print({ ok: false, error: e.message, ...(e.bundles ? { bundles: e.bundles } : {}) });
       return 1;
     }
-    err(`delphi: ${e.message}\n`);
+    err(`vesra: ${e.message}\n`);
     return 1;
   }
 }

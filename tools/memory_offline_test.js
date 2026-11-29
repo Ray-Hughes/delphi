@@ -6,18 +6,19 @@
 //
 //   ELECTRON_RUN_AS_NODE=1 <electron> tools/memory_offline_test.js
 
+const { env: getEnv } = require("../env");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const { execFileSync } = require("child_process");
 
-const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "delphi-offline-")));
+const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "vesra-offline-")));
 const guard = path.join(__dirname, "offline_guard.js");
 const attempts = path.join(root, "attempts.log");
-process.env.DELPHI_OFFLINE_LOG = attempts;
-process.env.DELPHI_DB = path.join(root, "delphi-test.db");
-process.env.DELPHI_DATA_DIR = path.join(root, "data");
-delete process.env.DELPHI_MEMORY_DIR;
+process.env.VESRA_OFFLINE_LOG = attempts;
+process.env.VESRA_DB = path.join(root, "vesra-test.db");
+process.env.VESRA_DATA_DIR = path.join(root, "data");
+delete process.env.VESRA_MEMORY_DIR;
 // Children inherit this, so the server the doctor starts is guarded as well.
 process.env.NODE_OPTIONS = `${process.env.NODE_OPTIONS || ""} --require "${guard.replace(/\\/g, "/")}"`.trim();
 require(guard);
@@ -54,7 +55,7 @@ const tried = () => (fs.existsSync(attempts) ? fs.readFileSync(attempts, "utf8")
   execFileSync("git", ["init", "-q"], { cwd: repo });
   const ctx = conn.resolveContext({
     home, appData: path.join(home, "AppData", "Roaming"), localAppData: path.join(home, "AppData", "Local"),
-    cwd: repo, repo, dataDir: process.env.DELPHI_DATA_DIR, env: { PATH: "" },
+    cwd: repo, repo, dataDir: getEnv("DATA_DIR"), env: { PATH: "" },
     nodePath: process.execPath, serverPath: path.join(__dirname, "..", "agent", "mcp_server.js"),
     probeEncryption: false, platform: "win32",
   });
@@ -73,7 +74,7 @@ const tried = () => (fs.existsSync(attempts) ? fs.readFileSync(attempts, "utf8")
   const c = await b.consolidate({});
   check("consolidate runs", typeof c.active_after, "number");
   b.feedback({ item_id: a.id, signal: "helpful" });
-  const out = path.join(root, "p1.delphi");
+  const out = path.join(root, "p1.vesra");
   bundle.exportBundle(b, { project: "p1", out });
   check("a bundle exports and verifies", [fs.existsSync(out), b.audit.verify().ok], [true, true]);
   b.close();

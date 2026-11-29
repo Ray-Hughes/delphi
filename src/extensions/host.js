@@ -3,10 +3,10 @@
  *
  * Built-ins (src/extensions/<id>/) run in this process. Installable ones
  * (<extensionsDir>/<id>/<version>/) each get their own Node child process, and
- * everything they ask of Delphi is a JSON-RPC message the host checks against
+ * everything they ask of Vesra is a JSON-RPC message the host checks against
  * the permissions the user granted (services.js).
  *
- * The state is one file, extensions.json, shared by every Delphi process.
+ * The state is one file, extensions.json, shared by every Vesra process.
  * `reconcile()` is how a process catches up with it: it starts what should be
  * running and stops what should not. The MCP server calls it on each request,
  * the app on a timer, so a toggle made anywhere takes effect everywhere.
@@ -21,7 +21,7 @@ const path = require("path");
 const { spawn } = require("child_process");
 
 const semver = require("./semver");
-const { MANIFEST_FILE, validateManifest, toolNames, formatErrors } = require("./manifest");
+const { MANIFEST_FILE, manifestPath, validateManifest, toolNames, formatErrors } = require("./manifest");
 const state = require("./state");
 const permissions = require("./permissions");
 const { Peer } = require("./rpc");
@@ -36,7 +36,7 @@ const LOG_CAP = 1024 * 1024;
 
 function readManifest(dir, builtin) {
   let json;
-  try { json = JSON.parse(fs.readFileSync(path.join(dir, MANIFEST_FILE), "utf8")); }
+  try { json = JSON.parse(fs.readFileSync(manifestPath(dir), "utf8")); }
   catch (error) { return { ok: false, errors: [{ path: "", message: `${MANIFEST_FILE} could not be read: ${error.message}` }], manifest: null }; }
   return validateManifest(json, { builtin });
 }
@@ -92,7 +92,7 @@ class ExtensionHost extends EventEmitter {
       this._builtins = new Map();
       for (const name of fs.readdirSync(this.builtinDir).sort()) {
         const dir = path.join(this.builtinDir, name);
-        if (!fs.existsSync(path.join(dir, MANIFEST_FILE))) continue;
+        if (!fs.existsSync(manifestPath(dir))) continue;
         const read = readManifest(dir, true);
         this._builtins.set(name, { id: name, kind: "builtin", dir, ...read });
       }
@@ -129,8 +129,8 @@ class ExtensionHost extends EventEmitter {
       if (!rec) result = false;
       else if (!rec.ok) reasons.set(id, `invalid manifest: ${formatErrors(rec.errors)}`);
       else if (!flag(rec)) result = false;
-      else if (this.appVersion && !semver.satisfies(this.appVersion, rec.manifest.delphi)) {
-        reasons.set(id, `works with Delphi ${rec.manifest.delphi}, and this is Delphi ${this.appVersion}`);
+      else if (this.appVersion && !semver.engineOk(this.appVersion, rec.manifest.vesra, rec.manifest.legacyEngine)) {
+        reasons.set(id, `works with Vesra ${rec.manifest.vesra}, and this is Vesra ${this.appVersion}`);
       } else if (stack.includes(id)) reasons.set(id, "its requirements form a loop");
       else {
         const lacking = rec.manifest.requires.filter((r) => !resolve(r, [...stack, id]));
@@ -193,7 +193,7 @@ class ExtensionHost extends EventEmitter {
       const flag = rec.ok ? snap.flag(rec) : false;
       const effective = snap.effective.get(rec.id) === true;
       let status = !rec.ok ? "invalid" : rt ? rt.status : effective ? "enabled" : flag ? "blocked" : "disabled";
-      if (!effective && flag && rec.ok) status = this.appVersion && !semver.satisfies(this.appVersion, m.delphi) ? "incompatible" : "blocked";
+      if (!effective && flag && rec.ok) status = this.appVersion && !semver.engineOk(this.appVersion, m.vesra, m.legacyEngine) ? "incompatible" : "blocked";
       out.push({
         id: rec.id,
         name: m ? m.name : rec.id,
@@ -261,8 +261,8 @@ class ExtensionHost extends EventEmitter {
   checkCompatible(rec) {
     if (!rec.ok) throw new ExtensionError(`${rec.id} has an invalid manifest:\n${formatErrors(rec.errors)}`, "INVALID");
     const m = rec.manifest;
-    if (this.appVersion && !semver.satisfies(this.appVersion, m.delphi)) {
-      throw new ExtensionError(`${m.name} ${m.version} works with Delphi ${m.delphi}, and this is Delphi ${this.appVersion}. It was not turned on.`, "INCOMPATIBLE");
+    if (this.appVersion && !semver.engineOk(this.appVersion, m.vesra, m.legacyEngine)) {
+      throw new ExtensionError(`${m.name} ${m.version} works with Vesra ${m.vesra}, and this is Vesra ${this.appVersion}. It was not turned on.`, "INCOMPATIBLE");
     }
   }
 
@@ -282,7 +282,7 @@ class ExtensionHost extends EventEmitter {
   }
 
   /**
-   * Turns an extension on. Refuses outside its Delphi range, without the
+   * Turns an extension on. Refuses outside its Vesra range, without the
    * permissions it declared, or with a requirement off, unless enableRequires
    * turns the requirements on too. State only: call reconcile() to activate.
    */
@@ -444,7 +444,7 @@ class ExtensionHost extends EventEmitter {
       return;
     }
     this._rotateLog(rt);
-    const env = { DELPHI_EXTENSION_ID: rt.id, DELPHI_VA_MODE: mode === "va" ? "1" : "0" };
+    const env = { VESRA_EXTENSION_ID: rt.id, VESRA_VA_MODE: mode === "va" ? "1" : "0" };
     for (const key of ["PATH", "Path", "HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "SystemRoot", "TEMP", "TMP", "TMPDIR", "ComSpec", "LANG"]) {
       if (process.env[key] !== undefined) env[key] = process.env[key];
     }
@@ -490,7 +490,7 @@ class ExtensionHost extends EventEmitter {
     }[kind];
     if (!declared) throw new ExtensionError(`Unknown contribution kind ${kind}.`, "BAD_REQUEST");
     if (!declared.includes(id)) throw new ExtensionError(`${rt.id} registered ${kind} "${id}" but its manifest does not declare it under contributes.`, "NOT_DECLARED");
-    if (kind === "mcp" && rt.kind === "installed" && this.isCoreTool(id)) throw new ExtensionError(`${id} is already a Delphi tool and cannot be replaced.`, "NAME_TAKEN");
+    if (kind === "mcp" && rt.kind === "installed" && this.isCoreTool(id)) throw new ExtensionError(`${id} is already a Vesra tool and cannot be replaced.`, "NAME_TAKEN");
     rt.registered[kind].set(id, spec || {});
     return true;
   }

@@ -27,13 +27,13 @@ let stdin = null;
 try { if (fs.fstatSync(0).isFIFO() || fs.fstatSync(0).isSocket()) stdin = fs.readFileSync(0, "utf8"); } catch {}
 if (process.env.FAKE_AGENT_LOG) {
   const env = {};
-  for (const k of ["DELPHI_ACTOR", "DELPHI_AUTHOR_TYPE", "DELPHI_DB", "DELPHI_JOB"]) env[k] = process.env[k];
+  for (const k of ["VESRA_ACTOR", "VESRA_AUTHOR_TYPE", "VESRA_DB", "VESRA_JOB"]) env[k] = process.env[k];
   // The MCP config it was handed, read now, the way a CLI reads it at start.
   let mcpActor = null;
   for (const a of argv) {
     const file = a.replace(/^@/, "");
-    if (/delphi-mcp/.test(file) && fs.existsSync(file)) {
-      try { mcpActor = JSON.parse(fs.readFileSync(file, "utf8")).mcpServers.delphi.env.DELPHI_ACTOR; } catch {}
+    if (/vesra-mcp/.test(file) && fs.existsSync(file)) {
+      try { mcpActor = JSON.parse(fs.readFileSync(file, "utf8")).mcpServers.vesra.env.VESRA_ACTOR; } catch {}
     }
   }
   fs.appendFileSync(process.env.FAKE_AGENT_LOG, JSON.stringify({ argv, stdin, cwd: process.cwd(), env, mcpActor, pid: process.pid }) + "\n");

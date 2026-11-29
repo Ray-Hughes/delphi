@@ -1,27 +1,28 @@
+const { env: getEnv } = require("./env");
 const { app, BrowserWindow, globalShortcut, ipcMain, shell, screen, Tray, Menu, nativeImage, nativeTheme, Notification, dialog, safeStorage, clipboard, protocol } = require("electron");
 
-// DELPHI_SMOKE=1 is a launch test for a packaged build, used by
+// VESRA_SMOKE=1 is a launch test for a packaged build, used by
 // tools/package_test.js and the release workflow. It opens and migrates the
 // database, loads the renderer into a window that is never shown, prints
-// `delphi-smoke ok <version>` and exits 0. Any error on the way, including a
+// `vesra-smoke ok <version>` and exits 0. Any error on the way, including a
 // require that fails while this file is still loading, prints
-// `delphi-smoke fail <error>` and exits 1. No tray, no hotkey, no scheduler, no
+// `vesra-smoke fail <error>` and exits 1. No tray, no hotkey, no scheduler, no
 // notifications, no git housekeeping, and it refuses to run without
-// DELPHI_DATA_DIR, so it can only ever touch a database made for the test.
+// VESRA_DATA_DIR, so it can only ever touch a database made for the test.
 //
 // It exists because 1.6.0 was published with a main process that died on its
 // first require, and nothing before publishing had ever started the app.
 // The handlers go in first, ahead of every other require, because that failure
 // happens before anything below this line runs.
-const SMOKE = process.env.DELPHI_SMOKE === "1";
+const SMOKE = getEnv("SMOKE") === "1";
 if (SMOKE) {
   const fail = (error) => {
-    process.stdout.write(`delphi-smoke fail ${String((error && error.stack) || error).split("\n").join(" | ")}\n`);
+    process.stdout.write(`vesra-smoke fail ${String((error && error.stack) || error).split("\n").join(" | ")}\n`);
     app.exit(1);
   };
   process.on("uncaughtException", fail);
   process.on("unhandledRejection", fail);
-  if (!process.env.DELPHI_DATA_DIR) fail(new Error("DELPHI_SMOKE needs DELPHI_DATA_DIR, so it never opens a real database"));
+  if (!getEnv("DATA_DIR")) fail(new Error("VESRA_SMOKE needs VESRA_DATA_DIR, so it never opens a real database"));
   setTimeout(() => fail(new Error("no renderer within 60 seconds")), 60000).unref();
 }
 const path = require("path");
@@ -33,12 +34,12 @@ const identity = require("./agent/identity");
 
 // Before anything reads it. Packaged, the name comes from the bundle, but running
 // from a checkout Electron falls back to its own name and the macOS menu bar reads
-// "Electron" instead of "Delphi".
-app.setName("Delphi");
+// "Electron" instead of "Vesra".
+app.setName("Vesra");
 
 // One app per database.
 //
-// Two copies of Delphi on one database run two schedulers and two handoff
+// Two copies of Vesra on one database run two schedulers and two handoff
 // dispatchers, and a handoff then goes to whichever looks first; that is how
 // work vanished between a checkout's `npm start` and the installed app. So the
 // second launch hands over to the first (which comes forward) and quits.
@@ -57,7 +58,7 @@ app.setName("Delphi");
 }
 const FIRST_INSTANCE = app.requestSingleInstanceLock();
 if (!FIRST_INSTANCE) {
-  console.log(`Delphi is already running against ${paths.DB_PATH}; bringing that one forward instead.`);
+  console.log(`Vesra is already running against ${paths.DB_PATH}; bringing that one forward instead.`);
   app.quit();
 }
 
@@ -77,7 +78,7 @@ const harness = require("./harness");
 const isMac = process.platform === "darwin";
 const SETTINGS_PATH = paths.SETTINGS_PATH;
 const DEFAULT_HOTKEY = "Control+T";
-const REPO = "https://github.com/Ray-Hughes/delphi";
+const REPO = "https://github.com/Ray-Hughes/vesra";
 
 let win = null;
 let tray = null;
@@ -136,6 +137,11 @@ let settings = {
   // notice in Settings is shown once per file rather than on every visit.
   // null means not yet acknowledged. See app:dataInfo.
   checkoutNoticeSeen: null,
+  // The first 2.0 launch moves editors' MCP entries from the old server name to
+  // the new one once, and offers once to remove the old Delphi install after its
+  // data has been copied. Both are answered for good, so neither repeats.
+  mcpRenameDone: false,
+  legacyUninstallOffered: false,
   // The dispatcher (agent/dispatch.js): how many jobs run at once in all, how
   // many per harness (a key missing here means 1, because subscriptions
   // throttle), and how long one may run before it is stopped. Bounded by
@@ -210,6 +216,54 @@ function loadSettings() {
   // Write the file on first run so it exists to be edited. A setting you are
   // told to change in a file that was never created is not a setting.
   if (existing === null) saveSettings();
+}
+
+/**
+ * What a first 2.0 launch does once the window exists: say so if the Delphi data
+ * could not be copied, repair editors' MCP entries, and offer to remove Delphi.
+ * Only for the real per-user data folder, so a test or a throwaway VESRA_HOME
+ * never reaches into anyone's editor config.
+ */
+function afterRename() {
+  if (paths.RESOLVED.source !== "default") return;
+  const parent = () => (win && !win.isDestroyed() ? [win] : []);
+  const banner = require("./agent/migrate_home").bannerFor(paths.MIGRATION);
+  if (banner) dialog.showMessageBox(...parent(), { type: "warning", title: "Vesra", message: "Your Delphi data was not copied across", detail: banner, buttons: ["OK"] }).catch(() => {});
+  if (!settings.mcpRenameDone) {
+    try {
+      const report = require("./memory/repair").repairAll(require("./memory/connectors").resolveContext({ repo: null }));
+      if (report.changed.length) console.log(`renamed the delphi MCP entry to vesra in ${report.changed.length} editor config file(s)`);
+      if (report.ok) { settings.mcpRenameDone = true; saveSettings(); }
+      else console.error("could not repair every editor config", report.refused);
+    } catch (error) { console.error("repairing editor configs", error); }
+  }
+  offerLegacyUninstall(parent).catch((error) => console.error("legacy uninstall offer", error));
+}
+
+async function offerLegacyUninstall(parent) {
+  if (settings.legacyUninstallOffered) return;
+  // Only once the copy is verified, which is what the marker says.
+  if (!fs.existsSync(path.join(paths.RESOLVED.legacyDir, locate.MIGRATED_MARKER))) return;
+  const legacy = require("./agent/legacy_install");
+  const install = legacy.findLegacyInstall();
+  if (!install) return;
+  const here = process.execPath.toLowerCase();
+  if (install.kind === "windows" && install.location && here.startsWith(install.location.toLowerCase())) return;
+  settings.legacyUninstallOffered = true;
+  saveSettings();
+  const mac = install.kind === "mac";
+  const answer = await dialog.showMessageBox(...parent(), {
+    type: "question",
+    title: "Vesra",
+    message: "Your Delphi data has been copied to Vesra",
+    detail: `Delphi is still installed. It is safe to remove: your old data folder is kept as it was, so nothing is lost. ${mac ? "Delphi is moved to the Trash and can be put back." : "This runs Delphi's own uninstaller, and needs no administrator rights."}`,
+    buttons: ["Keep Delphi", mac ? "Move Delphi to the Trash" : "Uninstall Delphi"],
+    defaultId: 0,
+    cancelId: 0,
+  });
+  if (answer.response !== 1) return;
+  const done = await legacy.removeLegacyInstall(install, { trash: (p) => shell.trashItem(p) });
+  if (!done.ok) await dialog.showMessageBox(...parent(), { type: "warning", title: "Vesra", message: "Delphi was not removed", detail: done.error, buttons: ["OK"] });
 }
 
 function saveSettings() {
@@ -401,7 +455,7 @@ function trayIcon() {
 
 function createTray() {
   tray = new Tray(trayIcon());
-  tray.setToolTip("Delphi");
+  tray.setToolTip("Vesra");
   tray.setContextMenu(
     Menu.buildFromTemplate([
       { label: "Show / hide", accelerator: settings.hotkey, click: toggle },
@@ -416,7 +470,7 @@ function createTray() {
       {
         // Command on a Mac, Control everywhere else. A menu item labelled with a
         // shortcut the platform does not have is worse than one with none.
-        label: "Quit Delphi",
+        label: "Quit Vesra",
         accelerator: "CmdOrCtrl+Q",
         click: () => app.quit(),
       },
@@ -455,7 +509,7 @@ function buildMenu() {
 
   if (isMac) {
     template.push({
-      label: "Delphi",
+      label: "Vesra",
       submenu: [
         { role: "about" },
         { type: "separator" },
@@ -465,7 +519,7 @@ function buildMenu() {
         { type: "separator" },
         { role: "hide" }, { role: "hideOthers" }, { role: "unhide" },
         { type: "separator" },
-        { label: "Quit Delphi", accelerator: "CmdOrCtrl+Q", click: () => app.quit() },
+        { label: "Quit Vesra", accelerator: "CmdOrCtrl+Q", click: () => app.quit() },
       ],
     });
   }
@@ -486,7 +540,7 @@ function buildMenu() {
         : [
             { label: "Settings", accelerator: "CmdOrCtrl+,", click: () => toRenderer("settings") },
             { type: "separator" },
-            { label: "Quit Delphi", accelerator: "CmdOrCtrl+Q", click: () => app.quit() },
+            { label: "Quit Vesra", accelerator: "CmdOrCtrl+Q", click: () => app.quit() },
           ]),
     ],
   });
@@ -606,14 +660,14 @@ function setPanelMode(next) {
 async function backupDatabase() {
   const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-");
   const { canceled, filePath } = await dialog.showSaveDialog({
-    title: "Back up the Delphi database",
-    defaultPath: path.join(app.getPath("documents"), `delphi-${stamp}.db`),
+    title: "Back up the Vesra database",
+    defaultPath: path.join(app.getPath("documents"), `vesra-${stamp}.db`),
     filters: [{ name: "SQLite database", extensions: ["db"] }],
   });
   if (canceled || !filePath) return;
   try {
     // Through SQLite rather than a file copy. The database runs in write-ahead
-    // mode, so recent rows can still be sitting in delphi.db-wal and copying the
+    // mode, so recent rows can still be sitting in vesra.db-wal and copying the
     // file alone produces a backup that is quietly missing the last session.
     db.handle().exec(`VACUUM INTO '${filePath.replace(/'/g, "''")}'`);
     dialog.showMessageBox({ type: "info", message: "Backed up", detail: filePath });
@@ -652,7 +706,7 @@ let latestSeen = null;
 
 async function checkForUpdate({ quiet = true } = {}) {
   try {
-    const response = await fetch("https://api.github.com/repos/Ray-Hughes/delphi/releases/latest", {
+    const response = await fetch("https://api.github.com/repos/Ray-Hughes/vesra/releases/latest", {
       headers: { Accept: "application/vnd.github+json" },
     });
     if (!response.ok) throw new Error(`GitHub answered ${response.status}`);
@@ -665,7 +719,7 @@ async function checkForUpdate({ quiet = true } = {}) {
       // Announced once per launch rather than every check, because a reminder
       // every hour about the same version is nagging, not helping.
       const note = new Notification({
-        title: `Delphi ${release.tag_name} is out`,
+        title: `Vesra ${release.tag_name} is out`,
         body: "You are on " + app.getVersion() + ". Click to download it.",
       });
       note.on("click", () => shell.openExternal(release.html_url));
@@ -673,7 +727,7 @@ async function checkForUpdate({ quiet = true } = {}) {
     } else if (!quiet) {
       dialog.showMessageBox({
         type: "info",
-        message: "Delphi is up to date",
+        message: "Vesra is up to date",
         detail: `You are on ${app.getVersion()}, which is the latest release.`,
       });
     }
@@ -743,6 +797,7 @@ app.whenReady().then(() => {
   startHeartbeat();
   watchForExternalWrites();
   scheduleVaultExport();
+  afterRename();
   // Said once in the log as well as in Settings, for whoever started this from
   // a terminal and is wondering why the board is not the one they had.
   if (paths.RESOLVED.checkoutDbIgnored) console.log(locate.ignoredNotice(paths.RESOLVED));
@@ -770,7 +825,7 @@ app.whenReady().then(() => {
 // is correct. Clicking the dock icon on macOS should still bring the panel back.
 app.on("activate", () => { if (!SMOKE && FIRST_INSTANCE) show(); });
 
-// See DELPHI_SMOKE at the top of this file.
+// See VESRA_SMOKE at the top of this file.
 function smoke() {
   if (app.dock) app.dock.hide();
   loadSettings();
@@ -784,9 +839,9 @@ function smoke() {
   win.webContents.once("did-finish-load", async () => {
     // The page loading proves little on its own: a preload that failed leaves a
     // page with no bridge. So the bridge is asked for.
-    const bridge = await win.webContents.executeJavaScript("typeof window.delphi");
-    if (bridge !== "object") throw new Error(`the renderer has no window.delphi (${bridge})`);
-    process.stdout.write(`delphi-smoke ok ${app.getVersion()}\n`);
+    const bridge = await win.webContents.executeJavaScript("typeof window.vesra");
+    if (bridge !== "object") throw new Error(`the renderer has no window.vesra (${bridge})`);
+    process.stdout.write(`vesra-smoke ok ${app.getVersion()}\n`);
     app.exit(0);
   });
 }
@@ -857,7 +912,7 @@ function sweep() {
 // did. PRAGMA data_version changes only when a DIFFERENT connection commits;
 // writes made through this app's own connection leave it alone. db.js opens
 // exactly one connection for the whole app, so "changed" here means precisely
-// "an agent, or another copy of Delphi, wrote something".
+// "an agent, or another copy of Vesra, wrote something".
 //
 // It has to be that and not a file timestamp, because reacting to an external
 // write means rebuilding the graph and re-embedding, and both of those are
@@ -913,7 +968,7 @@ function checkForExternalWrites() {
  * roughly the write itself.
  *
  * The directory is watched rather than the two files. In WAL mode the interesting
- * write lands in delphi.db-wal, which is created and removed rather than only
+ * write lands in vesra.db-wal, which is created and removed rather than only
  * modified, and a watch on a path that disappears stops firing. Debounced because
  * one logical write touches the log several times.
  *
@@ -925,7 +980,7 @@ function watchForExternalWrites() {
   if (dbWatcher) { try { dbWatcher.close(); } catch {} dbWatcher = null; }
   try {
     dbWatcher = fs.watch(path.dirname(db.DB_PATH), (_event, filename) => {
-      if (filename && !String(filename).startsWith("delphi.db")) return;
+      if (filename && !String(filename).startsWith("vesra.db")) return;
       clearTimeout(dbWatchTimer);
       dbWatchTimer = setTimeout(checkForExternalWrites, 250);
     });
@@ -935,19 +990,19 @@ function watchForExternalWrites() {
 }
 
 /**
- * Tells agents a Delphi app is running against this database.
+ * Tells agents a Vesra app is running against this database.
  *
  * A small file beside the database (agent/identity.js aliveFile), replaced
  * every 30 seconds. whoami and handoff_send read it, so an agent handing work
  * over is told whether anything will dispatch it now, instead of being promised
  * a wake-up by an app that is not running. A file and not a row: a row is a
  * write every other connection sees through PRAGMA data_version, and another
- * Delphi on the same file took each beat for an agent's write and refreshed
+ * Vesra on the same file took each beat for an agent's write and refreshed
  * everything. Its own timer rather than the scheduler's, whose interval is a
  * setting a person can stretch to minutes.
  *
  * db_id is the one this app's open handle reports, so a server refusing a
- * mismatched DELPHI_DB_ID can tell when it is this app that is on a stale file.
+ * mismatched VESRA_DB_ID can tell when it is this app that is on a stale file.
  */
 let heartbeatTimer = null;
 function startHeartbeat() {
@@ -1006,7 +1061,7 @@ app.on("before-quit", () => {
   appRuns.clear();
   // Running jobs the same: their agents are stopped and their rows say
   // interrupted now, rather than at the next start's recovery.
-  try { dispatcher.shutdown("Delphi quit"); } catch {}
+  try { dispatcher.shutdown("Vesra quit"); } catch {}
 });
 app.on("will-quit", () => globalShortcut.unregisterAll());
 // Taken away on the way out, so an agent is told at once that nothing is
@@ -1087,7 +1142,7 @@ const extensions = require("./src/extensions/ipc").register({
   // Reaches the MCP server's tools for ctx.tasks, ctx.memory and ctx.worktrees.
   callTool: async (name, args) => {
     if (!extensionServer) {
-      extensionServer = require("./sheet/client").openServer({ actor: "extension", clientName: "delphi-app" });
+      extensionServer = require("./sheet/client").openServer({ actor: "extension", clientName: "vesra-app" });
       await extensionServer.start();
     }
     return extensionServer.call(name, args);
@@ -1102,9 +1157,9 @@ app.on("before-quit", () => {
 // response header. A srcdoc or data: frame inherits the app's script-src 'self' and would
 // run none of the page's scripts; a document from a custom scheme keeps only its own policy.
 const extFramePages = new Map();
-protocol.registerSchemesAsPrivileged([{ scheme: "delphi-ext", privileges: { standard: true, secure: true } }]);
+protocol.registerSchemesAsPrivileged([{ scheme: "vesra-ext", privileges: { standard: true, secure: true } }]);
 app.whenReady().then(() => {
-  protocol.handle("delphi-ext", (request) => {
+  protocol.handle("vesra-ext", (request) => {
     const html = extFramePages.get(new URL(request.url).hostname);
     if (html === undefined) return new Response("Not found", { status: 404 });
     return new Response(html, { headers: { "content-type": "text/html; charset=utf-8", "content-security-policy": require("./ext-frame").FRAME_CSP, "cache-control": "no-store", "x-content-type-options": "nosniff" } });
@@ -1117,7 +1172,7 @@ handle("ext:frame", (payload) => {
   extFramePages.set(token, html);
   // Only the latest pages are kept; each is fetched once, right after it is registered.
   while (extFramePages.size > 20) extFramePages.delete(extFramePages.keys().next().value);
-  return { url: `delphi-ext://${token}/` };
+  return { url: `vesra-ext://${token}/` };
 });
 
 handle("projects:list", () => db.listProjects());
@@ -1542,7 +1597,7 @@ handle("workbench:list", (opts = {}) => benches.list({
   includeClosed: Boolean(opts && opts.includeClosed),
 }));
 handle("workbench:advanced", (id) => benches.advanced(id));
-// setup_cmd_detected is Delphi's to set, never the window's: an edit is a person's.
+// setup_cmd_detected is Vesra's to set, never the window's: an edit is a person's.
 handle("repos:update", (id, fields) => { const { setup_cmd_detected: _ignored, ...mine } = fields || {}; return benchStore.updateRepo(id, mine); });
 
 handle("notes:list", (projectId) => db.listNotes(projectId));
@@ -1824,7 +1879,7 @@ handle("ai:send", async ({ sessionId, provider, model, system, messages, cwd, au
 // Somebody else's agent, run as a session. Same shape as ai:send, because from
 // the renderer's side it is the same thing: a turn goes out, events come back.
 // What differs is that this drives a CLI rather than calling a model, and that
-// the CLI is handed Delphi's own MCP server on the way in.
+// the CLI is handed Vesra's own MCP server on the way in.
 
 handle("harness:list", (force) =>
   harness.detect(db.listHarnesses(), { force: force === true }));
@@ -1936,11 +1991,11 @@ handle("harness:start", ({ sessionId, prompt, system, autoAllow }) =>
 
 const { createDispatcher } = require("./agent/dispatch");
 const { makeWorkbenchStore: makeJobBenchStore } = require("./workbench/store");
-// Its own Workbench verbs, attributed to Delphi rather than to "you": a
+// Its own Workbench verbs, attributed to Vesra rather than to "you": a
 // Workbench a job started was started by the dispatcher, on a person's say-so.
 const jobBenches = createWorkbench({
-  store: makeJobBenchStore({ sql: db.sqlP, actor: "delphi", who: { actor: "delphi", actor_type: "tool" } }),
-  sheet: makeSheetStore({ sql: db.sqlP, batch: db.batchP, actor: "delphi", authorType: "tool" }),
+  store: makeJobBenchStore({ sql: db.sqlP, actor: "vesra", who: { actor: "vesra", actor_type: "tool" } }),
+  sheet: makeSheetStore({ sql: db.sqlP, batch: db.batchP, actor: "vesra", authorType: "tool" }),
   runEntry: sheetRun.runEntry,
   logDir: SHEET_LOG_DIR,
   settings: () => settings,
@@ -2174,7 +2229,7 @@ handle("stats", () => db.stats());
 // workbenchBranchPrefix is empty (the OS username, as workbench/naming.js
 // makes it), which the window cannot find out for itself.
 // Where the data lives, for Settings: the database this window is really
-// using, its id (the same one whoami and delphi doctor print, which is how a
+// using, its id (the same one whoami and vesra doctor print, which is how a
 // person checks an agent is on this database), and a checkout database that
 // exists and is being ignored, so that can be said rather than discovered.
 handle("app:dataInfo", () => {
@@ -2188,6 +2243,9 @@ handle("app:dataInfo", () => {
     resolvedBy: paths.RESOLVED.source,
     checkoutDbIgnored: ignored,
     checkoutNoticeDue: Boolean(ignored) && settings.checkoutNoticeSeen !== ignored,
+    // Set when the Delphi data folder could not be copied and is still the live one.
+    migrationNotice: require("./agent/migrate_home").bannerFor(paths.MIGRATION),
+    legacyDataDir: paths.RESOLVED.legacyActive ? paths.RESOLVED.legacyDir : null,
   };
 });
 // The memory console (memory/console.js). One method per channel, from an
@@ -2217,7 +2275,7 @@ handle("memory:auditExport", async (args = {}) => {
   const out = memoryApi().auditExport({ format: args.format === "csv" ? "csv" : "jsonl", from: args.from, to: args.to });
   const { canceled, filePath } = await dialog.showSaveDialog(win, {
     title: "Export the memory audit log",
-    defaultPath: path.join(app.getPath("documents"), `delphi-memory-audit.${out.format}`),
+    defaultPath: path.join(app.getPath("documents"), `vesra-memory-audit.${out.format}`),
   });
   if (canceled || !filePath) return { saved: false, rows: out.rows };
   fs.writeFileSync(filePath, out.text);
@@ -2226,8 +2284,8 @@ handle("memory:auditExport", async (args = {}) => {
 handle("memory:bundleExport", async ({ project_id } = {}) => {
   const { canceled, filePath } = await dialog.showSaveDialog(win, {
     title: "Export a project's memory",
-    defaultPath: path.join(app.getPath("documents"), `project-${project_id}.delphi`),
-    filters: [{ name: "Delphi memory bundle", extensions: ["delphi"] }],
+    defaultPath: path.join(app.getPath("documents"), `project-${project_id}.vesra`),
+    filters: [{ name: "Vesra memory bundle", extensions: ["vesra", "delphi"] }], // legacy: delphi, remove in 2.2
   });
   if (canceled || !filePath) return { saved: false };
   return { saved: true, ...memoryApi().bundleExport({ project_id, out: filePath }) };
@@ -2236,7 +2294,7 @@ handle("memory:bundleImport", async () => {
   const { canceled, filePaths } = await dialog.showOpenDialog(win, {
     title: "Import a memory bundle",
     properties: ["openFile"],
-    filters: [{ name: "Delphi memory bundle", extensions: ["delphi"] }],
+    filters: [{ name: "Vesra memory bundle", extensions: ["vesra", "delphi"] }], // legacy: delphi, remove in 2.2
   });
   if (canceled || !filePaths.length) return { imported: false };
   return { imported: true, ...memoryApi().bundleImport({ file: filePaths[0] }) };
@@ -2265,7 +2323,7 @@ handle("app:openLogs", async () => {
 });
 // --check keeps it read-only: doctor must report on the install, not repair it.
 handle("app:doctor", () => new Promise((resolve) => {
-  const bin = app.isPackaged ? path.join(process.resourcesPath, "bin", "delphi") : path.join(__dirname, "bin", "delphi");
+  const bin = app.isPackaged ? path.join(process.resourcesPath, "bin", "vesra") : path.join(__dirname, "bin", "vesra");
   require("child_process").execFile(process.execPath, [bin, "doctor", "--check"], {
     env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" }, timeout: 30000, windowsHide: true, maxBuffer: 1 << 20,
   }, (error, stdout, stderr) => resolve({ ok: !error, code: error && error.code, output: String(stdout || "") + String(stderr || "") }));

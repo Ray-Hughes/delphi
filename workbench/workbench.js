@@ -28,6 +28,7 @@
  * the Sheet to write notes on, the runner for setup, the settings, the events.
  */
 
+const { env: getEnv } = require("../env");
 const fs = require("fs");
 const path = require("path");
 const naming = require("./naming");
@@ -70,7 +71,7 @@ function refusal(message, code, extra = {}) {
 
 /** A Workbench part way through a Finish or Discard: nothing else may start on it. */
 function closingRefusal(wb) {
-  return refusal(`Task ${wb.task_id}'s Workbench is being put away (a ${wb.closing ? wb.closing.mode : "Finish or Discard"} is in progress). If that stopped part way, the next housekeeping (when the app starts, or delphi status) records it, reopens it, or marks it Missing, and the Sheet says which.`,
+  return refusal(`Task ${wb.task_id}'s Workbench is being put away (a ${wb.closing ? wb.closing.mode : "Finish or Discard"} is in progress). If that stopped part way, the next housekeeping (when the app starts, or vesra status) records it, reopens it, or marks it Missing, and the Sheet says which.`,
     "CLOSING", { details: { closing: wb.closing || null } });
 }
 
@@ -97,7 +98,7 @@ const plural2 = (n, one, many) => (n === 1 ? one : many);
  * What is in a folder that removing it would touch, read once and shared by
  * Finish and Discard: its status (hidden changes included), its ignored
  * files, and the two things no copy can hold, a repository inside it and a
- * path Delphi cannot read. blocked is the refusal when either is there; both
+ * path Vesra cannot read. blocked is the refusal when either is there; both
  * verbs throw it before they touch anything, which is what makes them all or
  * nothing.
  */
@@ -116,7 +117,7 @@ async function inspectFolder(git, wb, top) {
   const nested = keep.nestedRepos(wb.path, { gitlinks: st.gitlinks, untracked: st.untracked, report });
   let blocked = null;
   if (unreadable.length) {
-    blocked = refusal(`Delphi cannot read ${someOf(unreadable)} in this folder (${plural2(unreadable.length, "its", "their")} permissions do not allow it), so it cannot keep a copy and will not remove the folder. Fix the permissions, or move ${plural2(unreadable.length, "it", "them")} out, first. Nothing was changed.`,
+    blocked = refusal(`Vesra cannot read ${someOf(unreadable)} in this folder (${plural2(unreadable.length, "its", "their")} permissions do not allow it), so it cannot keep a copy and will not remove the folder. Fix the permissions, or move ${plural2(unreadable.length, "it", "them")} out, first. Nothing was changed.`,
       "UNREADABLE", { details: { paths: unreadable } });
   } else if (nested.length) {
     // A submodule is put away with git submodule deinit, which keeps its
@@ -135,7 +136,7 @@ async function inspectFolder(git, wb, top) {
 }
 
 /**
- * What must be true just before a folder is moved aside: nothing Delphi
+ * What must be true just before a folder is moved aside: nothing Vesra
  * started is still running in it (a `$ ` run, a chat's command, a queue
  * runner's agent: busy is the store's list of them, in words), and git's
  * registration is not locked, which a person does on purpose.
@@ -187,7 +188,7 @@ function ignoredRefusal(look, verb) {
 
 /**
  * Everything Discard needs to know, read without a store, so the command line
- * can run Discard in its own process (see bin/delphi) and nothing that an
+ * can run Discard in its own process (see bin/vesra) and nothing that an
  * agent can reach over MCP ever removes a folder.
  *
  * keepPaths and the rest of the inspection stay out of the plan a person is
@@ -282,7 +283,7 @@ async function discardFolder(wb, { git = defaultGit, confirm = null, busy = [], 
   const snap = await keep.snapshot(git, {
     repo: plan.top, folder: plan.folderGone ? null : wb.path, branch: wb.branch, ref: plan.ref,
     keep: plan.look ? plan.look.report.keep : [], hidden: plan.hidden, expect: plan.look ? plan.look.st.untracked : [],
-    message: `Kept by Delphi before discarding task ${wb.task_id}'s Workbench\n\nBranch: ${wb.branch}\nFolder: ${wb.path}\n\n${TRAILER}: ${Number(wb.id)}\n`,
+    message: `Kept by Vesra before discarding task ${wb.task_id}'s Workbench\n\nBranch: ${wb.branch}\nFolder: ${wb.path}\n\n${TRAILER}: ${Number(wb.id)}\n`,
   });
   if (!snap.ok) throw refusal(`Could not keep a copy of the folder first: ${snap.reason} Nothing was thrown away.`, "NO_COPY");
   const recover = snap.ref === plan.ref ? plan.recover
@@ -315,9 +316,9 @@ async function discardFolder(wb, { git = defaultGit, confirm = null, busy = [], 
 // The line every copy's commit message ends with, binding it to one
 // Workbench. Housekeeping believes a .trash manifest's ref only when the
 // commit it names says this, for the Workbench the manifest claims.
-const TRAILER = "Delphi-Workbench";
+const TRAILER = "Vesra-Workbench";
 
-/** Whether a ref is a copy Delphi made of this Workbench: its name and its commit's trailer. */
+/** Whether a ref is a copy Vesra made of this Workbench: its name and its commit's trailer. */
 async function isOwnCopy(git, top, wb, ref, kind) {
   const base = keep.refFor(kind, wb);
   const name = String(ref || "");
@@ -408,7 +409,7 @@ async function finishFolder(wb, { git = defaultGit, confirm = null, busy = [], i
   const snap = await keep.snapshot(git, {
     repo: top, folder: wb.path, branch: wb.branch, ref: keep.refFor("finished", wb), keep: report.keep,
     expect: st.untracked, hidden: st.hidden,
-    message: `Kept by Delphi before finishing task ${wb.task_id}'s Workbench\n\nBranch: ${wb.branch}\nFolder: ${wb.path}\n\n${TRAILER}: ${Number(wb.id)}\n`,
+    message: `Kept by Vesra before finishing task ${wb.task_id}'s Workbench\n\nBranch: ${wb.branch}\nFolder: ${wb.path}\n\n${TRAILER}: ${Number(wb.id)}\n`,
   });
   if (!snap.ok) throw refusal(`Could not keep a copy of the folder first: ${snap.reason} Nothing was removed.`, "NO_COPY");
   const until = keep.untilDate();
@@ -491,11 +492,11 @@ function createWorkbench({
 
   function prefix() {
     const s = (typeof settings === "function" ? settings() : settings) || {};
-    return naming.cleanPrefix(s.workbenchBranchPrefix) || naming.cleanPrefix(env.DELPHI_BRANCH_PREFIX) || naming.defaultPrefix();
+    return naming.cleanPrefix(s.workbenchBranchPrefix) || naming.cleanPrefix(getEnv("BRANCH_PREFIX", env)) || naming.defaultPrefix();
   }
 
   function overrideDir() {
-    const dir = env.DELPHI_WORKBENCH_DIR;
+    const dir = getEnv("WORKBENCH_DIR", env);
     if (!dir) return null;
     try { fs.mkdirSync(dir, { recursive: true }); } catch {}
     return git.real(dir);
@@ -559,7 +560,7 @@ function createWorkbench({
       }
     } else {
       if (!list.length) {
-        throw refusal(`Task ${task.id}'s project has no git repository Delphi can find. Add one to the project, or point the project at the folder its code is in.`, "NO_REPO", { candidates: [] });
+        throw refusal(`Task ${task.id}'s project has no git repository Vesra can find. Add one to the project, or point the project at the folder its code is in.`, "NO_REPO", { candidates: [] });
       }
       const repoPrimary = list.filter((c) => c.source === "repo" && c.is_primary);
       const primaries = list.filter((c) => c.is_primary);
@@ -667,7 +668,7 @@ function createWorkbench({
     const branch = naming.branchName({ prefix: prefix(), taskId: task.id, title: task.title, ref: task.ref });
     const folder = naming.folderFor({ repoTop: top, taskId: task.id, title: task.title, overrideDir: overrideDir() });
     if (process.platform === "win32" && folder.length > WINDOWS_PATH_LIMIT) {
-      throw refusal(`The folder would be ${folder.length} characters long, past what Windows allows. Set DELPHI_WORKBENCH_DIR to a short folder near the drive root, such as C:\\wb, and start again.`, "PATH_TOO_LONG");
+      throw refusal(`The folder would be ${folder.length} characters long, past what Windows allows. Set VESRA_WORKBENCH_DIR to a short folder near the drive root, such as C:\\wb, and start again.`, "PATH_TOO_LONG");
     }
 
     if (fetched.ok) await git.fetchBranch(top, branch);
@@ -684,7 +685,7 @@ function createWorkbench({
       warnings.push(`Picked up the folder already at ${folder}.`);
     } else {
       if (isDir(folder) && !isEmptyDir(folder)) {
-        throw refusal(`There is already a folder at ${folder} that Delphi did not make. Move it or delete it, then start again.`, "FOLDER_EXISTS", { path: folder });
+        throw refusal(`There is already a folder at ${folder} that Vesra did not make. Move it or delete it, then start again.`, "FOLDER_EXISTS", { path: folder });
       }
       if (fs.existsSync(folder) && !isDir(folder)) {
         throw refusal(`There is a file at ${folder} where the Workbench folder would go. Move it, then start again.`, "FOLDER_EXISTS", { path: folder });
@@ -908,7 +909,7 @@ function createWorkbench({
       const made = await git.prCreate(wb.path, {
         base: wb.base, branch: wb.branch,
         title: ticket ? `${ticket} ${task.title}` : task.title,
-        body: `From Delphi task #${task.id}.`,
+        body: `From Vesra task #${task.id}.`,
       });
       if (made.ok) return { url: made.url, via: "gh", reason: null };
       reason = made.reason;
@@ -949,7 +950,7 @@ function createWorkbench({
    * forces. Files git does not keep stop it until the caller passes the
    * confirm token finishPlan gave for them, which is a person saying "these
    * exact files can go"; a copy of what can be kept goes under
-   * refs/delphi/finished/ for thirty days all the same.
+   * refs/vesra/finished/ for thirty days all the same.
    */
   async function finish(id, { confirm = null } = {}) {
     const wb = store.get(id);
@@ -1014,7 +1015,7 @@ function createWorkbench({
 
   /**
    * The checks both records share: the row is closing, on this ref, the
-   * folder is gone from its path, and the ref is a copy Delphi made of this
+   * folder is gone from its path, and the ref is a copy Vesra made of this
    * Workbench. Returns the repository's top, or a result saying it is done
    * already (someone else recorded it first).
    */
@@ -1026,7 +1027,7 @@ function createWorkbench({
     if (isDir(wb.path)) throw refusal(`The folder is still there (${wb.path}), so the Workbench was not marked ${kind}.`, "NOT_GONE");
     const top = await repoTopOf(wb);
     if (!top || !(await git.refExists(top, ref))) throw refusal(`There is no copy at ${ref}, so the Workbench was not marked ${kind}.`, "NO_COPY");
-    if (!(await isOwnCopy(git, top, wb, ref, kind))) throw refusal(`${ref} is not a copy Delphi made of this Workbench, so nothing was recorded.`, "NO_COPY");
+    if (!(await isOwnCopy(git, top, wb, ref, kind))) throw refusal(`${ref} is not a copy Vesra made of this Workbench, so nothing was recorded.`, "NO_COPY");
     return { top };
   }
 
@@ -1197,10 +1198,10 @@ function createWorkbench({
 
   /**
    * Squares the rows with what is on disk. Run on app start and on every
-   * `delphi status`, so the list is never further wrong than one launch.
+   * `vesra status`, so the list is never further wrong than one launch.
    *
    * Only repositories that have had a Workbench are touched: a repository
-   * Delphi merely knows about is the person's own business.
+   * Vesra merely knows about is the person's own business.
    *
    * - git worktree prune, for folders gone more than a week (a disk that is
    *   not mounted today is not a deleted folder), and kept copies past
@@ -1212,7 +1213,7 @@ function createWorkbench({
    * - A folder that is there but that git cannot read is left as it is; its
    *   status says Unreadable.
    * - A worktree under a Workbench folder with no row is adopted when its
-   *   branch is one Delphi would have made for that same task; anything
+   *   branch is one Vesra would have made for that same task; anything
    *   else is reported as found but not managed, and left alone.
    */
   async function housekeep() {
@@ -1386,7 +1387,7 @@ function createWorkbench({
    * The manifest beside an entry is a hint, never authority: anyone with a
    * shell can write one. What is acted on comes from the database row
    * (repository, branch, folder) and from git (the copy, which must be one
-   * Delphi made of this Workbench, by its trailer). An entry is believed only
+   * Vesra made of this Workbench, by its trailer). An entry is believed only
    * when its manifest names this row's own folder, its .git.was points at
    * this Workbench's own registration, every file in the copy is in it, and
    * nothing in it differs from the copy. Anything else: nothing is recorded,
@@ -1498,7 +1499,7 @@ function createWorkbench({
     if (!top) return { ok: false, why: "its repository is not there" };
     const ref = String(row.closing.ref || "");
     if (!(await git.refExists(top, ref)) || !(await isOwnCopy(git, top, row, ref, mode === "finish" ? "finished" : "discarded"))) {
-      return { ok: false, why: "the copy its Finish or Discard made is missing, or is not one Delphi made of this Workbench" };
+      return { ok: false, why: "the copy its Finish or Discard made is missing, or is not one Vesra made of this Workbench" };
     }
     // Its .git file, renamed when it was moved, must point at this
     // Workbench's own registration under the repository's git folder.
@@ -1535,7 +1536,7 @@ function createWorkbench({
     const marker = `${trash}.noted`;
     if (fs.existsSync(marker)) return;
     try { fs.writeFileSync(marker, `${why}\n`); } catch {}
-    await note(row.task_id, `found a folder at ${trash} that Delphi cannot vouch for (${why}), so nothing was recorded and nothing deleted. ` +
+    await note(row.task_id, `found a folder at ${trash} that Vesra cannot vouch for (${why}), so nothing was recorded and nothing deleted. ` +
       "Look through it; if it is this Workbench's work, move it back or keep what you need, then delete it yourself.");
   }
 

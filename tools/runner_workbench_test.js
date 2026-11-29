@@ -13,37 +13,38 @@
 // Everything is in a temp directory, and git sees none of the owner's own
 // configuration.
 
+const { env: getEnv } = require("../env");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const { spawnSync, execFileSync } = require("child_process");
 
-const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "delphi-runner-wb-")));
-process.env.DELPHI_DATA_DIR = dir;
+const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "vesra-runner-wb-")));
+process.env.VESRA_DATA_DIR = dir;
 // An agent session carries the id of its own database, and every server this
 // starts would inherit it and refuse the temp one.
-delete process.env.DELPHI_DB_ID;
-process.env.DELPHI_DB = path.join(dir, "delphi.db");
-for (const real of [path.join(os.homedir(), "va", "delphi", "delphi.db"),
-                    path.join(os.homedir(), "Library", "Application Support", "Delphi", "delphi.db")]) {
-  if (path.resolve(process.env.DELPHI_DB) === real) { console.error("refusing to run against a real database"); process.exit(1); }
+delete process.env.VESRA_DB_ID;
+process.env.VESRA_DB = path.join(dir, "vesra.db");
+for (const real of [path.join(os.homedir(), "va", "vesra", "vesra.db"),
+                    path.join(os.homedir(), "Library", "Application Support", "Vesra", "vesra.db")]) {
+  if (path.resolve(getEnv("DB")) === real) { console.error("refusing to run against a real database"); process.exit(1); }
 }
 
 const home = path.join(dir, "home");
 fs.mkdirSync(home);
 fs.writeFileSync(path.join(home, ".gitconfig"),
-  "[user]\n\tname = Delphi Test\n\temail = test@example.invalid\n[init]\n\tdefaultBranch = main\n[commit]\n\tgpgsign = false\n");
+  "[user]\n\tname = Vesra Test\n\temail = test@example.invalid\n[init]\n\tdefaultBranch = main\n[commit]\n\tgpgsign = false\n");
 Object.assign(process.env, {
   HOME: home,
   USERPROFILE: home,
   GIT_CONFIG_NOSYSTEM: "1",
   GIT_CONFIG_GLOBAL: path.join(home, ".gitconfig"),
   XDG_CONFIG_HOME: path.join(home, ".config"),
-  GIT_AUTHOR_NAME: "Delphi Test", GIT_AUTHOR_EMAIL: "test@example.invalid",
-  GIT_COMMITTER_NAME: "Delphi Test", GIT_COMMITTER_EMAIL: "test@example.invalid",
-  DELPHI_GH: "none",
+  GIT_AUTHOR_NAME: "Vesra Test", GIT_AUTHOR_EMAIL: "test@example.invalid",
+  GIT_COMMITTER_NAME: "Vesra Test", GIT_COMMITTER_EMAIL: "test@example.invalid",
+  VESRA_GH: "none",
 });
-for (const name of ["DELPHI_WORKBENCH_DIR", "DELPHI_BRANCH_PREFIX", "GIT_DIR", "GIT_WORK_TREE", "DELPHI_ACTOR"]) delete process.env[name];
+for (const name of ["VESRA_WORKBENCH_DIR", "VESRA_BRANCH_PREFIX", "GIT_DIR", "GIT_WORK_TREE", "VESRA_ACTOR"]) delete process.env[name];
 
 const db = require("../db");
 const GIT = require("../git").findGit();

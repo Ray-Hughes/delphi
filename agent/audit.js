@@ -25,6 +25,7 @@
 // audit CHECK too, but their rows are a job's or a session's own bookkeeping:
 // there is no table row to replay, and undoing one used to fail with an SQL
 // error that also stopped undoLast dead.
+const { env: getEnv } = require("../env");
 const TABLES = { task: "tasks", note: "notes", project: "projects", link: "links", scratchpad: "scratchpads" };
 const BOOKKEEPING = ["handoff", "session"];
 const LABELS = { task: "title", note: "title", project: "name", link: "label", scratchpad: "title" };
@@ -49,7 +50,7 @@ const wholeNumber = (value) => (/^\d+$/.test(String(value == null ? "" : value).
 /**
  * Who a process writes as, from the environment it was launched with.
  *
- * The session is DELPHI_SESSION, or the number in an actor shaped
+ * The session is VESRA_SESSION, or the number in an actor shaped
  * <harness>:<sessionId>, which is how harness.js names a tab's agent. Only a
  * bare number counts: the Sheet chat is <harness>:chat-<taskId> and a job is
  * <harness>:job-<id>, and reading either number as a session would file a
@@ -58,15 +59,15 @@ const wholeNumber = (value) => (/^\d+$/.test(String(value == null ? "" : value).
  * caller looks up (sessionOfJob) because only it has a database to ask.
  */
 function identity(env = {}, { inferType = null } = {}) {
-  const actor = String(env.DELPHI_ACTOR || "agent");
-  const declared = AUTHOR_TYPES.includes(env.DELPHI_AUTHOR_TYPE) ? env.DELPHI_AUTHOR_TYPE : null;
+  const actor = String(getEnv("ACTOR", env) || "agent");
+  const declared = AUTHOR_TYPES.includes(getEnv("AUTHOR_TYPE", env)) ? getEnv("AUTHOR_TYPE", env) : null;
   const sessionInName = /^[^:\s]+:(\d+)$/.exec(actor);
   const jobInName = /^[^:\s]+:job-(\d+)$/.exec(actor);
   return {
     actor,
     actor_type: declared || (typeof inferType === "function" ? inferType(actor) : "agent"),
-    session_id: wholeNumber(env.DELPHI_SESSION) || (sessionInName ? Number(sessionInName[1]) : null),
-    job_id: wholeNumber(env.DELPHI_JOB) || (jobInName ? Number(jobInName[1]) : null),
+    session_id: wholeNumber(getEnv("SESSION", env)) || (sessionInName ? Number(sessionInName[1]) : null),
+    job_id: wholeNumber(getEnv("JOB", env)) || (jobInName ? Number(jobInName[1]) : null),
   };
 }
 

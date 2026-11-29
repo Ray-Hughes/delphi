@@ -111,7 +111,7 @@ function scratchpadInstructions(project) {
     "",
     "Ticking a line closes its task, and closing the task ticks the line. So do",
     "not also call add_task for work that is already in the pad: that files it",
-    "twice. Delphi marks each filed line with an <!--d:123--> comment; edit around",
+    "twice. Vesra marks each filed line with an <!--d:123--> comment; edit around",
     "those and leave them alone.",
     "",
     "Notes are a different thing and add_note still owns them: a decision and why,",
@@ -144,7 +144,7 @@ function scratchpadToolNote(project) {
 function scratchpadReminder(project) {
   const where = project ? `"${project.name}" (project_id ${project.id})` : "the project that fits";
   return (
-    `[delphi] Scratchpad mode is on. Keep your plan and working document here with ` +
+    `[vesra] Scratchpad mode is on. Keep your plan and working document here with ` +
     `write_scratchpad, against ${where}, rather than in a file in a temp directory. ` +
     `Checkbox lines become tasks, so the board follows the pad. Executable scripts ` +
     `and generated documents are the exception and stay as real files.`
@@ -207,7 +207,7 @@ function secondOpinionToolNote(label) {
  */
 function secondOpinionReminder(label) {
   return (
-    `[delphi] Second opinion mode is on. Before you commit or open a pull request, and when ` +
+    `[vesra] Second opinion mode is on. Before you commit or open a pull request, and when ` +
     `you reach a root cause, call second_opinion (${label}, read only) and verify its findings ` +
     `before acting on them. Skip it for trivial work. Never send it secrets or personal data.`
   );

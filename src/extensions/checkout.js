@@ -32,7 +32,7 @@ const writeList = (file, list) => { fs.mkdirSync(path.dirname(file), { recursive
 const same = (a, b) => path.resolve(a).toLowerCase() === path.resolve(b).toLowerCase();
 
 /**
- * A repo is a folder, or "owner/name" resolved by `where.resolveRepo` (the host knows the folders of Delphi projects).
+ * A repo is a folder, or "owner/name" resolved by `where.resolveRepo` (the host knows the folders of Vesra projects).
  */
 async function resolveRepo(repo, where) {
   if (!repo) throw new ExtensionError("worktrees.create needs repo: the folder of a git checkout, or owner/name.", "BAD_REQUEST");
@@ -41,7 +41,7 @@ async function resolveRepo(repo, where) {
     const found = await where.resolveRepo(repo);
     if (found && fs.existsSync(found)) return found;
   }
-  throw new ExtensionError(`There is no local clone of ${repo} to check out from. Pass the folder of one, or open it as a Delphi project.`, "NOT_FOUND");
+  throw new ExtensionError(`There is no local clone of ${repo} to check out from. Pass the folder of one, or open it as a Vesra project.`, "NOT_FOUND");
 }
 
 /**

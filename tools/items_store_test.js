@@ -11,18 +11,19 @@
 // bug the shared store exists to prevent. db.js integration (lists, undo,
 // History) is checked on the app route after.
 
+const { env: getEnv } = require("../env");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const { execFileSync } = require("child_process");
 
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), "delphi-items-"));
-process.env.DELPHI_DATA_DIR = dir;
-delete process.env.DELPHI_DB_ID;
-process.env.DELPHI_DB = path.join(dir, "delphi.db");
-for (const real of [path.join(os.homedir(), "va", "delphi", "delphi.db"),
-                    path.join(os.homedir(), "Library", "Application Support", "Delphi", "delphi.db")]) {
-  if (path.resolve(process.env.DELPHI_DB) === real) { console.error("refusing to run against a real database"); process.exit(1); }
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), "vesra-items-"));
+process.env.VESRA_DATA_DIR = dir;
+delete process.env.VESRA_DB_ID;
+process.env.VESRA_DB = path.join(dir, "vesra.db");
+for (const real of [path.join(os.homedir(), "va", "vesra", "vesra.db"),
+                    path.join(os.homedir(), "Library", "Application Support", "Vesra", "vesra.db")]) {
+  if (path.resolve(getEnv("DB")) === real) { console.error("refusing to run against a real database"); process.exit(1); }
 }
 
 const db = require("../db");
@@ -60,7 +61,7 @@ const W = (store, id, opts) => store.decide(id, { via: "window", entryId: store.
 // --- the sqlite3 route, as agent/mcp_server.js does it -------------------------------
 
 function findSqlite() {
-  for (const candidate of [process.env.DELPHI_SQLITE, "/usr/bin/sqlite3", "/opt/homebrew/bin/sqlite3", "/usr/local/bin/sqlite3"]) {
+  for (const candidate of [getEnv("SQLITE"), "/usr/bin/sqlite3", "/opt/homebrew/bin/sqlite3", "/usr/local/bin/sqlite3"]) {
     if (candidate && fs.existsSync(candidate)) return candidate;
   }
   return "sqlite3";
@@ -78,7 +79,7 @@ function script(lines, json) {
   const file = path.join(dir, `q-${process.pid}-${fileN++}.sql`);
   fs.writeFileSync(file, lines.join("\n"));
   try {
-    const out = execFileSync(SQLITE, [process.env.DELPHI_DB], { input: `.read ${file}\n`, encoding: "utf8", stdio: ["pipe", "pipe", "pipe"] }).trim();
+    const out = execFileSync(SQLITE, [getEnv("DB")], { input: `.read ${file}\n`, encoding: "utf8", stdio: ["pipe", "pipe", "pipe"] }).trim();
     return json ? (out ? JSON.parse(out) : []) : null;
   } catch (error) {
     throw new Error(String(error.stderr || error.message).trim().split("\n")[0]);
@@ -452,7 +453,7 @@ function reviewedAgain() {
   section("r4: a decision is the window's, about the proposal it showed");
   const n = db.createNote({ projectId: P.id, title: "r4 note", body: "x" });
   const first = agent.propose({ entity: "note", id: n.id, ops: [{ op: "move", entity: "note", id: n.id, to: Q.id }], reasoning: "first", by: "claude:4" });
-  throws("without via window, even a person is told where to go", () => db.items().decide(first.flag.id, { approve: true, entryId: first.flag.proposal_entry_id }), /^Approve or reject this in the Delphi window\.$/);
+  throws("without via window, even a person is told where to go", () => db.items().decide(first.flag.id, { approve: true, entryId: first.flag.proposal_entry_id }), /^Approve or reject this in the Vesra window\.$/);
   throws("an Approve that names no proposal is refused", () => db.items().decide(first.flag.id, { approve: true, via: "window" }), /needs the proposal you looked at/);
   const seen = first.flag.proposal_entry_id;
   agent.propose({ flagId: first.flag.id, ops: [{ op: "associate", entity: "note", id: n.id, to: Q.id }], reasoning: "second", by: "claude:4" });
@@ -467,7 +468,7 @@ function reviewedAgain() {
   const bare = db.createNote({ projectId: P.id, title: "no proposal", body: "q" });
   const open = agent.flag({ entity: "note", id: bare.id, note: "somewhere else?", evaluate: "none" }).flag;
   throws("with neither an entry nor ops there is nothing to apply", () => db.items().decide(open.id, { approve: true, via: "window" }), /or your own ops/);
-  throws("and never outside the window", () => db.items().decide(open.id, { approve: true, ops: [{ op: "move", entity: "note", id: bare.id, to: Q.id }] }), /in the Delphi window/);
+  throws("and never outside the window", () => db.items().decide(open.id, { approve: true, ops: [{ op: "move", entity: "note", id: bare.id, to: Q.id }] }), /in the Vesra window/);
   throws("the person's own ops touch only the flagged item", () => db.items().decide(open.id, { approve: true, via: "window",
     ops: [{ op: "move", entity: "note", id: n.id, to: P.id }] }), /is about note \d+; a decision on it changes that item only/);
   const own = db.items().decide(open.id, { approve: true, via: "window", ops: [{ op: "move", entity: "note", id: bare.id, to: Q.id, keepInSource: true }], note: "mine" });

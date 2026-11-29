@@ -1,7 +1,7 @@
 /**
  * The Sheet as text.
  *
- * What `delphi cat`, yank, export and the vault mirror produce, and what the
+ * What `vesra cat`, yank, export and the vault mirror produce, and what the
  * terminal view draws minus the {} blocks. Pure functions, no I/O and no
  * requires, so the app, the MCP server and the command line can all load it
  * without caring which Node they are under, the same way pads.js is shared.

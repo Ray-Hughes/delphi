@@ -1,16 +1,16 @@
 /**
  * Which database this is, and whether an app is looking after it.
  *
- * Nothing in a Delphi database used to say which one it was. Two files that
+ * Nothing in a Vesra database used to say which one it was. Two files that
  * descend from one copy look the same to every process that opens them, so an
  * agent writing to the wrong one had no way to notice, and neither did a
  * person. The `meta` table gives each file a db_id, minted once and never
  * changed, that the app shows, the server reports in whoami, and an agent
- * launched by the app is held to through DELPHI_DB_ID.
+ * launched by the app is held to through VESRA_DB_ID.
  *
  * The app's heartbeat is NOT in the database. It was, for one commit, and every
  * beat was a write another connection could see: PRAGMA data_version moved, so
- * every other Delphi app on the file took it for an agent's write and rebuilt
+ * every other Vesra app on the file took it for an agent's write and rebuilt
  * the vault, ran its dispatcher and refreshed the window under the reader,
  * every 30 seconds. So it is a small JSON file beside the database instead,
  * replaced whole by rename, which nothing watching the database notices.
@@ -21,10 +21,12 @@
  * server's own sql() does, because the binary route has nothing to bind against.
  */
 
+const { env: getEnv } = require("../env");
 const crypto = require("crypto");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
+const locate = require("./locate");
 const { execFileSync } = require("child_process");
 
 // How long after its last beat an app still counts as running. The app beats
@@ -52,7 +54,7 @@ function read(query, key) {
  * back the same id, with no transaction, which the binary route could not give.
  *
  * Returns { db_id: null, created_at: null } when the file has no meta table,
- * which is a file that is not a Delphi database yet. Nothing is created in it.
+ * which is a file that is not a Vesra database yet. Nothing is created in it.
  */
 function ensure(query) {
   if (!hasMeta(query)) return { db_id: null, created_at: null };
@@ -77,12 +79,12 @@ function current(query) {
  * Where an app's heartbeat for this database lives.
  *
  * In the data folder, named for the database: app.alive.json for the usual
- * delphi.db, and a name carrying a hash of the path for any other file, so two
- * databases in one folder never share a beat. Never named delphi.db*, which
+ * vesra.db, and a name carrying a hash of the path for any other file, so two
+ * databases in one folder never share a beat. Never named vesra.db*, which
  * the app's folder watch treats as a database write.
  */
 function aliveFile(resolved) {
-  const standard = path.resolve(resolved.dbPath) === path.join(path.resolve(resolved.dataDir), "delphi.db");
+  const standard = path.resolve(resolved.dbPath) === path.resolve(locate.dbIn(resolved.dataDir));
   if (standard) return path.join(resolved.dataDir, "app.alive.json");
   const hash = crypto.createHash("sha1").update(path.resolve(resolved.dbPath)).digest("hex").slice(0, 10);
   return path.join(resolved.dataDir, `app.alive.${hash}.json`);
@@ -130,18 +132,18 @@ function clearAlive(resolved, { pid = process.pid, host = os.hostname() } = {}) 
 }
 
 /**
- * Command lines of processes that may be a Delphi app without a heartbeat:
+ * Command lines of processes that may be a Vesra app without a heartbeat:
  * an installed build from before there was one, or a checkout's app.
  *
  * One `ps` call. Windows has no cheap equivalent, so there it is null, meaning
- * "cannot tell". DELPHI_PS_FIXTURE replaces the process list with a JSON array
+ * "cannot tell". VESRA_PS_FIXTURE replaces the process list with a JSON array
  * of command lines, which is how the tests prove both answers on a machine
- * that has, or has not, got Delphi open.
+ * that has, or has not, got Vesra open.
  */
-function delphiProcesses({ selfPid = process.pid } = {}) {
+function vesraProcesses({ selfPid = process.pid } = {}) {
   let lines;
-  if (process.env.DELPHI_PS_FIXTURE !== undefined) {
-    try { lines = JSON.parse(process.env.DELPHI_PS_FIXTURE).map((c, i) => `${900000 + i} ${c}`); } catch { lines = []; }
+  if (getEnv("PS_FIXTURE") !== undefined) {
+    try { lines = JSON.parse(getEnv("PS_FIXTURE")).map((c, i) => `${900000 + i} ${c}`); } catch { lines = []; }
   } else {
     if (process.platform === "win32") return null;
     try {
@@ -155,10 +157,10 @@ function delphiProcesses({ selfPid = process.pid } = {}) {
     const m = line.trim().match(/^(\d+)\s+(.*)$/);
     if (!m || Number(m[1]) === selfPid) continue;
     const command = m[2];
-    const app = /Delphi\.app\/Contents\/MacOS\/Delphi(\s|$)/.test(command) ||
+    const app = /Vesra\.app\/Contents\/MacOS\/Vesra(\s|$)/.test(command) ||
       /\/node_modules\/electron\/dist\/(Electron\.app\/Contents\/MacOS\/Electron|electron)(\s|$)/.test(command) ||
       // Linux: electron-builder names the packaged binary in lower case.
-      /^\S*\/delphi(\s|$)/.test(command);
+      /^\S*\/vesra(\s|$)/.test(command);
     // The same binaries run the MCP server, the CLI and the tests as Node, and
     // those name a script; an app is launched with no script, or with a folder.
     // Chromium helper processes carry --type= and are not the app.
@@ -172,18 +174,18 @@ function delphiProcesses({ selfPid = process.pid } = {}) {
  * said: true, false or "unknown".
  *
  * A fresh beat for this file from a live process is true. Without one, a
- * process that looks like a Delphi app makes it "unknown", because an app from
+ * process that looks like a Vesra app makes it "unknown", because an app from
  * before heartbeats, or one on another database, looks the same from here. Only
  * when there is no beat and no such process is it false, and on Windows, where
  * processes are not looked at, it is "unknown" rather than a guess.
  *
  * Returns { running, pid, version, last_seen, age_seconds, reason }.
  */
-function appState(resolved, { now = new Date(), isAlive = null, host = os.hostname(), processes = delphiProcesses } = {}) {
+function appState(resolved, { now = new Date(), isAlive = null, host = os.hostname(), processes = vesraProcesses } = {}) {
   const beat = readAlive(resolved);
   let age = null;
   let base = { pid: null, version: null, last_seen: null, age_seconds: null };
-  let why = "No Delphi app has checked in for this database since it last quit.";
+  let why = "No Vesra app has checked in for this database since it last quit.";
   if (beat && (!beat.db_path || path.resolve(beat.db_path) === path.resolve(resolved.dbPath))) {
     const at = Date.parse(beat.last_seen);
     age = Number.isFinite(at) ? Math.max(0, Math.round((now.getTime() - at) / 1000)) : null;
@@ -191,21 +193,21 @@ function appState(resolved, { now = new Date(), isAlive = null, host = os.hostna
     const dead = isAlive && beat.host === host && beat.pid && !isAlive(beat.pid);
     if (age !== null && age * 1000 <= STALE_MS && !dead) return { running: true, ...base, reason: null };
     why = dead
-      ? `The Delphi app that last checked in (pid ${beat.pid}) is no longer running.`
-      : `The Delphi app last checked in at ${beat.last_seen || "an unknown time"} and has not since.`;
+      ? `The Vesra app that last checked in (pid ${beat.pid}) is no longer running.`
+      : `The Vesra app last checked in at ${beat.last_seen || "an unknown time"} and has not since.`;
   }
   const seen = processes();
   if (seen === null) {
-    return { running: "unknown", ...base, reason: `${why} Whether an older Delphi app is open cannot be checked on this system.` };
+    return { running: "unknown", ...base, reason: `${why} Whether an older Vesra app is open cannot be checked on this system.` };
   }
   if (seen.length) {
     return { running: "unknown", ...base,
-      reason: `${why} But a Delphi app process is running (pid ${seen.map((p) => p.pid).join(", ")}); it may be a version from before heartbeats, or on another database.` };
+      reason: `${why} But a Vesra app process is running (pid ${seen.map((p) => p.pid).join(", ")}); it may be a version from before heartbeats, or on another database.` };
   }
-  return { running: false, ...base, reason: `${why} No Delphi app process is running.` };
+  return { running: false, ...base, reason: `${why} No Vesra app process is running.` };
 }
 
 module.exports = {
   BEAT_MS, STALE_MS, ensure, current, hasMeta,
-  aliveFile, writeAlive, readAlive, clearAlive, delphiProcesses, appState,
+  aliveFile, writeAlive, readAlive, clearAlive, vesraProcesses, appState,
 };

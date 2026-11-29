@@ -4,7 +4,7 @@
   "version": "1.0.0",
   "description": "The memory bank: remember, recall, verify and consolidate what agents learn.",
   "author": "ray-hughes",
-  "delphi": ">=1.8.0",
+  "vesra": ">=2.0.0",
   "main": "main.js",
   "builtin": true,
   "requires": [],

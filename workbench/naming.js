@@ -43,7 +43,7 @@ function slug(text, max = SLUG_MAX) {
 function defaultPrefix() {
   let name = "";
   try { name = os.userInfo().username || ""; } catch {}
-  return cleanPrefix(name) || "delphi";
+  return cleanPrefix(name) || "vesra";
 }
 
 /** A prefix as git will accept it, or "" when nothing usable is left. */
@@ -87,7 +87,7 @@ function folderName({ taskId, title }) {
  * Where a repo's Workbenches live. A sibling of the checkout, never inside it
  * (it would show up in git status and every editor's file tree) and never in
  * the data folder (Application Support has a space in it and editors hide it).
- * DELPHI_WORKBENCH_DIR moves them all, one folder per repo underneath.
+ * VESRA_WORKBENCH_DIR moves them all, one folder per repo underneath.
  */
 function rootFor({ repoTop, overrideDir }) {
   const name = path.basename(repoTop);

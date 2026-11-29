@@ -15,20 +15,21 @@
 // same Electron binary with ELECTRON_RUN_AS_NODE=1, because a test run as
 // `electron file.js` would otherwise start the app when it spawns itself.
 
+const { env: getEnv } = require("../env");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const { spawnSync } = require("child_process");
 
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), "delphi-runner-"));
-process.env.DELPHI_DATA_DIR = dir;
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), "vesra-runner-"));
+process.env.VESRA_DATA_DIR = dir;
 // An agent session carries the id of its own database, and every server this
 // starts would inherit it and refuse the temp one.
-delete process.env.DELPHI_DB_ID;
-process.env.DELPHI_DB = path.join(dir, "delphi.db");
-for (const real of [path.join(os.homedir(), "va", "delphi", "delphi.db"),
-                    path.join(os.homedir(), "Library", "Application Support", "Delphi", "delphi.db")]) {
-  if (path.resolve(process.env.DELPHI_DB) === real) { console.error("refusing to run against a real database"); process.exit(1); }
+delete process.env.VESRA_DB_ID;
+process.env.VESRA_DB = path.join(dir, "vesra.db");
+for (const real of [path.join(os.homedir(), "va", "vesra", "vesra.db"),
+                    path.join(os.homedir(), "Library", "Application Support", "Vesra", "vesra.db")]) {
+  if (path.resolve(getEnv("DB")) === real) { console.error("refusing to run against a real database"); process.exit(1); }
 }
 
 const db = require("../db");
@@ -66,7 +67,7 @@ function runRunner(args, extraEnv = {}) {
       // answer the same on every machine.
       HOME: home,
       USERPROFILE: home,
-      DELPHI_DB: process.env.DELPHI_DB,
+      VESRA_DB: getEnv("DB"),
       ...extraEnv,
     },
   });
@@ -83,7 +84,7 @@ check("splitCommand honours quotes", launch.splitCommand(`claude -p "two words" 
       ["claude", "-p", "two words", "and \\ this", ""]);
 check("an unbalanced quote", (() => { try { launch.splitCommand('a "b'); return null; } catch (e) { return e.message; } })(),
       'Unbalanced " in the agent command');
-check("a missing binary is null", launch.resolveBinary("delphi-no-such-binary-anywhere"), null);
+check("a missing binary is null", launch.resolveBinary("vesra-no-such-binary-anywhere"), null);
 check("no guard in an empty home", launch.guardStatus(cwd).installed, false);
 fs.mkdirSync(path.join(cwd, ".claude"));
 fs.writeFileSync(path.join(cwd, ".claude", "settings.json"), JSON.stringify({
@@ -108,7 +109,7 @@ db.handle().exec("PRAGMA wal_checkpoint(TRUNCATE)");
 const golden = fs.readFileSync(path.join(__dirname, "fixtures", "runner", "dry_run.txt"), "utf8");
 const agentPath = launch.resolveBinary("cat");
 
-for (const [route, env] of [["node:sqlite", {}], ["sqlite3 binary", { DELPHI_SQLITE_ROUTE: "binary" }]]) {
+for (const [route, env] of [["node:sqlite", {}], ["sqlite3 binary", { VESRA_SQLITE_ROUTE: "binary" }]]) {
   section(`dry run, ${route}`);
   const result = runRunner(["--dry-run", "--agent", "cat -n", "--cwd", cwd, "--project", "run-test"], env);
   check("exits cleanly", result.status, 0);
@@ -143,7 +144,7 @@ fs.writeFileSync(agent, [
 ].join("\n"));
 const agentCmd = `"${process.execPath}" "${agent}"`;
 
-for (const [route, env] of [["node:sqlite", {}], ["sqlite3 binary", { DELPHI_SQLITE_ROUTE: "binary" }]]) {
+for (const [route, env] of [["node:sqlite", {}], ["sqlite3 binary", { VESRA_SQLITE_ROUTE: "binary" }]]) {
   const task = db.createTask({ projectId: project.id, title: `real run on ${route}`, priority: "high" });
   // Alone in the queue, so --max 1 can only take this one.
   db.sqlP("UPDATE tasks SET queue = NULL");

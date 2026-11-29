@@ -12,7 +12,7 @@ const { SCHEMAS } = require("../memory/jobs");
 const { JOB_KINDS } = require("../memory/schema");
 const { parseToml } = require("../memory/config");
 
-const root = fs.mkdtempSync(path.join(os.tmpdir(), "delphi-si-"));
+const root = fs.mkdtempSync(path.join(os.tmpdir(), "vesra-si-"));
 let failures = 0;
 function check(what, got, want) {
   if (JSON.stringify(got) !== JSON.stringify(want)) {
@@ -31,7 +31,7 @@ let n = 0;
 function bank(clock) {
   const dir = path.join(root, `b${++n}`);
   fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(path.join(dir, "delphi.toml"), STANDARD);
+  fs.writeFileSync(path.join(dir, "vesra.toml"), STANDARD);
   return Object.assign(openMemoryBank(dir, { root, ...(clock ? { now: clock } : {}) }), { dir });
 }
 const active = (b) => b.store.db.prepare("SELECT * FROM memory_items WHERE status = 'active'").all();
@@ -238,7 +238,7 @@ const words = (s) => new Set(s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().
     for (let i = 0; i < 12; i++) good.push((await b.remember({ confidence: 0.9, content: `Recent note ${i} on the ${subjects[(i + 6) % 15]} component settings` })).id);
     for (const id of good) b.feedback({ item_id: id, signal: "used" });
     for (const id of stale) b.feedback({ item_id: id, signal: "wrong" });
-    const tomlPath = path.join(b.dir, "delphi.toml");
+    const tomlPath = path.join(b.dir, "vesra.toml");
     const tomlBefore = fs.readFileSync(tomlPath);
     const tuningPath = path.join(b.dir, "tuning.json");
     const dry = await b.consolidate({ dry_run: true });
@@ -251,11 +251,11 @@ const words = (s) => new Set(s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().
     check("recency and confidence moved up by at most one step", [w.recency > 0.1 && w.recency <= 0.15001, w.confidence > 0.1 && w.confidence <= 0.15001], [true, true]);
     check("and stay inside 0.5x to 2x of the defaults", [w.recency <= 0.2, w.confidence <= 0.2, w.semantic >= 0.275, w.keyword >= 0.075], [true, true, true, true]);
     check("the running bank uses them", b.config().weights.recency, w.recency);
-    check("delphi.toml is byte-identical after a tune", fs.readFileSync(tomlPath).equals(tomlBefore), true);
+    check("vesra.toml is byte-identical after a tune", fs.readFileSync(tomlPath).equals(tomlBefore), true);
     const back = await b.consolidate({ revert_tune: true });
     const restored = JSON.parse(fs.readFileSync(tuningPath, "utf8"));
     check("revert restores the previous weights", [back.tune.reverted, restored.weights.recency, "weights_previous" in restored, b.config().weights.recency], [true, 0.1, false, 0.1]);
-    check("delphi.toml is byte-identical after a revert", fs.readFileSync(tomlPath).equals(tomlBefore), true);
+    check("vesra.toml is byte-identical after a revert", fs.readFileSync(tomlPath).equals(tomlBefore), true);
     check("reverting twice is a clear no-op", (await b.consolidate({ revert_tune: true })).tune.reverted, false);
     b.close();
   }

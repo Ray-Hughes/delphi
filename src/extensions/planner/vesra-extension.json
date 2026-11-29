@@ -4,7 +4,7 @@
   "version": "1.0.0",
   "description": "The work queue agents pull from: claim, extend, complete and release tasks.",
   "author": "ray-hughes",
-  "delphi": ">=1.8.0",
+  "vesra": ">=2.0.0",
   "main": "main.js",
   "builtin": true,
   "requires": [],

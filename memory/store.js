@@ -1,6 +1,6 @@
 // The memory bank's storage: one bundle folder, one MemoryStore in front of it.
 //
-//   <bundle>/delphi.db   relational rows, provenance, the graph tables, FTS, vectors
+//   <bundle>/vesra.db   relational rows, provenance, the graph tables, FTS, vectors
 //   <bundle>/vectors/    reserved for an external vector engine; empty today
 //   <bundle>/blobs/      source files for non-text memories, named by SHA-256
 //
@@ -12,12 +12,15 @@
 // schema is a list of single statements (memory/schema.js) so that route can be
 // added without changing the tables, but the store itself does not run on it yet.
 
+const { env: getEnv } = require("../env");
 const crypto = require("crypto");
 const fs = require("fs");
 const path = require("path");
 const schema = require("./schema");
 
-const DB_FILE = "delphi.db";
+const DB_FILE = "vesra.db";
+/** The bundle's database: vesra.db, or the delphi.db a bundle from before 2.0 still has. */
+const dbFile = (dir) => require("../agent/locate").pick(dir, DB_FILE, "delphi.db"); // legacy: delphi, remove in 2.2
 const LEGACY_AGENT = "legacy";
 const LEGACY_MIGRATION_KEY = "legacy_import_v1";
 
@@ -134,7 +137,7 @@ const text = (v) => (v === undefined || v === null ? null : String(v));
 
 /** Where a bundle goes when nobody said: beside the tracker's database. */
 function defaultBundleDir(dataDir) {
-  if (process.env.DELPHI_MEMORY_DIR) return path.resolve(process.env.DELPHI_MEMORY_DIR);
+  if (getEnv("MEMORY_DIR")) return path.resolve(getEnv("MEMORY_DIR"));
   if (!dataDir) throw new Error("defaultBundleDir needs the data folder");
   return path.join(dataDir, "memory");
 }
@@ -152,7 +155,7 @@ function openMemoryStore(dir, options = {}) {
   fs.mkdirSync(blobsDir, { recursive: true });
   fs.mkdirSync(vectorsDir, { recursive: true });
 
-  const dbPath = path.join(root, DB_FILE);
+  const dbPath = dbFile(root);
   const db = new DatabaseSync(dbPath);
   // Per connection, not per file, so it has to be set on every open. Without it
   // the cascades in the schema silently do nothing.
@@ -359,5 +362,5 @@ function openMemoryStore(dir, options = {}) {
 
 module.exports = {
   openMemoryStore, defaultBundleDir, TableVectorIndex, ulid,
-  DB_FILE, LEGACY_AGENT, LEGACY_MIGRATION_KEY,
+  DB_FILE, dbFile, LEGACY_AGENT, LEGACY_MIGRATION_KEY,
 };

@@ -14,6 +14,7 @@
  * right aligned column wander off the edge on one line in ten.
  */
 
+const { env: getEnv } = require("../../env");
 const fs = require("fs");
 
 // Copied from the tokens in index.html, light from :root and dark from the
@@ -35,13 +36,13 @@ const PALETTE = {
 };
 
 /**
- * Which palette suits the terminal's ground. DELPHI_THEME says outright;
+ * Which palette suits the terminal's ground. VESRA_THEME says outright;
  * otherwise COLORFGBG, which rxvt, Konsole and iTerm2 set to "fg;bg" with bg 0
  * to 6 or 8 dark and 7 or 15 light. Dark when nothing says, because most
  * terminals are.
  */
 function detectTheme(env = process.env) {
-  const asked = String(env.DELPHI_THEME || "").toLowerCase();
+  const asked = String(getEnv("THEME", env) || "").toLowerCase();
   if (asked === "light" || asked === "dark") return asked;
   const fgbg = String(env.COLORFGBG || "").split(";");
   const bg = Number(fgbg[fgbg.length - 1]);
@@ -343,7 +344,7 @@ function guardTerminal(restore, { beforeExit = null, log = (t) => process.stderr
     // dump core and leave the terminal raw.
     SIGQUIT: () => end("SIGQUIT", 131),
   };
-  const onCrash = (error) => end("crash", 1, `delphi: ${error && error.stack ? error.stack : error}`);
+  const onCrash = (error) => end("crash", 1, `vesra: ${error && error.stack ? error.stack : error}`);
   for (const [sig, fn] of Object.entries(handlers)) process.on(sig, fn);
   process.on("uncaughtException", onCrash);
   process.on("unhandledRejection", onCrash);

@@ -12,10 +12,10 @@
 // real client can take:
 //
 //   - Electron as Node, which has node:sqlite (what harness tabs launch);
-//   - Electron as Node told to use the sqlite3 binary (DELPHI_SQLITE_ROUTE);
+//   - Electron as Node told to use the sqlite3 binary (VESRA_SQLITE_ROUTE);
 //   - a plain node, also on the binary, which is what an editor may launch.
 //
-// Which route actually ran is not taken on trust: DELPHI_SQLITE points the
+// Which route actually ran is not taken on trust: VESRA_SQLITE points the
 // server at a wrapper that logs every call, so the node:sqlite route must leave
 // the log empty and the binary route must not.
 //
@@ -23,6 +23,7 @@
 // rewritten by sql() itself, and last_insert_rowid() was always 0 on the binary
 // route. Both are checked through the real tools.
 
+const { env: getEnv } = require("../env");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
@@ -35,14 +36,14 @@ const SERVER = path.join(ROOT, "agent", "mcp_server.js");
 const FIXTURE = fs.readFileSync(path.join(__dirname, "fixtures", "pre_m0.sql"), "utf8");
 const ELECTRON = process.versions.electron ? process.execPath : require("electron");
 
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), "delphi-migrate-"));
-process.env.DELPHI_DATA_DIR = dir;
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), "vesra-migrate-"));
+process.env.VESRA_DATA_DIR = dir;
 // An agent session carries the id of its own database, and every server this
 // starts would inherit it and refuse the temp one.
-delete process.env.DELPHI_DB_ID;
-process.env.DELPHI_DB = path.join(dir, "unused.db");
-const REAL = [path.join(os.homedir(), "va", "delphi", "delphi.db"),
-              path.join(os.homedir(), "Library", "Application Support", "Delphi", "delphi.db")];
+delete process.env.VESRA_DB_ID;
+process.env.VESRA_DB = path.join(dir, "unused.db");
+const REAL = [path.join(os.homedir(), "va", "vesra", "vesra.db"),
+              path.join(os.homedir(), "Library", "Application Support", "Vesra", "vesra.db")];
 function guardPath(file) {
   if (REAL.includes(path.resolve(file))) { console.error(`refusing to touch ${file}`); process.exit(1); }
   return file;
@@ -103,12 +104,12 @@ const binaryCalls = () => (fs.existsSync(wrapperLog) ? fs.readFileSync(wrapperLo
 function serverEnv(file, extra = {}) {
   return {
     ELECTRON_RUN_AS_NODE: "1",
-    DELPHI_DB: guardPath(file),
-    DELPHI_SQLITE: wrapper,
-    DELPHI_SESSION: "1",
+    VESRA_DB: guardPath(file),
+    VESRA_SQLITE: wrapper,
+    VESRA_SESSION: "1",
     // Whatever the outer shell had must not leak a route into a config that
     // did not ask for one.
-    DELPHI_SQLITE_ROUTE: "",
+    VESRA_SQLITE_ROUTE: "",
     ...extra,
   };
 }
@@ -116,7 +117,7 @@ function serverEnv(file, extra = {}) {
 async function withServer(command, env, fn) {
   const stderr = [];
   const client = openServer({
-    server: SERVER, command, actor: "migrate-test", env, clientName: "delphi-migrate-test",
+    server: SERVER, command, actor: "migrate-test", env, clientName: "vesra-migrate-test",
     warn: (...parts) => stderr.push(parts.join(" ")),
   });
   try {
@@ -142,7 +143,7 @@ function rawExchange(command, env, lines) {
 const NASTY = "quotes ' and \" and :p1 then :p2 and :p3 :p10 and $& $` $' $$ $1 and `$ ` in backticks";
 
 async function exercise(label, command, extraEnv, expectBinary) {
-  const file = path.join(dir, label.replace(/[^a-z0-9]+/gi, "-"), "delphi.db");
+  const file = path.join(dir, label.replace(/[^a-z0-9]+/gi, "-"), "vesra.db");
   freshFixture(file);
   fs.rmSync(wrapperLog, { force: true });
   const env = serverEnv(file, extraEnv);
@@ -269,7 +270,7 @@ async function exercise(label, command, extraEnv, expectBinary) {
   return file;
 }
 
-// db.js in a child, because it reads DELPHI_DATA_DIR once at require time and
+// db.js in a child, because it reads VESRA_DATA_DIR once at require time and
 // needs node:sqlite, which only Electron is sure to have.
 function openWithApp(dataDir) {
   const script = `
@@ -280,28 +281,28 @@ function openWithApp(dataDir) {
   `;
   const result = spawnSync(ELECTRON, ["-e", script], {
     encoding: "utf8",
-    env: { ...process.env, ELECTRON_RUN_AS_NODE: "1", DELPHI_DATA_DIR: dataDir, DELPHI_DB: path.join(dataDir, "delphi.db") },
+    env: { ...process.env, ELECTRON_RUN_AS_NODE: "1", VESRA_DATA_DIR: dataDir, VESRA_DB: path.join(dataDir, "vesra.db") },
   });
   return { ok: result.status === 0 && result.stdout === "opened", stderr: result.stderr };
 }
 
 (async () => {
   const electronFile = await exercise("electron, node:sqlite", ELECTRON, {}, false);
-  await exercise("electron, sqlite3 binary", ELECTRON, { DELPHI_SQLITE_ROUTE: "binary" }, true);
+  await exercise("electron, sqlite3 binary", ELECTRON, { VESRA_SQLITE_ROUTE: "binary" }, true);
   const node = resolveBinary("node");
   if (node) {
-    await exercise("plain node, sqlite3 binary", node, { DELPHI_SQLITE_ROUTE: "binary" }, true);
+    await exercise("plain node, sqlite3 binary", node, { VESRA_SQLITE_ROUTE: "binary" }, true);
   } else {
     console.log("\n(no node on PATH: the plain node route was not run)");
   }
 
   section("the app opens the same fixture");
   const appDir = path.join(dir, "app");
-  freshFixture(path.join(appDir, "delphi.db"));
+  freshFixture(path.join(appDir, "vesra.db"));
   const opened = openWithApp(appDir);
   check("db.js opens a pre-M0 database", opened.ok, true);
   if (!opened.ok) console.error(opened.stderr);
-  const appFile = path.join(appDir, "delphi.db");
+  const appFile = path.join(appDir, "vesra.db");
   check("with every new comments column", NEW_COMMENT_COLUMNS.filter((c) => !columns(appFile, "comments").includes(c)), []);
   check("every new repos column", NEW_REPO_COLUMNS.filter((c) => !columns(appFile, "repos").includes(c)), []);
   check("the workbenches table", columns(appFile, "workbenches"), WORKBENCH_COLUMNS);
@@ -324,8 +325,8 @@ function openWithApp(dataDir) {
   check("the schema did not move", schemaOf(appFile), beforeServer);
 
   const serverFirst = path.join(dir, "server-first");
-  freshFixture(path.join(serverFirst, "delphi.db"));
-  await withServer(ELECTRON, serverEnv(path.join(serverFirst, "delphi.db")), async (client) => {
+  freshFixture(path.join(serverFirst, "vesra.db"));
+  await withServer(ELECTRON, serverEnv(path.join(serverFirst, "vesra.db")), async (client) => {
     await client.call("list_projects", {});
   });
   const second = openWithApp(serverFirst);
@@ -333,7 +334,7 @@ function openWithApp(dataDir) {
   if (!second.ok) console.error(second.stderr);
 
   section("a brand new file");
-  const empty = path.join(dir, "empty", "delphi.db");
+  const empty = path.join(dir, "empty", "vesra.db");
   fs.mkdirSync(path.dirname(empty), { recursive: true });
   await withServer(ELECTRON, serverEnv(empty), async (client, stderr) => {
     let error = null;
@@ -341,11 +342,11 @@ function openWithApp(dataDir) {
     check("the server says there is nothing there rather than crashing", /no such table/.test(String(error)), true);
     check("and did not complain about migrating", stderr.filter((l) => /could not migrate/.test(l)), []);
   });
-  check("no lone workbenches table is left in a file that is not Delphi's", q(empty, "SELECT name FROM sqlite_master"), []);
+  check("no lone workbenches table is left in a file that is not Vesra's", q(empty, "SELECT name FROM sqlite_master"), []);
 
   section("a statement that fails costs only itself");
   const schemaLater = require("../agent/schema_later");
-  const partial = path.join(dir, "partial", "delphi.db");
+  const partial = path.join(dir, "partial", "vesra.db");
   freshFixture(partial);
   const flaky = (statement) => {
     if (/ADD COLUMN promoted /.test(statement)) throw new Error("disk says no");
@@ -369,7 +370,7 @@ function openWithApp(dataDir) {
   // looks, then alters, and the one that loses gets "duplicate column name".
   // The column is there, so that is success, not a database that will not open.
   for (const [label, run] of [["apply", (fn) => schemaLater.apply(fn)], ["addLaterColumns", (fn) => schemaLater.addLaterColumns(fn)]]) {
-    const raced = path.join(dir, `raced-${label}`, "delphi.db");
+    const raced = path.join(dir, `raced-${label}`, "vesra.db");
     freshFixture(raced);
     let beaten = 0;
     const racing = (statement) => {
@@ -381,7 +382,7 @@ function openWithApp(dataDir) {
     check(`${label}: lost every race and still did not fail`, [beaten > 0, result.threw, result.errors || []], [true, undefined, []]);
     check(`${label}: and every column is there`, NEW_COMMENT_COLUMNS.filter((c) => !columns(raced, "comments").includes(c)), []);
   }
-  const broken = path.join(dir, "raced-broken", "delphi.db");
+  const broken = path.join(dir, "raced-broken", "vesra.db");
   freshFixture(broken);
   const refusing = (statement) => {
     if (/ALTER TABLE comments ADD COLUMN kind /.test(statement)) throw new Error("duplicate column name: kind");

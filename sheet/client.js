@@ -1,7 +1,7 @@
 /**
  * Speaks JSON-RPC 2.0 to agent/mcp_server.js over its stdio transport.
  *
- * Shared by the queue runner and the delphi command line, which both drive the
+ * Shared by the queue runner and the vesra command line, which both drive the
  * server rather than opening the database themselves: the claim, the audit rows
  * and the Sheet rules live in one place, and both work under a Node with no
  * node:sqlite, same as any other client. Lifted out of queue_runner.js with its
@@ -12,6 +12,7 @@
  * cannot be mixed up.
  */
 
+const { env: getEnv } = require("../env");
 const { spawn } = require("child_process");
 const path = require("path");
 const fs = require("fs");
@@ -23,8 +24,8 @@ function defaultServerPath() {
 /**
  * Starts the server and returns { start, call, request, close }.
  *
- * The child gets DELPHI_ACTOR, which is what History attributes every write to,
- * and DELPHI_CLIENT, which says which program is on the other end. env is laid
+ * The child gets VESRA_ACTOR, which is what History attributes every write to,
+ * and VESRA_CLIENT, which says which program is on the other end. env is laid
  * over the top of both, last.
  */
 function openServer({
@@ -35,7 +36,7 @@ function openServer({
   command = process.execPath,
   actor,
   env = {},
-  clientName = "delphi-cli",
+  clientName = "vesra-cli",
   verbose = false,
   log = () => {},
   warn = console.error,
@@ -52,14 +53,14 @@ function openServer({
   timeoutMs = 0,
 } = {}) {
   if (!fs.existsSync(server)) {
-    throw new Error(`No MCP server at ${server}. Pass --server or set DELPHI_MCP_SERVER.`);
+    throw new Error(`No MCP server at ${server}. Pass --server or set VESRA_MCP_SERVER.`);
   }
-  const childEnv = { ...process.env, DELPHI_CLIENT: clientName, ...env };
+  const childEnv = { ...process.env, VESRA_CLIENT: clientName, ...env };
   // Under Electron, process.execPath is the app. Without this the default
   // command opens a window instead of running the server, and only clients
   // that happened to inherit the variable worked.
   if (process.versions.electron && command === process.execPath) childEnv.ELECTRON_RUN_AS_NODE = "1";
-  if (actor !== undefined && actor !== null) childEnv.DELPHI_ACTOR = actor;
+  if (actor !== undefined && actor !== null) childEnv.VESRA_ACTOR = actor;
   const child = spawn(command, [server], {
     stdio: ["pipe", "pipe", "pipe"],
     env: childEnv,

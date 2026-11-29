@@ -3,6 +3,7 @@
 // The installer and library: checksum, compatibility, confirmation, update and
 // rollback, uninstall, VA mode. The registry is served from a local http server.
 
+const { env: getEnv } = require("../env");
 const fs = require("node:fs");
 const path = require("node:path");
 const t = require("./ext_helpers");
@@ -20,7 +21,7 @@ const man = (version, over = {}) => t.manifest({
   const v11 = t.pack(man("1.1.0"), { "main.js": MAIN });
   const v12 = t.pack(man("1.2.0", { permissions: ["tasks:read", "tasks:write"] }), { "main.js": MAIN });
   const broken = t.pack(man("1.3.0"), { "main.js": "throw new Error('does not start');" });
-  const future = t.pack(man("2.0.0", { delphi: ">=9.0.0" }), { "main.js": MAIN });
+  const future = t.pack(man("2.0.0", { vesra: ">=9.0.0" }), { "main.js": MAIN });
   const needy = t.pack(t.manifest({ id: "needy", name: "Needy", requires: ["nothing-like-this"], contributes: { views: [], commands: [], cli: [], settings: [], mcpTools: [] } }), { "main.js": MAIN });
 
   const entry = (releases, over = {}) => ({
@@ -36,7 +37,7 @@ const man = (version, over = {}) => t.manifest({
   const url = (n) => `${web.base}/${n}`;
 
   const box = t.sandbox();
-  box.env.DELPHI_LIBRARY_URL = url("registry.json");
+  box.env.VESRA_LIBRARY_URL = url("registry.json");
   const { host, installer } = t.newHost(box);
   host.setVaMode(true); // audits every install step from the start
   const yes = () => true;
@@ -57,18 +58,18 @@ const man = (version, over = {}) => t.manifest({
   t.check("no confirmation callback means no install", Boolean(err) && !installed());
 
   const result = await installer.install({ id: "lib" }, { confirm: yes });
-  t.check("a confirmed install lands in extensions/<id>/<version>", result.version === "1.0.0" && fs.existsSync(path.join(box.dirs.extensionsDir, "lib", "1.0.0", "delphi-extension.json")));
+  t.check("a confirmed install lands in extensions/<id>/<version>", result.version === "1.0.0" && fs.existsSync(path.join(box.dirs.extensionsDir, "lib", "1.0.0", "vesra-extension.json")));
   t.check("it is switched on and active", host.isEnabled("lib"));
   await host.reconcile();
   t.check("and its tool answers", (await host.callTool("lib_ver", {})) === "1.0.0");
 
   t.section("compatibility and requirements");
-  state.registry = { extensions: [entry({ "1.0.0": { asset: "v1.tgz", sha256: v1.sha256 }, "2.0.0": { asset: "future.tgz", sha256: future.sha256, delphi: ">=9.0.0" } }, { latest: "2.0.0" })] };
+  state.registry = { extensions: [entry({ "1.0.0": { asset: "v1.tgz", sha256: v1.sha256 }, "2.0.0": { asset: "future.tgz", sha256: future.sha256, vesra: ">=9.0.0" } }, { latest: "2.0.0" })] };
   err = await t.thrown(() => installer.prepare({ id: "lib" }));
-  t.check("a release for a newer Delphi is refused and names a version that works", Boolean(err) && err.code === "INCOMPATIBLE" && /1\.0\.0/.test(err.message), err && err.message);
-  const local = t.writePackage(box, "future.tgz", man("2.0.0", { delphi: ">=9.0.0" }), { "main.js": MAIN });
+  t.check("a release for a newer Vesra is refused and names a version that works", Boolean(err) && err.code === "INCOMPATIBLE" && /1\.0\.0/.test(err.message), err && err.message);
+  const local = t.writePackage(box, "future.tgz", man("2.0.0", { vesra: ">=9.0.0" }), { "main.js": MAIN });
   err = await t.thrown(() => installer.prepare({ file: local.file, sha256: local.sha256 }));
-  t.check("a local package's own delphi range is checked too", Boolean(err) && err.code === "INCOMPATIBLE");
+  t.check("a local package's own vesra range is checked too", Boolean(err) && err.code === "INCOMPATIBLE");
   const needyFile = t.writePackage(box, "needy.tgz", t.manifest({ id: "needy", name: "Needy", requires: ["nothing-like-this"], contributes: { views: [], commands: [], cli: [], settings: [], mcpTools: [] } }), { "main.js": MAIN });
   err = await t.thrown(() => installer.prepare({ file: needyFile.file }));
   t.check("a requirement that does not exist is refused", Boolean(err) && err.code === "MISSING_REQUIRES");

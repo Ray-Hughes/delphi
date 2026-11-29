@@ -11,7 +11,7 @@ Would spawn, in <CWD>:
   brief as the last argument, 1254 characters
 
 --- brief for task 1 ---
-You are an agent working one task from the Delphi queue, unattended.
+You are an agent working one task from the Vesra queue, unattended.
 
 # Task 1: first queued
 

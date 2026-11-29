@@ -8,11 +8,12 @@
 //
 // Everything stays on this machine either way. Nothing is sent anywhere.
 
+const { env: getEnv } = require("./env");
 const crypto = require("crypto");
 const http = require("http");
 
-const OLLAMA = process.env.DELPHI_OLLAMA || "http://127.0.0.1:11434";
-const MODEL = process.env.DELPHI_EMBED_MODEL || "nomic-embed-text";
+const OLLAMA = getEnv("OLLAMA") || "http://127.0.0.1:11434";
+const MODEL = getEnv("EMBED_MODEL") || "nomic-embed-text";
 const LEXICAL_DIMS = 384;
 
 // --- provider detection -----------------------------------------------------
@@ -165,7 +166,7 @@ async function embed(text) {
  * pays the timeout once rather than every time.
  */
 let queryDownUntil = 0;
-async function embedQuery(text, { timeoutMs = Number(process.env.DELPHI_EMBED_TIMEOUT_MS) || 1500 } = {}) {
+async function embedQuery(text, { timeoutMs = Number(getEnv("EMBED_TIMEOUT_MS")) || 1500 } = {}) {
   if (Date.now() < queryDownUntil) return null;
   try {
     const r = await post(`${OLLAMA}/api/embeddings`, { model: MODEL, prompt: String(text).slice(0, NEURAL_CHAR_LIMIT) }, timeoutMs);

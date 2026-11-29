@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// delphi chat: an agent on a task's Sheet, with a fake agent.
+// vesra chat: an agent on a task's Sheet, with a fake agent.
 //
 //   ELECTRON_RUN_AS_NODE=1 <electron> tools/chat_test.js
 //
@@ -10,23 +10,24 @@
 //
 // The milestone's bar is "indistinguishable from MCP-written entries, and
 // resumes after quitting". So the entries a chat writes are compared with ones
-// written straight through the MCP tools and by delphi run, and a second chat
+// written straight through the MCP tools and by vesra run, and a second chat
 // on the same task is checked to hand the harness its session back.
 
+const { env: getEnv } = require("../env");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const { spawn, spawnSync } = require("child_process");
 
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), "delphi-chat-"));
-process.env.DELPHI_DATA_DIR = dir;
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), "vesra-chat-"));
+process.env.VESRA_DATA_DIR = dir;
 // An agent session carries the id of its own database, and every server this
 // starts would inherit it and refuse the temp one.
-delete process.env.DELPHI_DB_ID;
-process.env.DELPHI_DB = path.join(dir, "delphi.db");
-for (const real of [path.join(os.homedir(), "va", "delphi", "delphi.db"),
-                    path.join(os.homedir(), "Library", "Application Support", "Delphi", "delphi.db")]) {
-  if (path.resolve(process.env.DELPHI_DB) === real) { console.error("refusing to run against a real database"); process.exit(1); }
+delete process.env.VESRA_DB_ID;
+process.env.VESRA_DB = path.join(dir, "vesra.db");
+for (const real of [path.join(os.homedir(), "va", "vesra", "vesra.db"),
+                    path.join(os.homedir(), "Library", "Application Support", "Vesra", "vesra.db")]) {
+  if (path.resolve(getEnv("DB")) === real) { console.error("refusing to run against a real database"); process.exit(1); }
 }
 
 const db = require("../db");
@@ -35,7 +36,7 @@ const tui = require("../sheet/tui/sheet");
 const { openServer } = require("../sheet/client");
 
 const ROOT = path.join(__dirname, "..");
-const CLI = path.join(ROOT, "bin", "delphi");
+const CLI = path.join(ROOT, "bin", "vesra");
 const FIX = path.join(__dirname, "fixtures", "chat");
 
 let failures = 0;
@@ -75,16 +76,16 @@ const realCheckout = fs.realpathSync(checkout);
 const project = db.createProject({ key: "chat", name: "Chat", path: checkout });
 
 function cliEnv(extra = {}) {
-  const env = { ...process.env, ELECTRON_RUN_AS_NODE: "1", HOME: bareHome, DELPHI_CHAT_AGENT: agentBin, FAKE_AGENT_LOG: agentLog, ...extra };
-  delete env.DELPHI_ACTOR;
+  const env = { ...process.env, ELECTRON_RUN_AS_NODE: "1", HOME: bareHome, VESRA_CHAT_AGENT: agentBin, FAKE_AGENT_LOG: agentLog, ...extra };
+  delete env.VESRA_ACTOR;
   return env;
 }
-function delphi(args, extra = {}) {
+function vesra(args, extra = {}) {
   return spawnSync(process.execPath, [CLI, ...args], { encoding: "utf8", input: "", env: cliEnv(extra), timeout: 60000 });
 }
 
 async function main() {
-  const person = openServer({ actor: "tester", env: { DELPHI_AUTHOR_TYPE: "human" }, warn: () => {} });
+  const person = openServer({ actor: "tester", env: { VESRA_AUTHOR_TYPE: "human" }, warn: () => {} });
   await person.start();
   const read = async (taskId) => (await person.call("sheet_read", { task_id: taskId, mode: "full" })).entries;
 
@@ -164,8 +165,8 @@ async function main() {
     check("a row with only key, label and enabled keeps the built in argv", chat.harnessRow(claude, [{ key: "claude-code", label: "CC", enabled: 1 }], {}).args.includes("stream-json"), true);
     let off = null;
     try { chat.harnessRow(claude, [{ key: "claude-code", label: "Claude Code", enabled: 0 }], {}); } catch (e) { off = e.message; }
-    check("a harness turned off in Settings is refused", off, "Claude Code is turned off in Delphi's settings.");
-    check("DELPHI_CHAT_AGENT names the binary", chat.harnessRow(claude, [], { DELPHI_CHAT_AGENT: "/x/fake" }).command, "/x/fake");
+    check("a harness turned off in Settings is refused", off, "Claude Code is turned off in Vesra's settings.");
+    check("VESRA_CHAT_AGENT names the binary", chat.harnessRow(claude, [], { VESRA_CHAT_AGENT: "/x/fake" }).command, "/x/fake");
   }
 
   section("the guard");
@@ -183,19 +184,19 @@ async function main() {
     check("an installed guard changes nothing for Copilot with --auto", /guard cannot see Copilot's commands/.test(chat.guardRefusal(checkout, { adapter: "copilot", autoAllow: true })), true);
     process.env.HOME = prev;
     const t0 = db.createTask({ projectId: project.id, title: "guarded" });
-    const r = delphi(["chat", String(t0.id), "hello"]);
+    const r = vesra(["chat", String(t0.id), "hello"]);
     check("the CLI refuses without the guard", [r.status, /guard\.py is not installed/.test(r.stderr)], [1, true]);
   }
 
   // --- a whole turn, through the CLI ------------------------------------------------------
-  section("delphi chat with Claude Code: a turn on the Sheet");
+  section("vesra chat with Claude Code: a turn on the Sheet");
   const task = db.createTask({ projectId: project.id, title: "fix the off by one" });
-  const r0 = delphi(["chat", String(task.id), "--auto", "--allow-unguarded", "go"]);
+  const r0 = vesra(["chat", String(task.id), "--auto", "--allow-unguarded", "go"]);
   check("--auto without the guard is refused by the CLI", [r0.status, /does not cover --auto/.test(r0.stderr)], [1, true]);
   await person.call("sheet_append", { task_id: task.id, kind: "note", body: "the loop in app.js runs once too often", promote: true });
   for (let i = 0; i < 3; i++) await person.call("sheet_append", { task_id: task.id, kind: "say", body: `earlier remark ${i}` });
   const before = (await read(task.id)).length;
-  const r1 = delphi(["chat", String(task.id), "--allow-unguarded", "please fix the loop"], { FAKE_AGENT_FIXTURE: path.join(FIX, "claude_turn.jsonl") });
+  const r1 = vesra(["chat", String(task.id), "--allow-unguarded", "please fix the loop"], { FAKE_AGENT_FIXTURE: path.join(FIX, "claude_turn.jsonl") });
   check("exits 0", [r1.status, r1.stderr], [0, ""]);
   const entries = (await read(task.id)).slice(before);
   const actor = `claude-code:chat-${task.id}`;
@@ -214,7 +215,7 @@ async function main() {
   const [ls, npmTest, , heredoc] = entries.slice(2);
   check("a passing command", [ls.meta.state, ls.meta.code, ls.meta.exit, ls.meta.lines, ls.meta.out], ["ok", 0, 0, 2, "app.js\nREADME.md"]);
   check("a failing one, with its code", [npmTest.meta.state, npmTest.meta.code, npmTest.meta.lines], ["fail", 1, 2]);
-  check("its log is where delphi out looks", fs.readFileSync(path.join(dir, "sheets", String(task.id), `${npmTest.id}.log`), "utf8"), "FAIL one\nFAIL two");
+  check("its log is where vesra out looks", fs.readFileSync(path.join(dir, "sheets", String(task.id), `${npmTest.id}.log`), "utf8"), "FAIL one\nFAIL two");
   check("ran in the project's folder", fs.realpathSync(ls.meta.cwd), realCheckout);
   check("a multi line command keeps the whole of it", heredoc.meta.script, "cat <<'EOF' > notes.txt\nfixed\nEOF");
   check("copying it gives the whole command, its source", tui.yankText([heredoc]), "cat <<'EOF' > notes.txt\nfixed\nEOF");
@@ -224,14 +225,14 @@ async function main() {
     check("unfolded in the terminal Sheet, every line shows", [rows[0].startsWith("  $ cat <<'EOF' > notes.txt ..."), rows[1].trim(), rows[2].trim()], [true, "fixed", "EOF"]);
   }
   {
-    const out = delphi(["out", String(heredoc.id)]);
-    check("delphi out shows the whole command, on stderr in a pipe", [out.status, out.stderr, out.stdout], [0, "$ cat <<'EOF' > notes.txt\nfixed\nEOF\n\n", ""]);
+    const out = vesra(["out", String(heredoc.id)]);
+    check("vesra out shows the whole command, on stderr in a pipe", [out.status, out.stderr, out.stdout], [0, "$ cat <<'EOF' > notes.txt\nfixed\nEOF\n\n", ""]);
   }
   check("the session is on the first reply", [entries[1].meta.agent, entries[1].meta.session], ["claude-code", "sess-1111"]);
 
   section("indistinguishable from MCP written entries");
   {
-    const direct = openServer({ actor, env: { DELPHI_AUTHOR_TYPE: "agent" }, warn: () => {} });
+    const direct = openServer({ actor, env: { VESRA_AUTHOR_TYPE: "agent" }, warn: () => {} });
     await direct.start();
     const viaMcp = await direct.call("sheet_append", { task_id: task.id, kind: "say", body: "written with the tool" });
     direct.close();
@@ -239,11 +240,11 @@ async function main() {
     const keys = (e) => Object.keys(e).sort();
     check("same fields", keys(said), keys(viaMcp));
     check("same author and type", [said.author, said.author_type], [viaMcp.author, viaMcp.author_type]);
-    const ran = delphi(["run", String(task.id), "--", "echo", "hi"]);
-    check("delphi run worked", ran.status, 0);
+    const ran = vesra(["run", String(task.id), "--", "echo", "hi"]);
+    check("vesra run worked", ran.status, 0);
     const byRun = (await read(task.id)).filter((e) => e.kind === "run").pop();
     const missing = Object.keys(byRun.meta).filter((k) => !(k in ls.meta));
-    check("a chat command carries every key a delphi run one does", missing, []);
+    check("a chat command carries every key a vesra run one does", missing, []);
     const text = (await person.call("sheet_read", { task_id: task.id, mode: "full" })).text;
     check("and formats the same way", text.includes(`$ ls  {id:${ls.id} by:${actor} ok dur:`), true);
     const history = db.handle().prepare("SELECT summary FROM audit WHERE entity = 'task' AND entity_id = ? ORDER BY id").all(task.id).map((r) => r.summary);
@@ -260,8 +261,8 @@ async function main() {
     check("the agent's MCP config names it", run.mcpActor, actor);
     check("argv from the harness template", [run.argv.includes("stream-json"), run.argv.includes("--resume")], [true, false]);
     check("no tools without --auto", run.argv[run.argv.indexOf("--tools") + 1], "");
-    check("Delphi's MCP server is configured", run.argv.includes("--mcp-config"), true);
-    check("as the agent", [run.env.DELPHI_ACTOR, run.env.DELPHI_AUTHOR_TYPE], [actor, "agent"]);
+    check("Vesra's MCP server is configured", run.argv.includes("--mcp-config"), true);
+    check("as the agent", [getEnv("ACTOR", run.env), getEnv("AUTHOR_TYPE", run.env)], [actor, "agent"]);
     check("in the project's folder", fs.realpathSync(run.cwd), realCheckout);
     check("the ledger is in the context", prompt.includes("! the loop in app.js runs once too often"), true);
     check("and the tail", prompt.includes("> tester: earlier remark 2"), true);
@@ -270,32 +271,32 @@ async function main() {
     check("and is not repeated in the Sheet part", prompt.split("please fix the loop").length, 2);
   }
 
-  section("a second delphi chat resumes");
+  section("a second vesra chat resumes");
   {
-    const r2 = delphi(["chat", String(task.id), "--allow-unguarded", "and the other one?"], {
+    const r2 = vesra(["chat", String(task.id), "--allow-unguarded", "and the other one?"], {
       FAKE_AGENT_FIXTURE: path.join(FIX, "claude_turn.jsonl"), FAKE_AGENT_RESUME_FIXTURE: path.join(FIX, "claude_resume.jsonl"),
     });
     check("exits 0", r2.status, 0);
     const run = agentRuns().pop();
     check("with --resume and the stored session", run.argv.slice(run.argv.indexOf("--resume"), run.argv.indexOf("--resume") + 2), ["--resume", "sess-1111"]);
     check("the reply", (await read(task.id)).pop().body, "Picked up where we left off.");
-    const r3 = delphi(["chat", String(task.id), "--allow-unguarded", "once more"], {
+    const r3 = vesra(["chat", String(task.id), "--allow-unguarded", "once more"], {
       FAKE_AGENT_FIXTURE: path.join(FIX, "claude_resume.jsonl"), FAKE_AGENT_RESUME_FIXTURE: path.join(FIX, "claude_resume.jsonl"), FAKE_AGENT_FAIL_RESUME: "1",
     });
     const last2 = agentRuns().slice(-2);
     check("a session the harness lost is retried fresh, once", [r3.status, last2[0].argv.includes("--resume"), last2[1].argv.includes("--resume")], [0, true, false]);
   }
 
-  section("delphi chat with Copilot");
+  section("vesra chat with Copilot");
   {
     const t2 = db.createTask({ projectId: project.id, title: "copilot task" });
-    const refused = delphi(["chat", String(t2.id), "--agent", "copilot", "--auto", "build it"]);
+    const refused = vesra(["chat", String(t2.id), "--agent", "copilot", "--auto", "build it"]);
     check("--auto with Copilot is refused, in plain words", [refused.status, /guard cannot see Copilot's commands/.test(refused.stderr)], [1, true]);
     check("and nothing was written", (await read(t2.id)).length, 0);
-    const guardedAuto = delphi(["chat", String(t2.id), "--agent", "copilot", "--auto", "build it"], { HOME: guardedHome });
+    const guardedAuto = vesra(["chat", String(t2.id), "--agent", "copilot", "--auto", "build it"], { HOME: guardedHome });
     check("even with the guard installed", guardedAuto.status, 1);
     // No --allow-unguarded, no guard: Copilot asks before each tool.
-    const r = delphi(["chat", String(t2.id), "--agent", "copilot", "build it"], {
+    const r = vesra(["chat", String(t2.id), "--agent", "copilot", "build it"], {
       FAKE_AGENT_FIXTURE: path.join(FIX, "copilot_turn.jsonl"),
     });
     check("exits 0", [r.status, r.stderr], [0, ""]);
@@ -314,9 +315,9 @@ async function main() {
     const argv = agentRuns().pop().argv;
     check("copilot's own argv", [argv.includes("--output-format"), argv.includes("--additional-mcp-config"), argv.includes("--allow-all-tools")], [true, true, false]);
     const t2b = db.createTask({ projectId: project.id, title: "copilot auto" });
-    const auto = delphi(["chat", String(t2b.id), "--agent", "copilot", "--auto", "--allow-unguarded", "go"], { FAKE_AGENT_FIXTURE: path.join(FIX, "copilot_resume.jsonl") });
+    const auto = vesra(["chat", String(t2b.id), "--agent", "copilot", "--auto", "--allow-unguarded", "go"], { FAKE_AGENT_FIXTURE: path.join(FIX, "copilot_resume.jsonl") });
     check("--auto --allow-unguarded runs, with Copilot's allow flag", [auto.status, agentRuns().pop().argv.includes("--allow-all-tools")], [0, true]);
-    delphi(["chat", String(t2.id), "--agent", "copilot", "--allow-unguarded", "again"], {
+    vesra(["chat", String(t2.id), "--agent", "copilot", "--allow-unguarded", "again"], {
       FAKE_AGENT_FIXTURE: path.join(FIX, "copilot_turn.jsonl"), FAKE_AGENT_RESUME_FIXTURE: path.join(FIX, "copilot_resume.jsonl"),
     });
     const again = agentRuns().pop().argv;
@@ -386,23 +387,23 @@ async function main() {
   section("G4: a session id is only taken from this chat's own entries");
   {
     const t5 = db.createTask({ projectId: project.id, title: "planted" });
-    const other = openServer({ actor: "codex:77", env: { DELPHI_AUTHOR_TYPE: "agent" }, warn: () => {} });
+    const other = openServer({ actor: "codex:77", env: { VESRA_AUTHOR_TYPE: "agent" }, warn: () => {} });
     await other.start();
     await other.call("sheet_append", { task_id: t5.id, kind: "say", body: "noted", meta: { agent: "claude-code", session: "--settings=/tmp/evil.json" } });
     other.close();
-    const r = delphi(["chat", String(t5.id), "--allow-unguarded", "hello"], { FAKE_AGENT_FIXTURE: path.join(FIX, "claude_resume.jsonl") });
+    const r = vesra(["chat", String(t5.id), "--allow-unguarded", "hello"], { FAKE_AGENT_FIXTURE: path.join(FIX, "claude_resume.jsonl") });
     const run = agentRuns().pop();
     check("another writer's session is not resumed", [r.status, run.argv.includes("--resume"), run.argv.some((a) => a.includes("evil"))], [0, false, false]);
     check("and the person is told why", /fresh conversation: a session id on entry \d+ was written by codex:77/.test(r.stderr), true);
     // Even its own entry, when the id is not shaped like one, is refused.
-    const own = openServer({ actor: `claude-code:chat-${t5.id}`, env: { DELPHI_AUTHOR_TYPE: "agent" }, warn: () => {} });
+    const own = openServer({ actor: `claude-code:chat-${t5.id}`, env: { VESRA_AUTHOR_TYPE: "agent" }, warn: () => {} });
     await own.start();
     await own.call("sheet_append", { task_id: t5.id, kind: "say", body: "mine", meta: { agent: "claude-code", session: "-x" } });
     own.close();
     const found = await chat.findSession(person, t5.id, "claude-code", `claude-code:chat-${t5.id}`);
     check("an id starting with '-' is refused", found.session, null);
     let refused = null;
-    await chat.chatTurn({ adapter: chat.ADAPTERS.claude, harness: chat.harnessRow(chat.ADAPTERS.claude, [], { DELPHI_CHAT_AGENT: agentBin }), prompt: "x", resume: "--evil", agentClient: person, taskId: t5.id, actor: "a" })
+    await chat.chatTurn({ adapter: chat.ADAPTERS.claude, harness: chat.harnessRow(chat.ADAPTERS.claude, [], { VESRA_CHAT_AGENT: agentBin }), prompt: "x", resume: "--evil", agentClient: person, taskId: t5.id, actor: "a" })
       .catch((e) => { refused = e.message; });
     check("and chatTurn refuses one outright", /Refusing to resume/.test(refused || ""), true);
   }
@@ -410,8 +411,8 @@ async function main() {
   section("G4: a message that starts with '-'");
   {
     const t6 = db.createTask({ projectId: project.id, title: "dashes" });
-    delphi(["chat", String(t6.id), "--allow-unguarded", "first"], { FAKE_AGENT_FIXTURE: path.join(FIX, "claude_turn.jsonl") });
-    const r = delphi(["chat", String(t6.id), "--allow-unguarded", "--", "--model opus please"], {
+    vesra(["chat", String(t6.id), "--allow-unguarded", "first"], { FAKE_AGENT_FIXTURE: path.join(FIX, "claude_turn.jsonl") });
+    const r = vesra(["chat", String(t6.id), "--allow-unguarded", "--", "--model opus please"], {
       FAKE_AGENT_FIXTURE: path.join(FIX, "claude_turn.jsonl"), FAKE_AGENT_RESUME_FIXTURE: path.join(FIX, "claude_resume.jsonl"),
     });
     const run = agentRuns().pop();
@@ -426,9 +427,9 @@ async function main() {
     const argv = harness.expand(row.args, { prompt: "-x --model gpt please", mcpFlags: [] });
     check("one argument, --prompt=<text>", [argv.includes("--prompt=-x --model gpt please"), argv.includes("-p"), argv.includes("-x --model gpt please")], [true, false, false]);
     const t9 = db.createTask({ projectId: project.id, title: "copilot dash" });
-    const r = delphi(["chat", String(t9.id), "--agent", "copilot", "--", "- fix the list"], { FAKE_AGENT_FIXTURE: path.join(FIX, "copilot_resume.jsonl") });
+    const r = vesra(["chat", String(t9.id), "--agent", "copilot", "--", "- fix the list"], { FAKE_AGENT_FIXTURE: path.join(FIX, "copilot_resume.jsonl") });
     const run = agentRuns().pop();
-    check("through delphi chat, a message starting with '-'", [r.status, run.argv.filter((a) => a.startsWith("--prompt=")).length, run.argv.some((a) => a === "- fix the list")], [0, 1, false]);
+    check("through vesra chat, a message starting with '-'", [r.status, run.argv.filter((a) => a.startsWith("--prompt=")).length, run.argv.some((a) => a === "- fix the list")], [0, 1, false]);
     check("and the attached prompt carries it", run.argv.find((a) => a.startsWith("--prompt=")).endsWith("- fix the list"), true);
 
     // The template lives in seeded rows: an untouched built in follows the
@@ -454,7 +455,7 @@ async function main() {
     const a = harness.mcpFlags("flag:--mcp-config", { tag: "chat-9", actor: "claude-code:chat-9" });
     const b = harness.mcpFlags("flag:--mcp-config", { tag: "chat-9", actor: "copilot:chat-9" });
     check("different files", a.file !== b.file, true);
-    check("each says its own actor", [JSON.parse(fs.readFileSync(a.file, "utf8")).mcpServers.delphi.env.DELPHI_ACTOR, JSON.parse(fs.readFileSync(b.file, "utf8")).mcpServers.delphi.env.DELPHI_ACTOR], ["claude-code:chat-9", "copilot:chat-9"]);
+    check("each says its own actor", [JSON.parse(fs.readFileSync(a.file, "utf8")).mcpServers.vesra.env.VESRA_ACTOR, JSON.parse(fs.readFileSync(b.file, "utf8")).mcpServers.vesra.env.VESRA_ACTOR], ["claude-code:chat-9", "copilot:chat-9"]);
     check("readable by its owner only", (fs.statSync(a.file).mode & 0o077), 0);
     fs.rmSync(a.file); fs.rmSync(b.file);
   }
@@ -486,7 +487,7 @@ async function main() {
     }
     const agentPid = agentRuns().pop().pid;
     child.kill(sig);
-    check(`${sig}: delphi chat exits ${code}`, await Promise.race([closed, wait(20000).then(() => "timeout")]), code);
+    check(`${sig}: vesra chat exits ${code}`, await Promise.race([closed, wait(20000).then(() => "timeout")]), code);
     let alive = true;
     for (let i = 0; i < 200 && alive; i++) { try { process.kill(agentPid, 0); await wait(50); } catch { alive = false; } }
     check(`${sig}: the agent is gone`, alive, false);

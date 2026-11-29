@@ -9,11 +9,12 @@
 // and a script in a temp folder is not Copilot as an installer put it. It
 // prints what the real one prints in --output-format json and writes down the
 // argv, environment and MCP file it was given, so what is checked is exactly
-// what Copilot would be handed: read only, its tools an allowlist, Delphi's
-// server wired in under its own name, and nothing of the caller's own Delphi
+// what Copilot would be handed: read only, its tools an allowlist, Vesra's
+// server wired in under its own name, and nothing of the caller's own Vesra
 // identity. The real copilot is never run. The directive checks read the tool
 // list and the results an agent sees, which is how the setting reaches it.
 
+const { env: getEnv } = require("../env");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
@@ -26,17 +27,17 @@ if (process.platform === "win32") {
   process.exit(0);
 }
 
-const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "delphi-second-opinion-")));
+const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "vesra-second-opinion-")));
 // The data folder apart from the project's, because a second opinion never
 // reads inside the data folder and a project under it would be refused.
 const dataDir = path.join(dir, "data");
 fs.mkdirSync(dataDir);
-process.env.DELPHI_DATA_DIR = dataDir;
-delete process.env.DELPHI_DB_ID;
-process.env.DELPHI_DB = path.join(dataDir, "delphi.db");
-for (const real of [path.join(os.homedir(), "va", "delphi", "delphi.db"),
-                    path.join(os.homedir(), "Library", "Application Support", "Delphi", "delphi.db")]) {
-  if (path.resolve(process.env.DELPHI_DB) === real) { console.error("refusing to run against a real database"); process.exit(1); }
+process.env.VESRA_DATA_DIR = dataDir;
+delete process.env.VESRA_DB_ID;
+process.env.VESRA_DB = path.join(dataDir, "vesra.db");
+for (const real of [path.join(os.homedir(), "va", "vesra", "vesra.db"),
+                    path.join(os.homedir(), "Library", "Application Support", "Vesra", "vesra.db")]) {
+  if (path.resolve(getEnv("DB")) === real) { console.error("refusing to run against a real database"); process.exit(1); }
 }
 
 const db = require("../db");
@@ -98,8 +99,8 @@ async function gone(pid, ms = 3000) {
 const bin = path.join(dir, "bin");
 fs.mkdirSync(bin);
 const logFile = path.join(dir, "copilot-log.json");
-const ENV_SEEN = ["DELPHI_CLIENT", "DELPHI_SESSION", "DELPHI_ACTOR", "DELPHI_AUTHOR_TYPE", "COPILOT_ALLOW_ALL", "COPILOT_MODEL",
-                  "COPILOT_HOME", "COPILOT_GITHUB_TOKEN", "GH_TOKEN", "GITHUB_TOKEN", "NPM_TOKEN", "SLACK_BOT_TOKEN", "DELPHI_DB"];
+const ENV_SEEN = ["VESRA_CLIENT", "VESRA_SESSION", "VESRA_ACTOR", "VESRA_AUTHOR_TYPE", "COPILOT_ALLOW_ALL", "COPILOT_MODEL",
+                  "COPILOT_HOME", "COPILOT_GITHUB_TOKEN", "GH_TOKEN", "GITHUB_TOKEN", "NPM_TOKEN", "SLACK_BOT_TOKEN", "VESRA_DB"];
 fs.writeFileSync(path.join(dir, "fake_copilot.js"), `
 const fs = require("fs");
 const argv = process.argv.slice(2);
@@ -120,7 +121,7 @@ if (mode === "ok") {
   out({ type: "assistant.message_delta", data: { deltaContent: "Let me look at that." } });
   out({ type: "assistant.message", data: { content: "Let me look at that.", outputTokens: 4 } });
   out({ type: "assistant.message_delta", data: { deltaContent: "One finding: " } });
-  out({ type: "tool.execution_start", data: { name: "delphi_readonly-search" } });
+  out({ type: "tool.execution_start", data: { name: "vesra_readonly-search" } });
   out({ type: "assistant.message_delta", data: { deltaContent: "a.js:3 divides by zero." } });
   out({ type: "assistant.message", data: { content: "One finding: a.js:3 divides by zero.", outputTokens: 9 } });
   out({ type: "result", sessionId: "s-1" });
@@ -172,11 +173,11 @@ fs.writeFileSync(path.join(npmGlobal, "copilot"), fakeScript, { mode: 0o755 });
 fs.writeFileSync(path.join(npmBin, "npm"), `#!/bin/sh\necho ${JSON.stringify(npmGlobal)}\n`, { mode: 0o755 });
 const INSTALLED_PATH = `${npmGlobal}${path.delimiter}${npmBin}${path.delimiter}${process.env.PATH || ""}`;
 
-// Copilot's own config, as a person has it: their own read-write delphi, the
+// Copilot's own config, as a person has it: their own read-write vesra, the
 // GitHub server, and a name no flag could carry.
 const copilotHome = path.join(dir, "copilot-home");
 fs.mkdirSync(copilotHome);
-fs.writeFileSync(path.join(copilotHome, "mcp-config.json"), JSON.stringify({ mcpServers: { "github-mcp-server": {}, delphi: {}, "bad name": {} } }));
+fs.writeFileSync(path.join(copilotHome, "mcp-config.json"), JSON.stringify({ mcpServers: { "github-mcp-server": {}, vesra: {}, "bad name": {} } }));
 
 // --- a project, a task and the files to review ----------------------------------
 
@@ -238,21 +239,21 @@ function await_(p) { pending.push(p); }
 section("the command line");
 {
   const mcpFlags = ["--additional-mcp-config", "@/tmp/x.json"];
-  const disable = ["delphi", "github-mcp-server"];
+  const disable = ["vesra", "github-mcp-server"];
   const built = secondOpinion.plan({ row: { ...originalRow }, prompt: "p", cwd: folder, dirs: [repo2], mcpFlags, disable });
   const argv = built.argv || [];
   const joined = argv.join(" ");
   check("it builds", built.error, undefined);
   check("no tool-granting flag", argv.some((a) => /^--allow-all|^--yolo|^--allow-url/.test(a)), false);
-  check("the row's own --allow-tool delphi is left out: that is the person's server here", joined.includes("--allow-tool delphi "), false);
+  check("the row's own --allow-tool vesra is left out: that is the person's server here", joined.includes("--allow-tool vesra "), false);
   check("the injected server is allowed by its own name", joined.includes(`--allow-tool ${secondOpinion.SERVER_NAME}`), true);
-  check("it is not called delphi", secondOpinion.SERVER_NAME, "delphi_readonly");
+  check("it is not called vesra", secondOpinion.SERVER_NAME, "vesra_readonly");
   const at = argv.indexOf("--available-tools");
   check("the tools are an allowlist: Copilot's read tools and the read-only server's",
-        argv.slice(at + 1, at + 1 + secondOpinion.AVAILABLE_TOOLS.length), ["view", "glob", ...secondOpinion.READ_ONLY_TOOLS.map((t) => `delphi_readonly-${t}`)]);
+        argv.slice(at + 1, at + 1 + secondOpinion.AVAILABLE_TOOLS.length), ["view", "glob", ...secondOpinion.READ_ONLY_TOOLS.map((t) => `vesra_readonly-${t}`)]);
   check("no writing tool on it", secondOpinion.AVAILABLE_TOOLS.some((t) => /write|add_|handoff_send|second_opinion|shell|bash|edit|create|web_fetch|^grep$|^rg$/.test(t)), false);
   check("built-in MCP servers are off", argv.includes("--disable-builtin-mcps"), true);
-  check("the person's own servers are off", ["delphi", "github-mcp-server"].every((n) => joined.includes(`--disable-mcp-server ${n}`)), true);
+  check("the person's own servers are off", ["vesra", "github-mcp-server"].every((n) => joined.includes(`--disable-mcp-server ${n}`)), true);
   check("write, shell and url are denied", ["write", "shell", "url"].every((t) => joined.includes(`--deny-tool ${t}`)), true);
   check("key files are denied by name", ["read(.env)", "read(*.pem)", "read(id_*)"].every((t) => joined.includes(`--deny-tool ${t}`)), true);
   check("the temp folder is not let in", argv.includes("--disallow-temp-dir"), true);
@@ -260,7 +261,7 @@ section("the command line");
 
   const ctx = { cwd: folder, dirs: [repo2], mcpFlags, disable };
   const added = secondOpinion.addedFlags(ctx);
-  check("what Delphi adds passes its own check", secondOpinion.checkAdded(added, ctx), null);
+  check("what Vesra adds passes its own check", secondOpinion.checkAdded(added, ctx), null);
   for (const [what, tampered] of [
     ["an extra --add-dir /", [...added, "--add-dir", "/"]],
     ["--allow-tool shell", [...added, "--allow-tool", "shell"]],
@@ -275,8 +276,8 @@ section("the command line");
   ]) {
     check(`the check refuses ${what}`, secondOpinion.checkAdded(tampered, ctx) !== null, true);
   }
-  check("a person's own server called delphi_readonly is refused, not merged",
-        /already has an MCP server called delphi_readonly/.test(secondOpinion.plan({ row: { ...originalRow }, prompt: "p", cwd: folder, dirs: [], mcpFlags, disable: ["delphi_readonly"] }).error || ""), true);
+  check("a person's own server called vesra_readonly is refused, not merged",
+        /already has an MCP server called vesra_readonly/.test(secondOpinion.plan({ row: { ...originalRow }, prompt: "p", cwd: folder, dirs: [], mcpFlags, disable: ["vesra_readonly"] }).error || ""), true);
 
   const withExtra = (extra) => secondOpinion.plan({
     row: { ...originalRow, args_json: JSON.stringify(JSON.parse(originalRow.args_json).concat(extra)) }, prompt: "p", cwd: folder, dirs: [], mcpFlags: [],
@@ -293,12 +294,12 @@ section("the command line");
 section("the environment");
 {
   const env = secondOpinion.childEnvFrom({
-    PATH: "/bin", HOME: "/h", DELPHI_CLIENT: "delphi-cli", DELPHI_SESSION: "4", DELPHI_ACTOR: "claude-code:1", DELPHI_AUTHOR_TYPE: "human", DELPHI_JOB: "2",
-    DELPHI_DB: "/d/delphi.db", COPILOT_ALLOW_ALL: "true", COPILOT_MODEL: "x", COPILOT_HOME: "/c", COPILOT_GH_HOST: "va.ghe.com",
+    PATH: "/bin", HOME: "/h", VESRA_CLIENT: "vesra-cli", VESRA_SESSION: "4", VESRA_ACTOR: "claude-code:1", VESRA_AUTHOR_TYPE: "human", VESRA_JOB: "2",
+    VESRA_DB: "/d/vesra.db", COPILOT_ALLOW_ALL: "true", COPILOT_MODEL: "x", COPILOT_HOME: "/c", COPILOT_GH_HOST: "va.ghe.com",
     COPILOT_GITHUB_TOKEN: "a", GH_TOKEN: "b", GITHUB_TOKEN: "c", NPM_TOKEN: "d", SLACK_BOT_TOKEN: "e", tokenish_thing: "f", GH_HOST: "va.ghe.com",
   });
   check("only what Copilot signs in with, and the rest of the caller's environment",
-        Object.keys(env).sort(), ["COPILOT_GH_HOST", "COPILOT_GITHUB_TOKEN", "COPILOT_HOME", "DELPHI_DB", "GH_HOST", "GH_TOKEN", "GITHUB_TOKEN", "HOME", "PATH"]);
+        Object.keys(env).sort(), ["COPILOT_GH_HOST", "COPILOT_GITHUB_TOKEN", "COPILOT_HOME", "VESRA_DB", "GH_HOST", "GH_TOKEN", "GITHUB_TOKEN", "HOME", "PATH"]);
 }
 
 section("where it may read");
@@ -322,7 +323,7 @@ section("where it may read");
   checkThrows("so is home itself", () => secondOpinion.resolveFiles([], os.homedir(), { roots: [os.homedir()] }), /too wide/);
   checkThrows("a folder holding the data folder", () => secondOpinion.resolveFiles([], dir, { roots: [dir], home: os.homedir(), dataDir }), /inside it, which a second opinion never reads/);
   checkThrows("the data folder itself", () => secondOpinion.resolveFiles([], dataDir, { roots: [dir], home: os.homedir(), dataDir }), /never reads/);
-  checkThrows("the database, when DELPHI_DB puts it in a project", () => secondOpinion.resolveFiles([], folder, { ...opts, dbPath: path.join(folder, "a.js") }), /inside it, which a second opinion never reads/);
+  checkThrows("the database, when VESRA_DB puts it in a project", () => secondOpinion.resolveFiles([], folder, { ...opts, dbPath: path.join(folder, "a.js") }), /inside it, which a second opinion never reads/);
   fs.mkdirSync(path.join(folder, ".config", "gh"), { recursive: true });
   fs.writeFileSync(path.join(folder, ".config", "gh", "hosts.yml"), "x");
   checkThrows(".config/gh", () => secondOpinion.resolveFiles([".config/gh/hosts.yml"], folder, opts), /inside \.config\/gh/);
@@ -372,7 +373,7 @@ section("what comes back");
 }
 
 async function route(name, env) {
-  const base = { DELPHI_AUTHOR_TYPE: "agent", PATH, COPILOT_HOME: copilotHome, ...env };
+  const base = { VESRA_AUTHOR_TYPE: "agent", PATH, COPILOT_HOME: copilotHome, ...env };
   const open = async (extra = {}) => {
     const client = openServer({ actor: "claude-code:7", env: { ...base, ...extra }, clientName: "test", warn: () => {} });
     await client.start();
@@ -384,7 +385,7 @@ async function route(name, env) {
   section(`${name}: mode off`);
   let client = await open({
     // What the caller's own environment may carry, none of which is the reviewer's.
-    DELPHI_SESSION: "5", COPILOT_ALLOW_ALL: "true", COPILOT_MODEL: "x", NPM_TOKEN: "npm", SLACK_BOT_TOKEN: "slack", GH_TOKEN: "gh",
+    VESRA_SESSION: "5", COPILOT_ALLOW_ALL: "true", COPILOT_MODEL: "x", NPM_TOKEN: "npm", SLACK_BOT_TOKEN: "slack", GH_TOKEN: "gh",
   });
   try {
     const init = await client.request("initialize", { protocolVersion: "2024-11-05", capabilities: {}, clientInfo: { name: "t", version: "1" } });
@@ -403,7 +404,7 @@ async function route(name, env) {
     });
     check("the answer is the last whole message, not the interim one", answer.answer, "One finding: a.js:3 divides by zero.");
     check("it says who answered", [answer.agent, answer.label], ["copilot", "GitHub Copilot"]);
-    check("the tools it used", answer.tools, ["delphi_readonly-search"]);
+    check("the tools it used", answer.tools, ["vesra_readonly-search"]);
     const log = readLog();
     const argv = log.argv;
     const joined = argv.join(" ");
@@ -417,20 +418,20 @@ async function route(name, env) {
     check("never --allow-all-tools", argv.includes("--allow-all-tools"), false);
     check("the tools are the allowlist", joined.includes(`--available-tools ${secondOpinion.AVAILABLE_TOOLS.join(" ")} --`), true);
     check("the person's own servers are switched off, the odd name left to the allowlist",
-          [joined.includes("--disable-mcp-server delphi "), joined.includes("--disable-mcp-server github-mcp-server"), joined.includes("bad name")], [true, true, false]);
+          [joined.includes("--disable-mcp-server vesra "), joined.includes("--disable-mcp-server github-mcp-server"), joined.includes("bad name")], [true, true, false]);
     check("built-in servers are off", argv.includes("--disable-builtin-mcps"), true);
-    check("Delphi's server was wired in under its own name, all its tools",
-          log.mcp && log.mcp.exists && [Object.keys(log.mcp.body.mcpServers), log.mcp.body.mcpServers.delphi_readonly.tools], [["delphi_readonly"], ["*"]]);
-    const served = log.mcp.body.mcpServers.delphi_readonly.env;
-    check("under its own name in History", served.DELPHI_ACTOR, "copilot:second-opinion");
-    check("typed as an agent", served.DELPHI_AUTHOR_TYPE, "agent");
-    check("against this database", served.DELPHI_DB, process.env.DELPHI_DB);
-    check("started read only", served.DELPHI_READ_ONLY, "1");
+    check("Vesra's server was wired in under its own name, all its tools",
+          log.mcp && log.mcp.exists && [Object.keys(log.mcp.body.mcpServers), log.mcp.body.mcpServers.vesra_readonly.tools], [["vesra_readonly"], ["*"]]);
+    const served = log.mcp.body.mcpServers.vesra_readonly.env;
+    check("under its own name in History", getEnv("ACTOR", served), "copilot:second-opinion");
+    check("typed as an agent", getEnv("AUTHOR_TYPE", served), "agent");
+    check("against this database", getEnv("DB", served), getEnv("DB"));
+    check("started read only", getEnv("READ_ONLY", served), "1");
     check("the MCP file is gone afterwards", fs.existsSync(log.mcp.file), false);
     // Whatever sign-in tokens the machine running the test has are kept too.
     const signIn = ["COPILOT_GITHUB_TOKEN", "GITHUB_TOKEN"].filter((k) => process.env[k] !== undefined);
     check("none of the caller's identity, Copilot's switches or other tokens reach it",
-          Object.keys(log.env).sort(), ["COPILOT_HOME", "DELPHI_DB", "GH_TOKEN", ...signIn].sort());
+          Object.keys(log.env).sort(), ["COPILOT_HOME", "VESRA_DB", "GH_TOKEN", ...signIn].sort());
     const kept = db.handle().prepare("SELECT body, author FROM comments WHERE id = ?").get(answer.comment_id);
     check("the answer is kept on the task", kept && kept.body.startsWith("**Second opinion from GitHub Copilot** (asked: Is there a bug in this change?)"), true);
     check("written as the caller", kept && kept.author, "claude-code:7");
@@ -489,7 +490,7 @@ async function route(name, env) {
       check("a task with a Workbench runs in it", fs.realpathSync(readLog().cwd), bench);
     } finally { client.close(); db.handle().prepare("DELETE FROM workbenches").run(); }
   }
-  client = await open({ FAKE_COPILOT: "plain", DELPHI_PROJECT: "second" });
+  client = await open({ FAKE_COPILOT: "plain", VESRA_PROJECT: "second" });
   try {
     await client.call("second_opinion", { request: "r" });
     check("a session scoped by project key runs in that project", fs.realpathSync(readLog().cwd), folder);
@@ -552,7 +553,7 @@ async function route(name, env) {
   for (const signal of ["SIGTERM", "SIGINT", "SIGHUP"]) {
     fs.rmSync(logFile, { force: true });
     const server = spawn(process.execPath, [path.join(__dirname, "..", "agent", "mcp_server.js")], {
-      env: { ...process.env, ...base, FAKE_COPILOT: "hang", ELECTRON_RUN_AS_NODE: "1", DELPHI_ACTOR: "claude-code:7" },
+      env: { ...process.env, ...base, FAKE_COPILOT: "hang", ELECTRON_RUN_AS_NODE: "1", VESRA_ACTOR: "claude-code:7" },
       stdio: ["pipe", "pipe", "ignore"],
     });
     const write = (m) => server.stdin.write(JSON.stringify(m) + "\n");
@@ -575,7 +576,7 @@ async function route(name, env) {
   h.prepare("UPDATE harnesses SET enabled = 0 WHERE key = 'copilot'").run();
   client = await open();
   try {
-    await rejects("turned off in Settings", client.call("second_opinion", { request: "r", cwd: folder }), /turned off in Delphi's Settings/);
+    await rejects("turned off in Settings", client.call("second_opinion", { request: "r", cwd: folder }), /turned off in Vesra's Settings/);
     h.prepare("UPDATE harnesses SET enabled = 1, args_json = ? WHERE key = 'copilot'")
       .run(JSON.stringify(JSON.parse(originalRow.args_json).concat(["--allow-all-tools"])));
     await rejects("a row that grants tools", client.call("second_opinion", { request: "r", cwd: folder }), /may not: it has to stay read only/);
@@ -604,7 +605,7 @@ async function route(name, env) {
 
   section(`${name}: the reviewer's own server`);
   setSettings({ secondOpinionMode: true, scratchpadMode: true });
-  client = await open({ DELPHI_READ_ONLY: "1" });
+  client = await open({ VESRA_READ_ONLY: "1" });
   try {
     const init = await client.request("initialize", { protocolVersion: "2024-11-05", capabilities: {}, clientInfo: { name: "t", version: "1" } });
     check("no directives, whatever the modes", init.instructions, undefined);
@@ -677,7 +678,7 @@ async function route(name, env) {
 async function main() {
   await Promise.all(pending);
   await route("node:sqlite", {});
-  await route("sqlite3 binary", { DELPHI_SQLITE_ROUTE: "binary" });
+  await route("sqlite3 binary", { VESRA_SQLITE_ROUTE: "binary" });
   console.log(`\n${checks - failures}/${checks} checks passed`);
   db.close && db.close();
   fs.rmSync(dir, { recursive: true, force: true });

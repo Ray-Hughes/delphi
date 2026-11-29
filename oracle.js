@@ -73,7 +73,7 @@ const GENERIC_ACRONYMS = new Set((
 
 // Who changes rows without being anyone: sources and generic roles.
 const NOT_PEOPLE = new Set(["app", "self", "pad", "session", "jira", "system", "systems", "agent", "tool", "human",
-  "user", "measure", "import", "importer", "delphi", "unknown", "anonymous", "admin", "root"]);
+  "user", "measure", "import", "importer", "vesra", "delphi" /* legacy: delphi, remove in 2.2 */, "unknown", "anonymous", "admin", "root"]);
 
 // How much the learned layer may add. Generous for a personal store, and a hard
 // ceiling so a store full of pasted logs cannot make the rebuild quadratic.
@@ -326,7 +326,7 @@ function* learnSteps({ projects = [], repos = [], people = [], texts = [] } = {}
 
   for (const p of projects) {
     if (!p || !p.name) continue;
-    // "Delphi: the task system" and "Delphi: the agent queue" are both Delphi.
+    // "Vesra: the task system" and "Vesra: the agent queue" are both Vesra.
     const head = String(p.name).split(/[:(]|\s-\s/)[0].trim() || String(p.name).trim();
     const e = entity("project", head);
     const key = String(p.key || "");

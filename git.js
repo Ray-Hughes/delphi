@@ -21,6 +21,7 @@
 // the projects someone points this app at will be a plain directory, so status()
 // answers `repo: false` and no caller needs a try/catch to show a footer.
 
+const { env: getEnv } = require("./env");
 const { spawn, execFileSync } = require("child_process");
 const fs = require("fs");
 
@@ -68,7 +69,7 @@ function findGit() {
   if (gitPathCache !== undefined) return gitPathCache;
 
   const candidates = [
-    process.env.DELPHI_GIT,        // an escape hatch for a git somewhere unusual
+    getEnv("GIT"),        // an escape hatch for a git somewhere unusual
     "/opt/homebrew/bin/git",       // Homebrew on Apple silicon
     "/usr/local/bin/git",          // Homebrew on Intel, and the official installer
     "/usr/bin/git",                // Apple's shim, which may or may not be real git

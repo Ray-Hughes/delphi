@@ -35,7 +35,7 @@ function chunk(text, max = MAX_CHUNK) {
 /**
  * An embedder is { name, dims, embed(texts: string[]) -> Promise<Float32Array[]> }.
  * The default is none: no vectors, keyword search only, nothing loaded and nothing
- * sent anywhere. A provider is only ever used because delphi.toml names it or the
+ * sent anywhere. A provider is only ever used because vesra.toml names it or the
  * caller passes one in; this module makes no network call of its own.
  *
  * `lexical` is the one built-in. It is a hashed bag of words, so it matches
@@ -64,7 +64,7 @@ const lexicalEmbedder = {
   async embed(texts) { return texts.map(lexicalVector); },
 };
 
-/** The embedder delphi.toml names, or null for none. */
+/** The embedder vesra.toml names, or null for none. */
 function embedderFor(cfg) {
   const provider = cfg.embedding.provider;
   if (provider === "lexical") return lexicalEmbedder;

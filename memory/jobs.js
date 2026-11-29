@@ -1,5 +1,5 @@
 // The curation job kinds: what each one asks for, the exact shape its answer must
-// take, and what Delphi does with a valid answer.
+// take, and what Vesra does with a valid answer.
 //
 // Every kind has a strict schema (unknown keys are refused, so a loose answer is
 // rejected with the name of the field, not stored). An answer is checked twice:
@@ -264,7 +264,7 @@ function makeJobs({ store, now = Date.now, actor, life, hooks = {} }) {
     consolidate: {
       check(job) {
         const last = store.metaGet("consolidate_last_run");
-        if (!last || last < job.created_at) throw new JobError("run memory_consolidate (delphi mem consolidate) first, then submit {\"ran\": true}");
+        if (!last || last < job.created_at) throw new JobError("run memory_consolidate (vesra mem consolidate) first, then submit {\"ran\": true}");
       },
       apply: () => ({ applied: 1 }),
     },

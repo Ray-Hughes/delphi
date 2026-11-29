@@ -1,4 +1,4 @@
-# Delphi
+# Vesra
 #
 # Two processes make up a running system: the app itself, and Ollama serving the
 # local embedding model. `make start` brings up both; `make stop` takes both
@@ -12,8 +12,8 @@ SHELL := /bin/bash
 
 APP_DIR   := $(shell cd "$(dir $(lastword $(MAKEFILE_LIST)))" && pwd)
 APP_MATCH := $(APP_DIR)/node_modules/electron/dist/Electron.app/Contents/MacOS/Electron
-APP_LOG   := /tmp/delphi.log
-OLLAMA_LOG:= /tmp/delphi-ollama.log
+APP_LOG   := /tmp/vesra.log
+OLLAMA_LOG:= /tmp/vesra-ollama.log
 OLLAMA_URL:= http://127.0.0.1:11434
 MODEL     := nomic-embed-text
 
@@ -24,14 +24,14 @@ PRUNE_DAYS:= 30
 NODE := $(shell command -v node 2>/dev/null || echo /usr/local/bin/node)
 
 # Where the database and the Sheet run logs live, asked of agent/locate.js, the
-# same rule the app, the MCP server and the delphi command use. These used to
+# same rule the app, the MCP server and the vesra command use. These used to
 # assume the checkout, which made backup and doctor report on a database the app
-# was no longer using. DELPHI_DATA_DIR and DELPHI_DB still override, as they do
+# was no longer using. VESRA_DATA_DIR and VESRA_DB still override, as they do
 # everywhere. Recursive (=) so a target that does not need them does not ask.
 LOCATE    = $(shell "$(NODE)" -e 'process.stdout.write(require(process.argv[1]).resolve().$(1))' "$(APP_DIR)/agent/locate.js")
 DB_PATH   = $(call LOCATE,dbPath)
 DATA_DIR  = $(call LOCATE,dataDir)
-DEV_DATA  := $(HOME)/.delphi-dev
+DEV_DATA  := $(HOME)/.vesra-dev
 
 green := \033[32m
 dim   := \033[2m
@@ -44,7 +44,7 @@ off   := \033[0m
 
 help: ## Show this help
 	@echo ""
-	@echo -e "$(bold)Delphi$(off)"
+	@echo -e "$(bold)Vesra$(off)"
 	@echo ""
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
 	  | awk 'BEGIN {FS = ":.*?## "}; {printf "  $(green)%-14s$(off) %s\n", $$1, $$2}'
@@ -56,10 +56,10 @@ help: ## Show this help
 # --- everything -------------------------------------------------------------
 
 start: model app ## Start everything: the local model, then the app
-	@echo -e "$(green)Delphi is up.$(off) Press your shortcut, or find it in the dock."
+	@echo -e "$(green)Vesra is up.$(off) Press your shortcut, or find it in the dock."
 
 stop: app-stop model-stop ## Stop everything
-	@echo -e "$(green)Delphi is down.$(off)"
+	@echo -e "$(green)Vesra is down.$(off)"
 
 restart: stop ## Restart everything
 	@sleep 1
@@ -112,9 +112,9 @@ app-restart: app-stop app ## Restart just the app
 # The checkout's app on a database of its own. Plain `npm start` now opens the
 # same database as the installed app, and while that one is running a second
 # launch only brings it forward; this is how to try a change without either.
-dev: ## Start the checkout's app on a separate dev database in ~/.delphi-dev
+dev: ## Start the checkout's app on a separate dev database in ~/.vesra-dev
 	@mkdir -p "$(DEV_DATA)"
-	@cd "$(APP_DIR)" && DELPHI_DATA_DIR="$(DEV_DATA)" npm start
+	@cd "$(APP_DIR)" && VESRA_DATA_DIR="$(DEV_DATA)" npm start
 
 # --- the model ---------------------------------------------------------------
 
@@ -193,19 +193,19 @@ test: ## Run every test, as CI does
 # /usr/local/bin when it is writable, because a stock macOS shell has it on PATH
 # and ~/.local/bin is not. A symlink rather than a copy, so a git pull updates the
 # command with no reinstall. An existing file that is not a symlink is left
-# alone: that is somebody else's delphi.
-cli: ## Put the delphi command on your PATH
-	@src="$(APP_DIR)/bin/delphi"; \
-	if [ ! -f "$$src" ]; then echo "  bin/delphi does not exist yet in this checkout"; exit 1; fi; \
+# alone: that is somebody else's vesra.
+cli: ## Put the vesra command on your PATH
+	@src="$(APP_DIR)/bin/vesra"; \
+	if [ ! -f "$$src" ]; then echo "  bin/vesra does not exist yet in this checkout"; exit 1; fi; \
 	chmod +x "$$src"; \
 	if [[ ":$$PATH:" == *":$$HOME/.local/bin:"* ]]; then dir="$$HOME/.local/bin"; \
 	elif [ -w /usr/local/bin ]; then dir=/usr/local/bin; \
 	else dir="$$HOME/.local/bin"; fi; \
 	mkdir -p "$$dir"; \
-	if [ -e "$$dir/delphi" ] && [ ! -L "$$dir/delphi" ]; then \
-	  echo "  $$dir/delphi exists and is not a link this made. Left alone."; exit 1; fi; \
-	ln -sfn "$$src" "$$dir/delphi"; \
-	echo -e "  linked $(green)$$dir/delphi$(off) -> $$src"; \
+	if [ -e "$$dir/vesra" ] && [ ! -L "$$dir/vesra" ]; then \
+	  echo "  $$dir/vesra exists and is not a link this made. Left alone."; exit 1; fi; \
+	ln -sfn "$$src" "$$dir/vesra"; \
+	echo -e "  linked $(green)$$dir/vesra$(off) -> $$src"; \
 	if [[ ":$$PATH:" != *":$$dir:"* ]]; then \
 	  echo -e "  $(dim)$$dir is not on your PATH. Add this to your shell profile:$(off)"; \
 	  echo "    export PATH=\"$$dir:\$$PATH\""; fi
@@ -237,11 +237,11 @@ prune-logs: ## Delete Sheet run logs for tasks done over 30 days ago, or deleted
 	else echo "  pruned the logs of $$n tasks from $$logs"; fi
 
 # sqlite3's .backup rather than cp. The database runs in WAL mode, so recent
-# rows can still be in delphi.db-wal, and a copy of the main file alone is
+# rows can still be in vesra.db-wal, and a copy of the main file alone is
 # missing them. .backup reads through the log and is safe while the app runs.
 backup: ## Copy the database somewhere safe
 	@mkdir -p "$(HOME)/backups"
-	@db="$(DB_PATH)"; dest="$(HOME)/backups/delphi-$$(date +%F-%H%M).db"; \
+	@db="$(DB_PATH)"; dest="$(HOME)/backups/vesra-$$(date +%F-%H%M).db"; \
 	if [ ! -f "$$db" ]; then echo "  no database at $$db"; exit 1; fi; \
 	sqlite3 -readonly "$$db" ".backup '$$dest'" && echo "  saved $$db to $$dest"
 
@@ -252,13 +252,13 @@ doctor: ## Check everything is wired up correctly
 	@printf "  %-26s" "ollama"; command -v ollama >/dev/null && ollama --version 2>/dev/null | head -1 || echo "not installed (optional)"
 	@printf "  %-26s" "database"; db="$(DB_PATH)"; [ -f "$$db" ] && echo "$$(du -h "$$db" | cut -f1) at $$db" || echo "MISSING at $$db"
 	@echo ""
-	@"$(NODE)" "$(APP_DIR)/bin/delphi" doctor || true
+	@"$(NODE)" "$(APP_DIR)/bin/vesra" doctor || true
 	@echo ""
 
 mcp: ## Connect the Oracle to Claude Code and Copilot
 	@bash "$(APP_DIR)/install/mcp.sh"
 
-desktop: ## Put a Delphi icon on the Desktop
+desktop: ## Put a Vesra icon on the Desktop
 	@bash "$(APP_DIR)/install/desktop.sh"
 
 setup: install mcp desktop ## First run: dependencies, agents and Desktop icon

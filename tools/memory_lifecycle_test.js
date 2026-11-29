@@ -11,7 +11,7 @@ const { execFileSync } = require("child_process");
 const { openMemoryBank } = require("../memory/bank");
 const { redact } = require("../memory/redact");
 
-const root = fs.mkdtempSync(path.join(os.tmpdir(), "delphi-life-"));
+const root = fs.mkdtempSync(path.join(os.tmpdir(), "vesra-life-"));
 let failures = 0;
 function check(what, got, want) {
   if (JSON.stringify(got) !== JSON.stringify(want)) {
@@ -29,7 +29,7 @@ let n = 0;
 function bank(options) {
   const dir = path.join(root, `b${++n}`);
   fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(path.join(dir, "delphi.toml"), STANDARD);
+  fs.writeFileSync(path.join(dir, "vesra.toml"), STANDARD);
   return Object.assign(openMemoryBank(dir, { root, ...options }), { dir });
 }
 const git = (cwd, ...args) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...args], { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });

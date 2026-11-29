@@ -1,5 +1,5 @@
 // Consolidation: the housekeeping a memory bank needs so it does not rot, done
-// with no model. Run by `delphi mem consolidate`, or by an agent when
+// with no model. Run by `vesra mem consolidate`, or by an agent when
 // memory_context reports a consolidate job.
 //
 //   1. fold exact duplicates (same words, same type, same project)

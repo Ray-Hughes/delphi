@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// A database a newer Delphi wrote, with a status this version does not know.
+// A database a newer Vesra wrote, with a status this version does not know.
 //
 //   ELECTRON_RUN_AS_NODE=1 <electron> tools/review_tolerance_test.js
 //
@@ -13,17 +13,18 @@
 // The fixture writes `review` with CHECK constraints ignored on that one
 // connection, which is the nearest this schema can come to the rebuilt one.
 
+const { env: getEnv } = require("../env");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
 
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), "delphi-review-tolerance-"));
-process.env.DELPHI_DATA_DIR = dir;
-delete process.env.DELPHI_DB_ID;
-process.env.DELPHI_DB = path.join(dir, "delphi.db");
-for (const real of [path.join(os.homedir(), "va", "delphi", "delphi.db"),
-                    path.join(os.homedir(), "Library", "Application Support", "Delphi", "delphi.db")]) {
-  if (path.resolve(process.env.DELPHI_DB) === real) { console.error("refusing to run against a real database"); process.exit(1); }
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), "vesra-review-tolerance-"));
+process.env.VESRA_DATA_DIR = dir;
+delete process.env.VESRA_DB_ID;
+process.env.VESRA_DB = path.join(dir, "vesra.db");
+for (const real of [path.join(os.homedir(), "va", "vesra", "vesra.db"),
+                    path.join(os.homedir(), "Library", "Application Support", "Vesra", "vesra.db")]) {
+  if (path.resolve(getEnv("DB")) === real) { console.error("refusing to run against a real database"); process.exit(1); }
 }
 
 const db = require("../db");
@@ -93,7 +94,7 @@ async function route(name, routeEnv) {
 
   section(`${name}: the server`);
   const { p, ids, order } = fixture(`rv-mcp-${tag}`);
-  const agent = openServer({ actor: `claude-code:${tag}`, env: { DELPHI_AUTHOR_TYPE: "agent", ...routeEnv }, clientName: "test", warn: () => {} });
+  const agent = openServer({ actor: `claude-code:${tag}`, env: { VESRA_AUTHOR_TYPE: "agent", ...routeEnv }, clientName: "test", warn: () => {} });
   await agent.start();
   try {
     const tasks = (await agent.call("list_tasks", { project_id: p.id, include_done: true })).map((t) => t.id);
@@ -146,7 +147,7 @@ function dispatcher() {
 
 async function main() {
   await route("node:sqlite", {});
-  await route("sqlite3 binary", { DELPHI_SQLITE_ROUTE: "binary" });
+  await route("sqlite3 binary", { VESRA_SQLITE_ROUTE: "binary" });
   dispatcher();
   console.log(`\n${checks - failures}/${checks} checks passed`);
   fs.rmSync(dir, { recursive: true, force: true });

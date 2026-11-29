@@ -3,7 +3,7 @@
 //   file_hash    SHA-256 of a file          changes -> stale; renamed -> found through git
 //   lockfile     SHA-256 of a lockfile      same check, named apart so it reads right in a brief
 //   git_commit   a commit in a repository   stale when no longer reachable from HEAD
-//   task_status  a Delphi task's status     stale when it moves
+//   task_status  a Vesra task's status     stale when it moves
 //   url_etag     an HTTP ETag               needs the network, so never in the VA protected profile
 //
 // A check answers fresh, stale, or unchecked. Unchecked is not stale: a git that is
@@ -126,7 +126,7 @@ function createChecker({ root = process.cwd(), resolvers = {}, now = Date.now } 
       return String(status);
     }
     if (kind === "url_etag") {
-      if (!resolvers.urlEtag) throw new Error("url_etag anchor: no resolver is configured, and Delphi makes no network calls of its own");
+      if (!resolvers.urlEtag) throw new Error("url_etag anchor: no resolver is configured, and Vesra makes no network calls of its own");
       return String(await resolvers.urlEtag(String(target)));
     }
     throw new Error(`unknown anchor kind ${kind}`);

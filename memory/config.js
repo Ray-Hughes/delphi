@@ -1,4 +1,4 @@
-// delphi.toml: the bundle's settings, a small TOML reader, and what the network
+// vesra.toml: the bundle's settings, a small TOML reader, and what the network
 // profile locks.
 //
 // Only the TOML this file needs is read: [tables] and [a.b] tables, strings,
@@ -14,7 +14,9 @@
 const fs = require("fs");
 const path = require("path");
 
-const CONFIG_FILE = "delphi.toml";
+const CONFIG_FILE = "vesra.toml";
+/** The bundle's config: vesra.toml, or the delphi.toml a bundle from before 2.0 still has. */
+const configFile = (dir) => require("../agent/locate").pick(dir, CONFIG_FILE, "delphi.toml"); // legacy: delphi, remove in 2.2
 const PROFILES = ["va_protected", "standard"];
 const REDACTION_LEVELS = ["standard", "strict"];
 // Providers that cannot make a network call. Anything else is only allowed
@@ -49,7 +51,7 @@ const DEFAULTS = {
   audit: { enabled: false, recall: false, retention_days: 0 },
 };
 
-// Weights the server tunes live here, not in delphi.toml, so the server never
+// Weights the server tunes live here, not in vesra.toml, so the server never
 // rewrites the file a person edits.
 const TUNING_FILE = "tuning.json";
 
@@ -80,7 +82,7 @@ function parseValue(raw, lineNo) {
     if (!inner) return [];
     return inner.split(",").map((p) => p.trim()).filter(Boolean).map((p) => parseValue(p, lineNo));
   }
-  throw new Error(`delphi.toml line ${lineNo}: cannot read the value ${JSON.stringify(v)}`);
+  throw new Error(`vesra.toml line ${lineNo}: cannot read the value ${JSON.stringify(v)}`);
 }
 
 /** Drops a trailing comment, leaving a # inside a quoted string alone. */
@@ -111,7 +113,7 @@ function parseToml(textIn) {
       return;
     }
     const kv = line.match(/^([A-Za-z0-9_-]+)\s*=\s*(.+)$/);
-    if (!kv) throw new Error(`delphi.toml line ${i + 1}: cannot read ${JSON.stringify(original.trim())}`);
+    if (!kv) throw new Error(`vesra.toml line ${i + 1}: cannot read ${JSON.stringify(original.trim())}`);
     table[kv[1]] = parseValue(kv[2], i + 1);
   });
   return out;
@@ -151,8 +153,8 @@ function merge(base, over) {
  */
 function effective(raw) {
   const cfg = merge(DEFAULTS, raw);
-  if (!PROFILES.includes(cfg.profile)) throw new Error(`delphi.toml: profile must be one of ${PROFILES.join(", ")}`);
-  if (!REDACTION_LEVELS.includes(cfg.redaction.level)) throw new Error(`delphi.toml: redaction.level must be one of ${REDACTION_LEVELS.join(", ")}`);
+  if (!PROFILES.includes(cfg.profile)) throw new Error(`vesra.toml: profile must be one of ${PROFILES.join(", ")}`);
+  if (!REDACTION_LEVELS.includes(cfg.redaction.level)) throw new Error(`vesra.toml: redaction.level must be one of ${REDACTION_LEVELS.join(", ")}`);
   cfg.locked = [];
   if (cfg.profile === "va_protected") {
     if (cfg.redaction.level !== "strict") cfg.locked.push("redaction.level");
@@ -170,12 +172,12 @@ function effective(raw) {
 }
 
 /**
- * A config that follows delphi.toml on disk: it is re-read when the file changes,
+ * A config that follows vesra.toml on disk: it is re-read when the file changes,
  * so the profile a person sets from the command line applies to a server that is
  * already running.
  */
 function watchConfig(dir) {
-  const file = path.join(dir, CONFIG_FILE);
+  const file = configFile(dir);
   let stamp = null;
   let current = null;
   return {
@@ -197,7 +199,7 @@ function watchConfig(dir) {
 }
 
 module.exports = {
-  CONFIG_FILE, PROFILES, REDACTION_LEVELS, OFFLINE_EMBEDDERS, DEFAULTS,
+  CONFIG_FILE, configFile, PROFILES, REDACTION_LEVELS, OFFLINE_EMBEDDERS, DEFAULTS,
   TUNING_FILE, readTuning, writeTuning,
   parseToml, stringifyToml, effective, watchConfig, merge,
 };

@@ -5,9 +5,9 @@
  *   <dataDir>/extension-data/<id>/   each extension's private data (ctx.storage)
  *   <extensionsDir>/<id>/<version>/  an installed package
  *
- * The extensions folder is %APPDATA%/Delphi/extensions on Windows and
- * ~/.delphi/extensions elsewhere. DELPHI_EXTENSIONS_DIR overrides it, and so
- * does DELPHI_DATA_DIR (to <dataDir>/extensions), so a test or a second data
+ * The extensions folder is %APPDATA%/Vesra/extensions on Windows and
+ * ~/.vesra/extensions elsewhere. VESRA_EXTENSIONS_DIR overrides it, and so
+ * does VESRA_DATA_DIR (to <dataDir>/extensions), so a test or a second data
  * folder never reaches into the real one.
  *
  * Every process (the app, the MCP server, the CLI) reads the same file, so a
@@ -15,6 +15,7 @@
  * replacement so a reader never sees half a file.
  */
 
+const { env: getEnv } = require("../../env");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
@@ -22,24 +23,28 @@ const path = require("path");
 const DEFAULT_LIBRARY_URL = "https://ray-hughes.github.io/vesra-extensions/registry.json";
 const LEGACY_LIBRARY_URL = "https://ray-hughes.github.io/delphi-extensions/registry.json"; // legacy: delphi, remove in 2.2
 
-// Ships with Delphi. Tasks is core and cannot be turned off.
+// Ships with Vesra. Tasks is core and cannot be turned off.
 const BUILTIN_DEFAULTS = {
   tasks: true, memory: false, worktrees: false, agent: false, github: false, planner: false, audit: false, "text-layer": false,
 };
 const CORE = new Set(["tasks"]);
 // What an install that predates extensions already had. Seeded on first run so
 // an upgrade does not take a feature away; also what the test runner turns on
-// (DELPHI_EXT_DEFAULTS=legacy) so the older tests keep seeing their tools.
+// (VESRA_EXT_DEFAULTS=legacy) so the older tests keep seeing their tools.
 const LEGACY_ON = ["memory", "worktrees", "agent", "planner", "audit"];
 
 /** Resolves the folders. All arguments are injectable for tests. */
 function resolveDirs({ env = process.env, platform = process.platform, home = os.homedir(), dataDir } = {}) {
   const data = dataDir || require("../../agent/locate").resolve({ env, platform, home }).dataDir;
   let extensionsDir;
-  if (env.DELPHI_EXTENSIONS_DIR) extensionsDir = path.resolve(env.DELPHI_EXTENSIONS_DIR);
-  else if (env.DELPHI_DATA_DIR || dataDir) extensionsDir = path.join(data, "extensions");
-  else if (platform === "win32") extensionsDir = path.join(env.APPDATA || path.join(home, "AppData", "Roaming"), "Delphi", "extensions");
-  else extensionsDir = path.join(home, ".delphi", "extensions");
+  if (getEnv("EXTENSIONS_DIR", env)) extensionsDir = path.resolve(getEnv("EXTENSIONS_DIR", env));
+  else if (getEnv("DATA_DIR", env) || dataDir) extensionsDir = path.join(data, "extensions");
+  else if (platform === "win32") extensionsDir = path.join(data, "extensions"); // the data folder, which is still the Delphi one until the app has copied it
+  else {
+    extensionsDir = path.join(home, ".vesra", "extensions");
+    const old = path.join(home, ".delphi", "extensions"); // legacy: delphi, remove in 2.2
+    if (!fs.existsSync(extensionsDir) && fs.existsSync(old)) extensionsDir = old;
+  }
   return {
     dataDir: data,
     extensionsDir,
@@ -99,23 +104,23 @@ function seed(dirs, { dbPath } = {}) {
 function builtinEnabled(state, id, env = process.env) {
   const entry = state.extensions[id];
   if (entry && typeof entry.enabled === "boolean") return CORE.has(id) ? true : entry.enabled;
-  if (env.DELPHI_EXT_DEFAULTS === "legacy" && LEGACY_ON.includes(id)) return true;
+  if (getEnv("EXT_DEFAULTS", env) === "legacy" && LEGACY_ON.includes(id)) return true;
   return Boolean(BUILTIN_DEFAULTS[id]);
 }
 
 /**
  * Whether this machine is on the VA network. An explicit answer in the state
- * wins, then DELPHI_VA_MODE, then what `delphi setup` wrote to the memory
+ * wins, then VESRA_VA_MODE, then what `vesra setup` wrote to the memory
  * bundle's config (profile = "va_protected"), which is the one place the first
  * setup question is recorded.
  */
 function vaMode(dirs, state = load(dirs), env = process.env) {
   if (typeof state.vaMode === "boolean") return state.vaMode;
-  if (env.DELPHI_VA_MODE === "1") return true;
-  if (env.DELPHI_VA_MODE === "0") return false;
+  if (getEnv("VA_MODE", env) === "1") return true;
+  if (getEnv("VA_MODE", env) === "0") return false;
   try {
-    const bundle = env.DELPHI_MEMORY_DIR ? path.resolve(env.DELPHI_MEMORY_DIR) : path.join(dirs.dataDir, "memory");
-    const toml = fs.readFileSync(path.join(bundle, "delphi.toml"), "utf8");
+    const bundle = getEnv("MEMORY_DIR", env) ? path.resolve(getEnv("MEMORY_DIR", env)) : path.join(dirs.dataDir, "memory");
+    const toml = fs.readFileSync(require("../../memory/config").configFile(bundle), "utf8");
     return /^\s*profile\s*=\s*["']va_protected["']/m.test(toml);
   } catch {
     return false;
@@ -123,7 +128,7 @@ function vaMode(dirs, state = load(dirs), env = process.env) {
 }
 
 function libraryUrl(state, env = process.env) {
-  const url = env.DELPHI_LIBRARY_URL || state.libraryUrl || DEFAULT_LIBRARY_URL;
+  const url = getEnv("LIBRARY_URL", env) || state.libraryUrl || DEFAULT_LIBRARY_URL;
   // The old default is not a custom choice: it follows the default when the library moves.
   return url === LEGACY_LIBRARY_URL ? DEFAULT_LIBRARY_URL : url;
 }

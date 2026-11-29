@@ -75,10 +75,10 @@ function paletteEntries() {
     act(`Theme: ${t.label}`, t.hint, () => chooseTheme(t.value, { announce: true }));
   }
   for (const d of ["comfortable", "compact"]) {
-    act(`Density: ${d}`, "Appearance", async () => { state.settings.density = d; applyLook(state.settings); try { await window.delphi.settings.set({ density: d }); } catch {} });
+    act(`Density: ${d}`, "Appearance", async () => { state.settings.density = d; applyLook(state.settings); try { await window.vesra.settings.set({ density: d }); } catch {} });
   }
   for (const a of ["orange", "blue", "green", "violet", "rose"]) {
-    act(`Accent: ${a}`, "Appearance", async () => { state.settings.accent = a; applyLook(state.settings); try { await window.delphi.settings.set({ accent: a }); } catch {} });
+    act(`Accent: ${a}`, "Appearance", async () => { state.settings.accent = a; applyLook(state.settings); try { await window.vesra.settings.set({ accent: a }); } catch {} });
   }
   for (const [id, label] of [["general", "General and appearance"], ["ai", "AI and agents"], ["memory", "Memory bank"], ["projects", "Projects and workbenches"], ["terminal", "Terminal"], ["notifications", "Notifications and reminders"], ["safety", "Safety guard"], ["data", "Data and backups"], ["shortcuts", "Keyboard shortcuts"], ["extensions", "Extensions"], ["about", "Advanced and about"]]) {
     out.push({ kind: "Settings", label: `Settings: ${label}`, icon: "gear", hidden: true, run: async () => { await go({ projectId: null, view: "settings" })(); setTimeout(() => { const s = document.getElementById(`sx-${id}`); if (s) s.scrollIntoView(); }, 250); } });
@@ -249,11 +249,11 @@ async function paintProjectPulse(host, project, { open, done, overdue }) {
   band.append(el("div", { className: "pulse-card" }, ring(total ? done / total : 0, `${done}/${total}`, "done"),
     el("div", { className: "pulse-note", textContent: overdue ? `${overdue} overdue` : open ? `${open} open` : "All clear" })));
   host.append(band);
-  if (!window.delphi || !window.delphi.memory) return;
+  if (!window.vesra || !window.vesra.memory) return;
   try {
-    const st = await window.delphi.memory.status();
+    const st = await window.vesra.memory.status();
     if (!st || !st.active) return;
-    const o = await window.delphi.memory.overview();
+    const o = await window.vesra.memory.overview();
     const mine = (o.by_project || {})[String(project.id)] || 0;
     const stale = o.stale_now || 0;
     if (!host.isConnected) return;
@@ -264,7 +264,7 @@ async function paintProjectPulse(host, project, { open, done, overdue }) {
     card.onkeydown = (e) => { if (e.key === "Enter") card.click(); };
     band.append(card);
     let fps = [];
-    try { fps = await window.delphi.memory.footprints.list({ project_id: String(project.id) }); } catch {}
+    try { fps = await window.vesra.memory.footprints.list({ project_id: String(project.id) }); } catch {}
     if (fps.length && host.isConnected) {
       const worn = fps.reduce((n, f) => n + f.worn_score, 0) / fps.length;
       const fc = el("div", { className: "pulse-card clickable", tabIndex: 0, role: "button" },

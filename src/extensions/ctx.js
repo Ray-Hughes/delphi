@@ -1,5 +1,5 @@
 /**
- * Builds the `ctx` an extension is handed: the only door into Delphi.
+ * Builds the `ctx` an extension is handed: the only door into Vesra.
  *
  * The same factory serves both kinds of extension. A built-in runs in the main
  * process and its `call` goes straight to the host's services; an installable

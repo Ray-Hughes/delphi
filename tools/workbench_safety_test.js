@@ -9,33 +9,34 @@
 // covers the verbs working; this covers them refusing, and Discard keeping a
 // copy of everything so that reaching it costs nothing.
 
+const { env: getEnv } = require("../env");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const { execFileSync, spawnSync } = require("child_process");
 
-const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "delphi-wbsafe-")));
-process.env.DELPHI_DATA_DIR = path.join(dir, "data");
+const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "vesra-wbsafe-")));
+process.env.VESRA_DATA_DIR = path.join(dir, "data");
 // An agent session carries the id of its own database, and every server this
 // starts would inherit it and refuse the temp one.
-delete process.env.DELPHI_DB_ID;
-process.env.DELPHI_DB = path.join(dir, "data", "delphi.db");
-fs.mkdirSync(process.env.DELPHI_DATA_DIR);
-for (const real of [path.join(os.homedir(), "va", "delphi", "delphi.db"),
-                    path.join(os.homedir(), "Library", "Application Support", "Delphi", "delphi.db")]) {
-  if (path.resolve(process.env.DELPHI_DB) === real) { console.error("refusing to run against a real database"); process.exit(1); }
+delete process.env.VESRA_DB_ID;
+process.env.VESRA_DB = path.join(dir, "data", "vesra.db");
+fs.mkdirSync(getEnv("DATA_DIR"));
+for (const real of [path.join(os.homedir(), "va", "vesra", "vesra.db"),
+                    path.join(os.homedir(), "Library", "Application Support", "Vesra", "vesra.db")]) {
+  if (path.resolve(getEnv("DB")) === real) { console.error("refusing to run against a real database"); process.exit(1); }
 }
 const home = path.join(dir, "home");
 fs.mkdirSync(home);
 fs.writeFileSync(path.join(home, ".gitconfig"),
-  "[user]\n\tname = Delphi Test\n\temail = test@example.invalid\n[init]\n\tdefaultBranch = main\n[commit]\n\tgpgsign = false\n");
+  "[user]\n\tname = Vesra Test\n\temail = test@example.invalid\n[init]\n\tdefaultBranch = main\n[commit]\n\tgpgsign = false\n");
 Object.assign(process.env, {
   HOME: home, GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: path.join(home, ".gitconfig"),
-  XDG_CONFIG_HOME: path.join(home, ".config"), DELPHI_GH: "none",
-  GIT_AUTHOR_NAME: "Delphi Test", GIT_AUTHOR_EMAIL: "test@example.invalid",
-  GIT_COMMITTER_NAME: "Delphi Test", GIT_COMMITTER_EMAIL: "test@example.invalid",
+  XDG_CONFIG_HOME: path.join(home, ".config"), VESRA_GH: "none",
+  GIT_AUTHOR_NAME: "Vesra Test", GIT_AUTHOR_EMAIL: "test@example.invalid",
+  GIT_COMMITTER_NAME: "Vesra Test", GIT_COMMITTER_EMAIL: "test@example.invalid",
 });
-for (const k of ["DELPHI_WORKBENCH_DIR", "DELPHI_BRANCH_PREFIX", "GIT_DIR", "GIT_WORK_TREE", "DELPHI_ACTOR", "DELPHI_CLIENT", "DELPHI_AUTHOR_TYPE"]) delete process.env[k];
+for (const k of ["VESRA_WORKBENCH_DIR", "VESRA_BRANCH_PREFIX", "GIT_DIR", "GIT_WORK_TREE", "VESRA_ACTOR", "VESRA_CLIENT", "VESRA_AUTHOR_TYPE"]) delete process.env[k];
 
 const db = require("../db");
 const { makeSheetStore } = require("../sheet/store");
@@ -145,10 +146,10 @@ async function main() {
       plan.ignored.map((g) => [g.dir, g.count]).sort(), [[".env", 1], ["build/", 2]]);
     check("and says what is too big to keep", plan.notKept.map((n) => n.path), ["build/big.bin"]);
     check("and how to recover, naming what is not kept, before anyone confirms",
-      /^Everything in it except build\/big\.bin \(not kept.*\) is kept until \d{4}-\d\d-\d\d as refs\/delphi\/discarded\//.test(plan.recover), true);
+      /^Everything in it except build\/big\.bin \(not kept.*\) is kept until \d{4}-\d\d-\d\d as refs\/vesra\/discarded\//.test(plan.recover), true);
     check("the plan never carries the internal path list", [plan.keepPaths, plan.top], [undefined, undefined]);
     const done = await benches.discard(wb.id, String(t.id), { confirm: plan.confirm });
-    const ref = `refs/delphi/discarded/${t.id}-${wb.id}`;
+    const ref = `refs/vesra/discarded/${t.id}-${wb.id}`;
     check("discarded, folder gone, branch gone, copy named", [done.ref, exists(wb.path), gitOk(r.app, "rev-parse", "--verify", `refs/heads/${wb.branch}`), gitOk(r.app, "rev-parse", "--verify", ref)],
       [ref, false, false, true]);
     check("the branch's commit is still reachable", reachedBy(r.app, committed), [ref]);
@@ -245,7 +246,7 @@ async function main() {
     check("the refusal carries the token for that exact list", err && err.details.confirm, (await benches.finishPlan(wb.id)).confirm);
     await rejects("a wrong token is no confirmation", benches.finish(wb.id, { confirm: "not-the-token" }), /these exact files/, "IGNORED");
     const done = await benches.finish(wb.id, { confirm: err.details.confirm });
-    const ref = `refs/delphi/finished/${t.id}-${wb.id}`;
+    const ref = `refs/vesra/finished/${t.id}-${wb.id}`;
     check("with these-can-go it finishes and keeps a copy", [done.finished, done.ref, exists(wb.path)], [true, ref, false]);
     check("the copy has them", [git(r.app, "show", `${ref}:.env`), git(r.app, "show", `${ref}:build/notes.txt`)], ["API_KEY=only-copy-of-this", "hours of work"]);
     check("the Sheet says where", notes(t.id).pop().includes(ref), true);
@@ -262,7 +263,7 @@ async function main() {
     const plan = await benches.discardPlan(wb.id);
     check("listed", [plan.commits.map((c) => c.subject), plan.detached.map((c) => c.subject)], [["on branch"], ["detached only"]]);
     await benches.discard(wb.id, String(t.id));
-    check("and reachable afterwards from the copy", reachedBy(r.app, dsha), [`refs/delphi/discarded/${t.id}-${wb.id}`]);
+    check("and reachable afterwards from the copy", reachedBy(r.app, dsha), [`refs/vesra/discarded/${t.id}-${wb.id}`]);
   }
 
   // -------------------------------------------------------------------------
@@ -300,10 +301,10 @@ async function main() {
     const tree = git(r.app, "rev-parse", "HEAD^{tree}");
     const old = execFileSync(GIT, ["-C", r.app, "commit-tree", tree, "-p", head, "-m", "old"],
       { env: { ...process.env, GIT_COMMITTER_DATE: `${Math.floor(Date.now() / 1000) - 40 * 86400} +0000` }, encoding: "utf8" }).trim();
-    git(r.app, "update-ref", "refs/delphi/discarded/999-1", old);
-    git(r.app, "update-ref", "refs/delphi/discarded/999-2", head);
+    git(r.app, "update-ref", "refs/vesra/discarded/999-1", old);
+    git(r.app, "update-ref", "refs/vesra/discarded/999-2", head);
     const hk = await benches.housekeep();
-    check("copies past thirty days expire, newer ones stay", [hk.expired, gitOk(r.app, "rev-parse", "--verify", "refs/delphi/discarded/999-2")], [["refs/delphi/discarded/999-1"], true]);
+    check("copies past thirty days expire, newer ones stay", [hk.expired, gitOk(r.app, "rev-parse", "--verify", "refs/vesra/discarded/999-2")], [["refs/vesra/discarded/999-1"], true]);
   }
 
   // -------------------------------------------------------------------------
@@ -457,7 +458,7 @@ async function main() {
       }
     }
     check("plain: a local file git cannot open is not a credentials problem",
-      wgit.plain({ stderr: "error: open(\"secret.txt\"): Permission denied\n" }), "Delphi cannot read secret.txt in this folder (its permissions do not allow it), so nothing was changed.");
+      wgit.plain({ stderr: "error: open(\"secret.txt\"): Permission denied\n" }), "Vesra cannot read secret.txt in this folder (its permissions do not allow it), so nothing was changed.");
   }
 
   // -------------------------------------------------------------------------
@@ -468,9 +469,9 @@ async function main() {
     const wb = (await benches.start(t.id, { runSetup: false })).workbench;
     write(path.join(wb.path, "w.txt"), "w\n");
     // A copy of the same name left by an older database: never replaced.
-    git(r.app, "update-ref", `refs/delphi/discarded/${t.id}-${wb.id}`, git(r.app, "rev-parse", "HEAD"));
+    git(r.app, "update-ref", `refs/vesra/discarded/${t.id}-${wb.id}`, git(r.app, "rev-parse", "HEAD"));
     const first = await benches.discard(wb.id, String(t.id));
-    check("a name already taken gets a suffix", first.ref, `refs/delphi/discarded/${t.id}-${wb.id}-2`);
+    check("a name already taken gets a suffix", first.ref, `refs/vesra/discarded/${t.id}-${wb.id}-2`);
     check("and the row is recorded against it", store.get(wb.id).state, "discarded");
     const wb2 = (await benches.start(t.id, { runSetup: false })).workbench;
     check("the task's folder is back in use", wb2.path, wb.path);
@@ -566,7 +567,7 @@ async function main() {
       void t;
     }
 
-    // Something Delphi started is still running in the folder.
+    // Something Vesra started is still running in the folder.
     const { t: bt, wb: bwb } = await bench(r, "busy");
     write(path.join(bwb.path, "w.txt"), "w\n");
     const running = sheets.append({ taskId: bt.id, kind: "run", body: "npm run watch",
@@ -579,7 +580,7 @@ async function main() {
     db.handle().prepare("UPDATE tasks SET claimed_by = NULL, claim_expires = NULL WHERE id = ?").run(bt.id);
     check("nothing was touched", [exists(path.join(bwb.path, "w.txt")), store.get(bwb.id).state], [true, "active"]);
     check("plain: a delete that failed is not a credentials problem",
-      wgit.plain({ stderr: "error: failed to delete '/x/y': Permission denied\n" }), "Delphi could not remove /x/y: something in it is read-only or still in use. Nothing was lost.");
+      wgit.plain({ stderr: "error: failed to delete '/x/y': Permission denied\n" }), "Vesra could not remove /x/y: something in it is read-only or still in use. Nothing was lost.");
   }
 
   // -------------------------------------------------------------------------
@@ -746,7 +747,7 @@ async function main() {
     const f = await bench(r, "forged");
     write(path.join(f.wb.path, "work.txt"), "real work\n");
     fs.renameSync(f.wb.path, `${f.wb.path}.away`);
-    const ref = `refs/delphi/discarded/${f.t.id}-${f.wb.id}`;
+    const ref = `refs/vesra/discarded/${f.t.id}-${f.wb.id}`;
     git(r.app, "update-ref", ref, git(r.app, "rev-parse", "HEAD"));
     const forged = path.join(path.dirname(f.wb.path), keep.TRASH, `${f.wb.id}-${Date.now()}`);
     fs.mkdirSync(forged, { recursive: true });
@@ -766,13 +767,13 @@ async function main() {
     fs.rmSync(forged, { recursive: true, force: true });
     for (const ext of [".json", ".noted"]) fs.rmSync(`${forged}${ext}`, { force: true });
 
-    // A ref without Delphi's trailer is not a copy, even under the right name.
+    // A ref without Vesra's trailer is not a copy, even under the right name.
     const n = await bench(r, "untrailed");
     fs.renameSync(n.wb.path, `${n.wb.path}.away`);
-    git(r.app, "update-ref", `refs/delphi/discarded/${n.t.id}-${n.wb.id}`, git(r.app, "rev-parse", "HEAD"));
-    await rejects("markDiscarded refuses a Workbench with no Discard begun", benches.markDiscarded(n.wb.id, { ref: `refs/delphi/discarded/${n.t.id}-${n.wb.id}` }), /not being discarded/, "NOT_CLOSING");
-    store.beginClosing(n.wb.id, { mode: "discard", ref: `refs/delphi/discarded/${n.t.id}-${n.wb.id}`, trash: null });
-    await rejects("and one begun on a ref Delphi did not write", benches.markDiscarded(n.wb.id, { ref: `refs/delphi/discarded/${n.t.id}-${n.wb.id}` }), /not a copy Delphi made/, "NO_COPY");
+    git(r.app, "update-ref", `refs/vesra/discarded/${n.t.id}-${n.wb.id}`, git(r.app, "rev-parse", "HEAD"));
+    await rejects("markDiscarded refuses a Workbench with no Discard begun", benches.markDiscarded(n.wb.id, { ref: `refs/vesra/discarded/${n.t.id}-${n.wb.id}` }), /not being discarded/, "NOT_CLOSING");
+    store.beginClosing(n.wb.id, { mode: "discard", ref: `refs/vesra/discarded/${n.t.id}-${n.wb.id}`, trash: null });
+    await rejects("and one begun on a ref Vesra did not write", benches.markDiscarded(n.wb.id, { ref: `refs/vesra/discarded/${n.t.id}-${n.wb.id}` }), /not a copy Vesra made/, "NO_COPY");
     store.cancelClosing(n.wb.id, "active");
     fs.renameSync(`${n.wb.path}.away`, n.wb.path);
 
@@ -837,8 +838,8 @@ async function main() {
     const hidden = path.join(dir, `hidden-${f.wb.id}`);
     fs.renameSync(f.wb.path, hidden);
     const empty = execFileSync(GIT, ["-C", r.app, "hash-object", "-t", "tree", "-w", "--stdin"], { input: "", encoding: "utf8" }).trim();
-    const forgedCommit = execFileSync(GIT, ["-C", r.app, "commit-tree", empty, "-p", tip, "-m", `x\n\nDelphi-Workbench: ${f.wb.id}`], { encoding: "utf8" }).trim();
-    const fref = `refs/delphi/discarded/${f.t.id}-${f.wb.id}`;
+    const forgedCommit = execFileSync(GIT, ["-C", r.app, "commit-tree", empty, "-p", tip, "-m", `x\n\nVesra-Workbench: ${f.wb.id}`], { encoding: "utf8" }).trim();
+    const fref = `refs/vesra/discarded/${f.t.id}-${f.wb.id}`;
     git(r.app, "update-ref", fref, forgedCommit);
     const tr = path.join(path.dirname(f.wb.path), keep.TRASH, `${f.wb.id}-${Date.now()}`);
     fs.mkdirSync(tr, { recursive: true });
@@ -876,7 +877,7 @@ async function main() {
 
     // Closing, but the move never happened: open again.
     const s2 = await bench(r, "stuck");
-    store.beginClosing(s2.wb.id, { mode: "finish", ref: "refs/delphi/finished/x", trash: path.join(path.dirname(s2.wb.path), keep.TRASH, `${s2.wb.id}-1700000000000`) });
+    store.beginClosing(s2.wb.id, { mode: "finish", ref: "refs/vesra/finished/x", trash: path.join(path.dirname(s2.wb.path), keep.TRASH, `${s2.wb.id}-1700000000000`) });
     const hk2 = await benches.housekeep();
     check("a closing whose folder is still in place is reopened", [hk2.reopened, store.get(s2.wb.id).state, /open again/.test(notes(s2.t.id).pop())], [[s2.wb.id], "active", true]);
 
@@ -960,15 +961,15 @@ async function main() {
     const e = await crash("words");
     const err = await rejects("a closing row refuses Start", benches.start(e.t.id, { runSetup: false }), /being put away/, "CLOSING");
     check("in words that promise nothing housekeeping will not do", [/in a moment/.test(err.message), /records it, reopens it, or marks it Missing/.test(err.message)], [false, true]);
-    // delphi status shows the words once.
-    const CLI = path.join(__dirname, "..", "bin", "delphi");
+    // vesra status shows the words once.
+    const CLI = path.join(__dirname, "..", "bin", "vesra");
     db.handle().exec("PRAGMA wal_checkpoint(TRUNCATE)");
     // Its lock held, as if a Discard were still finishing it, so the
-    // housekeeping that delphi status runs first leaves it closing.
+    // housekeeping that vesra status runs first leaves it closing.
     const hold = keep.takeLock(e.done.trash);
-    const out = spawnSync(process.execPath, [CLI, "status", String(e.t.id)], { encoding: "utf8", env: { ...process.env, ELECTRON_RUN_AS_NODE: "1", DELPHI_ACTOR: "ray" } });
+    const out = spawnSync(process.execPath, [CLI, "status", String(e.t.id)], { encoding: "utf8", env: { ...process.env, ELECTRON_RUN_AS_NODE: "1", VESRA_ACTOR: "ray" } });
     hold();
-    check("delphi status says Being put away, once", [/Being put away/.test(out.stdout), /closing, /.test(out.stdout)], [true, false]);
+    check("vesra status says Being put away, once", [/Being put away/.test(out.stdout), /closing, /.test(out.stdout)], [true, false]);
   }
 
   await viaServer();
@@ -979,13 +980,13 @@ async function main() {
   async function viaServer() {
     delete process.env.ELECTRON_RUN_AS_NODE;
     section("1. Through MCP and the command line, as an agent would try it");
-    const agentEnv = { DELPHI_AUTHOR_TYPE: "agent", DELPHI_CLIENT: "delphi-cli" };
+    const agentEnv = { VESRA_AUTHOR_TYPE: "agent", VESRA_CLIENT: "vesra-cli" };
     const agent = openServer({ actor: "claude-code:7", env: agentEnv, clientName: "test", warn: () => {} });
     await agent.start();
     try {
       await rejects("there is no discard tool, even claiming to be the CLI", agent.call("workbench_discard", { task_id: vt.t.id, typed: String(vt.t.id) }), /Unknown tool/);
       await rejects("the recorder will not mark a folder that is still there",
-        agent.call("workbench_discarded", { task_id: vt.t.id, ref: `refs/delphi/discarded/${vt.t.id}-${vt.wb.id}` }), /not being discarded/);
+        agent.call("workbench_discarded", { task_id: vt.t.id, ref: `refs/vesra/discarded/${vt.t.id}-${vt.wb.id}` }), /not being discarded/);
       check("nothing happened", [exists(path.join(vt.wb.path, "uncommitted.txt")), store.get(vt.wb.id).state], [true, "active"]);
       // G4: an agent cannot remove ignored files by passing ignored_ok.
       const ar = makeRepo("g4agent");
@@ -1010,7 +1011,7 @@ async function main() {
       agent.close();
     }
 
-    const CLI = path.join(__dirname, "..", "bin", "delphi");
+    const CLI = path.join(__dirname, "..", "bin", "vesra");
     // script(1) gives the CLI a terminal, which is how the review got past
     // the interactive check. The typed confirm is fed in ahead.
     // script wants its stdin to be a pipe or a terminal, not the socket
@@ -1019,10 +1020,10 @@ async function main() {
     const viaScript = (taskId, env) => spawnSync("/bin/sh", ["-c", '(sleep 3; printf "%s\\n" "$1") | /usr/bin/script -q /dev/null "$2" "$3" discard "$1"', "sh",
       String(taskId), process.execPath, CLI], {
       encoding: "utf8", timeout: 120000,
-      env: { ...process.env, ELECTRON_RUN_AS_NODE: "1", DELPHI_ACTOR: "ray", ...env },
+      env: { ...process.env, ELECTRON_RUN_AS_NODE: "1", VESRA_ACTOR: "ray", ...env },
     });
     if (process.platform === "darwin" && exists("/usr/bin/script")) {
-      const r = viaScript(vt.t.id, { DELPHI_AUTHOR_TYPE: "agent" });
+      const r = viaScript(vt.t.id, { VESRA_AUTHOR_TYPE: "agent" });
       check("the CLI refuses an agent even at a terminal", [/agent's session/.test(r.stdout + r.stderr), exists(path.join(vt.wb.path, "uncommitted.txt"))], [true, true]);
 
       // A person, with more files than the list shows.
@@ -1032,7 +1033,7 @@ async function main() {
       check("a person can discard from the CLI", [/Discarded/.test(out), exists(vt.wb.path), store.get(vt.wb.id).state], [true, false, "discarded"]);
       check("the list says how many more", /and 6 more/.test(out), true);
       check("and how to get it all back", /To get it back: git -C /.test(out), true);
-      check("the copy is there", gitOk(victim.app, "rev-parse", "--verify", `refs/delphi/discarded/${vt.t.id}-${vt.wb.id}`), true);
+      check("the copy is there", gitOk(victim.app, "rev-parse", "--verify", `refs/vesra/discarded/${vt.t.id}-${vt.wb.id}`), true);
     } else {
       console.log("  (no script(1) here; the terminal cases are skipped)");
     }
@@ -1043,7 +1044,7 @@ async function main() {
       const r = makeRepo(`race${trial}`);
       const t = task(r.project, `race ${trial}`);
       db.handle().exec("PRAGMA wal_checkpoint(TRUNCATE)");
-      const mk = (n) => openServer({ actor: `agent:${n}`, env: { DELPHI_BRANCH_PREFIX: "ray" }, clientName: "test", warn: () => {} });
+      const mk = (n) => openServer({ actor: `agent:${n}`, env: { VESRA_BRANCH_PREFIX: "ray" }, clientName: "test", warn: () => {} });
       const a = mk(1);
       const b = mk(2);
       await a.start();

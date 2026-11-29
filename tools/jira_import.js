@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Brings a Jira export into Delphi, and can be run again over the same export
+// Brings a Jira export into Vesra, and can be run again over the same export
 // without duplicating anything.
 //
 // A script rather than a screen: an import happens a handful of times, usually
@@ -23,8 +23,9 @@
 //   node tools/jira_import.js --jql "project = HELIO ORDER BY created"
 //
 // Point it at a throwaway database while you are working it out:
-//   DELPHI_DATA_DIR=/tmp/jira-trial node tools/jira_import.js --file export.json
+//   VESRA_DATA_DIR=/tmp/jira-trial node tools/jira_import.js --file export.json
 
+const { env: getEnv } = require("../env");
 const fs = require("fs");
 const path = require("path");
 const { spawnSync } = require("child_process");
@@ -41,7 +42,7 @@ const { spawnSync } = require("child_process");
  * arguments to the next runtime along until one of them works.
  */
 function loadDb() {
-  const stage = process.env.DELPHI_IMPORT_STAGE || "";
+  const stage = getEnv("IMPORT_STAGE") || "";
   try {
     const loaded = require(path.join(__dirname, "..", "db.js"));
     // Opening is where a missing fts5 shows up, so it happens here rather than
@@ -55,7 +56,7 @@ function loadDb() {
     const rerun = (nextStage, command, args, env = {}) => {
       const again = spawnSync(command, args, {
         stdio: "inherit",
-        env: { ...process.env, ...env, DELPHI_IMPORT_STAGE: nextStage },
+        env: { ...process.env, ...env, VESRA_IMPORT_STAGE: nextStage },
       });
       process.exit(again.status === null ? 1 : again.status);
     };
@@ -91,7 +92,7 @@ const db = loadDb();
 // Every key this script writes is namespaced, so a second importer can share the
 // column later without either having to guess whose key it is looking at.
 const NAMESPACE = "jira";
-const ACTOR = process.env.DELPHI_ACTOR || "jira-import";
+const ACTOR = getEnv("ACTOR") || "jira-import";
 
 const ISSUE_KEY = /^[A-Z][A-Z0-9_]*-\d+$/;
 
@@ -150,7 +151,7 @@ function parseArgs(argv) {
 }
 
 const USAGE = `
-Import a Jira search export into Delphi. Running it twice updates rather than duplicates.
+Import a Jira search export into Vesra. Running it twice updates rather than duplicates.
 
   node tools/jira_import.js --file export.json [options]
   node tools/jira_import.js --jql "project = HELIO"     (needs JIRA_* in the environment)
@@ -269,7 +270,7 @@ async function issuesFromApi({ jql, limit, comments }) {
 // Atlassian Document Format
 //
 // Descriptions and comments arrive as a tree on API v3 and as a string of wiki
-// markup on v2, and Delphi stores plain text. Only the node types carrying
+// markup on v2, and Vesra stores plain text. Only the node types carrying
 // something a reader would miss are handled; everything else falls through to
 // its children, so an unrecognised node loses its formatting rather than its
 // words.
@@ -346,7 +347,7 @@ function bodyText(value) {
 // Jira lets a site invent as many statuses as it likes, but every one of them
 // belongs to a category, and the category is the part that means the same thing
 // everywhere. Names are only consulted for "blocked", which has no category of
-// its own and is the one distinction Delphi would otherwise lose.
+// its own and is the one distinction Vesra would otherwise lose.
 const STATUS_BY_CATEGORY = { new: "todo", indeterminate: "doing", done: "done" };
 const BLOCKED_NAMES = new Set([
   "blocked", "impeded", "on hold", "paused", "waiting", "waiting for support",
@@ -470,7 +471,7 @@ function run(issues, args) {
   const subtasks = [...byKey.values()].filter((i) => !isEpic(i) && isSubtask(i));
   const stories = [...byKey.values()].filter((i) => !isEpic(i) && !isSubtask(i));
 
-  // Jira project key to Delphi project id, and Jira epic key to organizer id.
+  // Jira project key to Vesra project id, and Jira epic key to organizer id.
   // Two maps rather than one, because they are two different things now: the
   // project is where the work lives, the epic is how it is grouped inside it.
   const projects = new Map();
@@ -480,7 +481,7 @@ function run(issues, args) {
   // rather than working out its own and disagreeing.
   const taskProjects = new Map();
 
-  // The Jira project is the initiative, so it is the Delphi project. Every issue
+  // The Jira project is the initiative, so it is the Vesra project. Every issue
   // goes through here, including the epics themselves, because an organizer has
   // to be created inside something.
   const projectFor = (issue) => {
@@ -566,7 +567,7 @@ function run(issues, args) {
 }
 
 /**
- * A Jira epic becomes a project, because Delphi has no organiser above a project
+ * A Jira epic becomes a project, because Vesra has no organiser above a project
  * yet. Identity is projects.key, which is unique and, unlike ref, is not in
  * updateProject's allowlist, so nothing in the app can change it out from under
  * a re-import.
@@ -623,7 +624,7 @@ function ensureProject({ key, name, summary, url }, args, report, write) {
 
   const changed = {};
   if (existing.name !== name) changed.name = name;
-  // Only fills a gap. A summary written in Delphi says more than the first line
+  // Only fills a gap. A summary written in Vesra says more than the first line
   // of a Jira description, and an import should not talk over it.
   if (summary && !existing.summary) changed.summary = summary;
 
@@ -744,7 +745,7 @@ const firstLine = (text) => {
   return line ? line.slice(0, 200) : null;
 };
 
-// Counts the fields Delphi has nowhere to put, so the run says what it left
+// Counts the fields Vesra has nowhere to put, so the run says what it left
 // behind rather than letting someone find out months later.
 const UNREPRESENTABLE = {
   labels: "labels",
@@ -820,7 +821,7 @@ function printReport(report, args) {
 
   const dropped = Object.entries(report.dropped);
   if (dropped.length) {
-    console.log("Not imported, because Delphi has nowhere to put it");
+    console.log("Not imported, because Vesra has nowhere to put it");
     for (const [what, count] of dropped.sort((a, b) => b[1] - a[1])) console.log(`  ${what} on ${count} issue(s)`);
   }
   if (report.warnings.length) {

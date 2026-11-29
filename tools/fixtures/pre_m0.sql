@@ -8,7 +8,7 @@
 -- Do not regenerate this from the current schema.sql. Its whole value is that
 -- it is old.
 
--- Delphi: projects hold tasks, notes and links.
+-- Vesra: projects hold tasks, notes and links.
 --
 -- The unit of thought here is the project, not the task. A flat task list stops
 -- being useful past about thirty items because nothing tells you which of them
@@ -273,7 +273,7 @@ CREATE INDEX IF NOT EXISTS idx_organizers_project ON organizers(project_id, sort
 
 CREATE INDEX IF NOT EXISTS idx_tasks_organizer ON tasks(organizer_id);
 
--- One row per imported thing. Partial, because every row Delphi created itself
+-- One row per imported thing. Partial, because every row Vesra created itself
 -- has no external key and those are not the rows this is protecting.
 CREATE UNIQUE INDEX IF NOT EXISTS idx_tasks_external_key
   ON tasks(external_key) WHERE external_key IS NOT NULL;
@@ -389,7 +389,7 @@ CREATE INDEX IF NOT EXISTS idx_pw_project   ON project_workspaces(project_id);
 
 -- Scratchpads: the working document an agent keeps while it thinks.
 --
--- Every harness already keeps one, and until now it kept it somewhere Delphi
+-- Every harness already keeps one, and until now it kept it somewhere Vesra
 -- could not see: a file in /tmp, a heading in its own context, a plan that dies
 -- with the session. A pad is that document, stored, so the next session and
 -- every other agent can read it.
@@ -459,7 +459,7 @@ CREATE INDEX IF NOT EXISTS idx_tasks_pad ON tasks(pad_id);
 --
 -- That is the whole bet of this table. These CLIs move fast and rename flags
 -- between releases. If the argv lives in a source file, every rename is a new
--- version of Delphi that somebody has to ship and everybody has to install. If
+-- version of Vesra that somebody has to ship and everybody has to install. If
 -- it lives here, it is an edit in Settings.
 --
 -- The four built-in rows are seeded from harness.js on first open, with INSERT
@@ -476,7 +476,7 @@ CREATE TABLE IF NOT EXISTS harnesses (
   -- The argv template, as JSON. See harness.js for the two rules: a nested list
   -- is a group that drops out when a placeholder in it has no value, and
   -- {mcpFlags} splices in however many arguments that harness needs to be told
-  -- about Delphi's own MCP server.
+  -- about Vesra's own MCP server.
   args_json  TEXT NOT NULL,
   -- Which mapper reads its output: claude-stream-json, codex-json, copilot-json
   -- or text.
@@ -485,7 +485,7 @@ CREATE TABLE IF NOT EXISTS harnesses (
   mcp_style  TEXT NOT NULL DEFAULT 'none',
   enabled    INTEGER NOT NULL DEFAULT 1,
   sort_order INTEGER NOT NULL DEFAULT 0,
-  -- What this row looked like when Delphi last seeded it. That is how a built-in
+  -- What this row looked like when Vesra last seeded it. That is how a built-in
   -- definition nobody has touched can be kept current while an edited one is
   -- left alone. See db.js seedHarnesses: the alternative, never updating, means
   -- a flag that turns out to be wrong stays wrong on every install that already
@@ -498,9 +498,9 @@ CREATE TABLE IF NOT EXISTS harnesses (
 -- Handoffs: one agent asking another to do something.
 --
 -- The thing this makes possible: from a Claude tab, "send this branch to Codex
--- to review". Delphi finds or makes the Codex session, runs the request in it,
+-- to review". Vesra finds or makes the Codex session, runs the request in it,
 -- keeps the reply, and wakes the agent that asked. Neither agent knows the other
--- exists; they both know Delphi.
+-- exists; they both know Vesra.
 --
 -- A row rather than a message queue, because the interesting states are not
 -- "sent" and "delivered". They are queued, running, ready to collect, and
@@ -585,7 +585,7 @@ INSERT INTO notes (id, project_id, title, body, kind) VALUES
   (1, 1, 'an old gotcha', 'Remember this.', 'gotcha');
 
 INSERT INTO repos (id, project_id, name, path, is_primary) VALUES
-  (1, 1, 'legacy', '/tmp/delphi-migrate-test-legacy', 1);
+  (1, 1, 'legacy', '/tmp/vesra-migrate-test-legacy', 1);
 
 INSERT INTO sessions (id, project_id, title, harness) VALUES
   (1, 1, 'an old session', 'claude-code');
