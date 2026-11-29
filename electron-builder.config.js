@@ -36,6 +36,7 @@ module.exports = {
     "chrome-ui.js",
     "home-ui.js",
     "flow-ui.js",
+    "tasks-ui.js",
     "redesign.css",
     "ext-frame.js",
     "extensions-ui.js",

@@ -59,7 +59,12 @@ check("the window can be made narrow enough to reach the rail",
 // The light theme is the Paper look. Its stored value stays "light" so saved
 // settings keep working; only the label changed.
 check("THEMES names light Paper", /value:\s*"light",\s*label:\s*"Paper"/.test(app));
-check("the sidebar has a theme button", /theme-btn/.test(app) && /cycleTheme\(\)/.test(app));
+check("the rail has the one theme button", /rail-btn/.test(fs.readFileSync(path.join(ROOT, "chrome-ui.js"), "utf8")) && !/theme-btn/.test(app.slice(app.indexOf('"New project"') - 200, app.indexOf('"New project"') + 800)));
+check("the sidebar foot has no gear of its own", !/homeIcon\("gear"\)/.test(app.slice(app.indexOf('"New project"') - 200, app.indexOf('"New project"') + 800)));
+check("Home has a house icon and is the opening view", /house:\s*'/.test(app) && /navRow\("today", "house"/.test(app) && /view: "today",/.test(app));
+const tasksUi = fs.readFileSync(path.join(ROOT, "tasks-ui.js"), "utf8");
+check("task layouts have a switcher, group by and select mode, and are packaged", /taskViewSwitcher/.test(tasksUi) && /taskGroupSelect/.test(tasksUi) && /taskSelectToggle/.test(tasksUi) && html.includes("tasks-ui.js") && fs.readFileSync(path.join(ROOT, "electron-builder.config.js"), "utf8").includes("tasks-ui.js"));
+check("the board stacks and the table folds into cards on narrow windows", (() => { const css = fs.readFileSync(path.join(ROOT, "redesign.css"), "utf8"); return /\.tcols \{ grid-auto-flow: row/.test(css) && /\.ttable \.trow \{ grid-template-columns: 34px/.test(css); })());
 check("the palette can switch theme", /act\("Switch theme"/.test(shell));
 check("the menu shows light as Paper", /\["light",\s*"Paper"\]/.test(main));
 

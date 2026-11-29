@@ -190,7 +190,7 @@ choose Vesra. **Windows**: press <kbd>Win</kbd>+<kbd>R</kbd>, run
 | Run Claude Code, Codex or Copilot | The **Chat** tab, then the agent's tab |
 | Read a note as prose | **Memory** tab, switch **Formatted** and **Raw markdown** |
 | Filter the task list | Click any count on a project's **Overview** |
-| Paper (light) or dark | The sun or moon button beside the gear at the foot of the sidebar, or **Switch theme** in <kbd>Ctrl</kbd>+<kbd>K</kbd>. It cycles System, Paper (a warm beige) and Dark; System follows the computer |
+| Paper (light) or dark | The half-moon button at the bottom of the left rail, or **Switch theme** in <kbd>Ctrl</kbd>+<kbd>K</kbd>. It cycles System, Paper (a warm beige) and Dark; System follows the computer |
 | Undo a mistake | The **History** tab. Every change is reversible |
 | Dismiss | <kbd>Esc</kbd>, or click away |
 

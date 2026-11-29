@@ -20,7 +20,7 @@ const state = {
   // else the first that holds it. The others show a pointer row instead.
   wsHome: new Map(),
   projectId: null,     // null means the All view
-  view: "new",         // new | overview | tasks | notes | links | history | settings
+  view: "today",       // today | new | overview | tasks | notes | links | history | settings
   showDone: false,
   // Set by the dashboard tiles, so a tile is a way into the list rather than a
   // number you then have to go and find yourself. Cleared whenever the list is
@@ -1241,7 +1241,7 @@ function renderTabs() {
        // Called History at every level because it is one thing, the audit log,
        // narrowed or not. The key stays "activity" so the narrowed view keeps
        // its own renderer and the All view's "history" route is untouched.
-       ["activity", "History"]]
+       ["activity", "History"], ["project", "Settings"]]
     : state.workspaceId
     ? [["new", "What's new"], ["tasks", "Tasks", state.tasks.length],
        ["queue", "Queue"], ["graph", "Mind map"], ["activity", "History"]]
@@ -3563,12 +3563,13 @@ const BOARD_COLUMNS = [
 /** The layout this project is set to, defaulting to the flat list. */
 function taskViewMode() {
   const project = currentProject();
-  return (project && project.task_view) || "list";
+  if (!project) return tvAllMode();
+  return project.task_view || "list";
 }
 
 async function setTaskViewMode(mode) {
   const project = currentProject();
-  if (!project) return;
+  if (!project) { localStorage.setItem("vesra.allview", mode); refresh(); return; }
   project.task_view = mode;           // so the repaint below is immediate
   await window.vesra.projects.update(project.id, { task_view: mode });
   refresh();
@@ -4115,7 +4116,7 @@ function statusColumn(group, { board = false } = {}) {
     };
   }
 
-  column.append(body, add);
+  if (state.projectId) column.append(body, add); else column.append(body);
   return column;
 }
 
@@ -4591,7 +4592,7 @@ function refreshSelectionMarks() {
 }
 
 function renderTasks(root) {
-  const mode = state.projectId && !state.query ? taskViewMode() : "list";
+  const mode = !state.query && !["doc", "dashboard", "activity", "gantt", "timeline"].includes(taskViewMode()) ? taskViewMode() : "list";
 
   if (!state.query) {
     const bar = el("div", { className: "add-row" });
@@ -4599,12 +4600,12 @@ function renderTasks(root) {
     // foot of each column, where it also decides the status.
     if (mode === "list") bar.append(taskComposer());
     else bar.append(el("span", { className: "grow" }));
+    bar.append(taskViewSwitcher(mode));
+    if (mode === "list") bar.append(taskGroupSelect());
+    if (mode === "list" || mode === "table") bar.append(taskSelectToggle());
     const toggle = el("button", { className: "btn", textContent: state.showDone ? "Hide done" : "Show done" });
     toggle.onclick = () => { state.showDone = !state.showDone; refresh(); };
     bar.append(toggle);
-    // Only inside a project: All work spans several and a per-project setting
-    // has nothing to attach to.
-    if (state.projectId) bar.append(viewPicker());
     if (state.projectId) bar.append(newEpicButton());
     root.append(bar);
   }
@@ -4654,9 +4655,7 @@ function renderTasks(root) {
     if (epics) {
       renderEpicList(root, shown);
     } else {
-      const list = el("section", { className: "card" });
-      shown.forEach((t) => list.append(taskRow(t)));
-      root.append(list);
+      renderTaskList(root, shown);
     }
   } else if (mode === "table") {
     renderTaskTable(root, shown);
@@ -7315,7 +7314,7 @@ async function renderSettingsSections(root) {
   const appearance = el("div", { className: "setting" });
   appearance.append(el("h3", { textContent: "Appearance" }));
   appearance.append(el("p", {
-    textContent: "Paper is the original light look. System follows whatever the computer is set to and changes with it, so on a dark computer it is dark. Paper and Dark pin the window regardless. The sun or moon button beside Settings at the foot of the sidebar switches between all three in one click.",
+    textContent: "Paper is the original light look. System follows whatever the computer is set to and changes with it, so on a dark computer it is dark. Paper and Dark pin the window regardless. The half-moon button at the bottom of the left rail switches between all three in one click.",
   }));
 
   const themes = el("div", { className: "seg", role: "group" });
@@ -10635,6 +10634,7 @@ function runStateChip(run, tag = "span") {
 // Fixed markup only, never anything from the database.
 const HOME_ICONS = {
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  house: '<path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v9.5h4.5V14h4v5.5h4.5V10"/>',
   moon: '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>',
   auto: '<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/>',
   inbox: '<path d="M3 13h5l1.5 3h5L16 13h5"/><path d="M5.5 5h13L21 13v6H3v-6z"/>',
@@ -13271,7 +13271,7 @@ function paintSidebar() {
   const count = (n) => (n ? el("span", { className: "count", textContent: String(n) }) : null);
   const nav = el("div", { className: "nav" });
   nav.append(
-    navRow("today", "sun", "Home", count(todayItems().length), () => navigate({ projectId: null, view: "today", query: "" })),
+    navRow("today", "house", "Home", count(todayItems().length), () => navigate({ projectId: null, view: "today", query: "" })),
     navRow("inbox", "inbox", "Needs you", waiting ? el("span", { className: "badge hot", textContent: String(waiting) }) : null,
       () => navigate({ projectId: null, view: "inbox", query: "" })),
     navRow("runs", "runs", "Runs", running.length ? el("span", { className: "badge live" }, el("span", { className: "live-dot" }), String(running.length)) : null,
@@ -13378,15 +13378,7 @@ function paintSidebar() {
 
   const add = el("button", { className: "btn wide", type: "button" }, homeIcon("plus"), "New project");
   add.onclick = () => createProject();
-  const gear = el("button", { className: "btn gear", type: "button", title: state.projectId ? "Settings for this project" : "Settings" }, homeIcon("gear"));
-  gear.setAttribute("aria-label", gear.title);
-  gear.onclick = () => navigate(state.projectId ? { view: "project" } : { projectId: null, view: "settings", query: "" });
-  // One click through System, Paper and Dark, beside the gear, because the
-  // paper look was otherwise three levels down in Settings.
-  const theme = el("button", { className: "btn gear theme-btn", type: "button" });
-  paintThemeButton(theme);
-  theme.onclick = () => cycleTheme();
-  foot.append(customizations(), add, theme, gear);
+  foot.append(customizations(), add);
 }
 
 /**
