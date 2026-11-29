@@ -19,7 +19,8 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 
-const DEFAULT_LIBRARY_URL = "https://ray-hughes.github.io/delphi-extensions/registry.json";
+const DEFAULT_LIBRARY_URL = "https://ray-hughes.github.io/vesra-extensions/registry.json";
+const LEGACY_LIBRARY_URL = "https://ray-hughes.github.io/delphi-extensions/registry.json"; // legacy: delphi, remove in 2.2
 
 // Ships with Delphi. Tasks is core and cannot be turned off.
 const BUILTIN_DEFAULTS = {
@@ -122,7 +123,9 @@ function vaMode(dirs, state = load(dirs), env = process.env) {
 }
 
 function libraryUrl(state, env = process.env) {
-  return env.DELPHI_LIBRARY_URL || state.libraryUrl || DEFAULT_LIBRARY_URL;
+  const url = env.DELPHI_LIBRARY_URL || state.libraryUrl || DEFAULT_LIBRARY_URL;
+  // The old default is not a custom choice: it follows the default when the library moves.
+  return url === LEGACY_LIBRARY_URL ? DEFAULT_LIBRARY_URL : url;
 }
 
 /** Appends one line to the extension audit log. Never throws: auditing must not break the thing audited. */
@@ -146,6 +149,6 @@ function readAudit(dirs, limit = 200) {
 }
 
 module.exports = {
-  DEFAULT_LIBRARY_URL, BUILTIN_DEFAULTS, CORE, LEGACY_ON,
+  DEFAULT_LIBRARY_URL, LEGACY_LIBRARY_URL, BUILTIN_DEFAULTS, CORE, LEGACY_ON,
   resolveDirs, load, save, mutate, seed, builtinEnabled, vaMode, libraryUrl, appendAudit, readAudit,
 };

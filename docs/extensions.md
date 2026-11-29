@@ -245,7 +245,7 @@ runs when it is on.
 
 The library is a static `registry.json` (see `delphi-extensions-seed/README.md`
 for the format and the publish-by-PR flow). The address is
-`https://ray-hughes.github.io/delphi-extensions/registry.json` unless
+`https://ray-hughes.github.io/vesra-extensions/registry.json` (the old `delphi-extensions` address is tried when it does not answer, and a stored copy of it follows the default) unless
 `DELPHI_LIBRARY_URL`, `delphi ext library <url>` or the `ext:setLibrary` IPC
 changes it. `file://` paths and loopback http work too.
 
