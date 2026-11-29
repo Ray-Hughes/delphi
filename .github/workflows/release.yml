@@ -81,13 +81,13 @@ jobs:
       # green build, a dmg, a release page, and an app that could not open a
       # window. tools/package_test.js reads the real app.asar and follows every
       # require in it, starts the MCP server from Resources/, and launches the app
-      # with DELPHI_SMOKE=1 against a database from before 1.6, checking that it
+      # with VESRA_SMOKE=1 against a database from before 1.6, checking that it
       # loads its window and migrates. The publish job needs this one, so a build
       # that cannot start is never released.
       - name: Check the packaged app starts
         shell: bash
         run: |
-          if [ "${{ runner.os }}" = "macOS" ]; then app="release/mac-$(uname -m | sed 's/x86_64/x64/')/Delphi.app"; else app="release/win-unpacked"; fi
+          if [ "${{ runner.os }}" = "macOS" ]; then app="release/mac-$(uname -m | sed 's/x86_64/x64/')/Vesra.app"; else app="release/win-unpacked"; fi
           # The electron package fetches its binary on first require and says so
           # on stdout, which would land in the path below. So require it once on
           # its own first, and only then ask for the path.
@@ -139,21 +139,21 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           notes=$(cat <<'BODY'
-          Download for your platform below, or from https://ray-hughes.github.io/delphi/
+          Download for your platform below, or from https://ray-hughes.github.io/vesra/
 
           | Platform | File |
           | --- | --- |
-          | macOS, Apple Silicon | `Delphi-mac-arm64.dmg` |
-          | macOS, Intel | `Delphi-mac-x64.dmg` |
-          | Windows 10 and 11 | `Delphi-Setup.exe` |
+          | macOS, Apple Silicon | `Vesra-mac-arm64.dmg` |
+          | macOS, Intel | `Vesra-mac-x64.dmg` |
+          | Windows 10 and 11 | `Vesra-Setup.exe` |
 
           **The first launch will stop you once.** These builds are not signed with a
           paid certificate yet.
 
           On macOS, open it and click **Done** on the warning, not Move to Trash. Then
           go to System Settings, Privacy and Security, and click **Open Anyway** next to
-          the message about Delphi. Or clear the flag directly:
-          `xattr -dr com.apple.quarantine /Applications/Delphi.app`
+          the message about Vesra. Or clear the flag directly:
+          `xattr -dr com.apple.quarantine /Applications/Vesra.app`
 
           On Windows, click **More info** and then **Run anyway**.
 
@@ -167,6 +167,6 @@ jobs:
           else
             gh release create "$TAG" installers/* \
               --repo "$GITHUB_REPOSITORY" \
-              --title "Delphi ${TAG#v}" \
+              --title "Vesra ${TAG#v}" \
               --notes "$notes"
           fi

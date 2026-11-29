@@ -31,8 +31,8 @@ const sentence = () => Array.from({ length: 14 }, word).join(" ");
 const pct = (xs, p) => xs.slice().sort((a, b) => a - b)[Math.min(xs.length - 1, Math.floor(xs.length * p))];
 
 (async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "delphi-actbench-"));
-  fs.writeFileSync(path.join(dir, "delphi.toml"), 'profile = "standard"\n[redaction]\nlevel = "standard"\ninternal = false\n[curation]\nqueue_entity_extraction = false\n');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "vesra-actbench-"));
+  fs.writeFileSync(path.join(dir, "vesra.toml"), 'profile = "standard"\n[redaction]\nlevel = "standard"\ninternal = false\n[curation]\nqueue_entity_extraction = false\n');
   const files = [];
   for (let i = 0; i < 8; i++) {
     const f = path.join(dir, `f${i}.js`);

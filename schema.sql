@@ -1,4 +1,4 @@
--- Delphi: projects hold tasks, notes and links.
+-- Vesra: projects hold tasks, notes and links.
 --
 -- The unit of thought here is the project, not the task. A flat task list stops
 -- being useful past about thirty items because nothing tells you which of them
@@ -218,7 +218,7 @@ CREATE TABLE IF NOT EXISTS audit (
   -- is all rows before these columns have. See agent/audit.js. session_id has
   -- no REFERENCES on purpose: deleting a session must not cascade into, or
   -- null, the History of what it did.
-  actor       TEXT,                   -- DELPHI_ACTOR, or 'you' from the window
+  actor       TEXT,                   -- VESRA_ACTOR, or 'you' from the window
   actor_type  TEXT,                   -- human | agent | tool
   session_id  INTEGER,
   job_id      INTEGER,                -- the job that made it, when one did
@@ -268,7 +268,7 @@ CREATE TABLE IF NOT EXISTS repos (
   base_branch  TEXT,   -- null = detect (origin/HEAD, then main, then master)
   setup_cmd    TEXT,   -- null = not detected yet; '' = detected, nothing to run
   copy_files   TEXT,   -- null = '.env,.env.local'; comma separated, untracked, never overwritten
-  setup_cmd_detected INTEGER NOT NULL DEFAULT 0   -- 1 = setup_cmd is what Delphi detected, 0 = a person set it (or nothing yet)
+  setup_cmd_detected INTEGER NOT NULL DEFAULT 0   -- 1 = setup_cmd is what Vesra detected, 0 = a person set it (or nothing yet)
 );
 CREATE INDEX IF NOT EXISTS idx_repos_project ON repos(project_id);
 
@@ -311,7 +311,7 @@ CREATE INDEX IF NOT EXISTS idx_organizers_project ON organizers(project_id, sort
 
 CREATE INDEX IF NOT EXISTS idx_tasks_organizer ON tasks(organizer_id);
 
--- One row per imported thing. Partial, because every row Delphi created itself
+-- One row per imported thing. Partial, because every row Vesra created itself
 -- has no external key and those are not the rows this is protecting.
 CREATE UNIQUE INDEX IF NOT EXISTS idx_tasks_external_key
   ON tasks(external_key) WHERE external_key IS NOT NULL;
@@ -434,7 +434,7 @@ CREATE INDEX IF NOT EXISTS idx_pw_project   ON project_workspaces(project_id);
 
 -- Scratchpads: the working document an agent keeps while it thinks.
 --
--- Every harness already keeps one, and until now it kept it somewhere Delphi
+-- Every harness already keeps one, and until now it kept it somewhere Vesra
 -- could not see: a file in /tmp, a heading in its own context, a plan that dies
 -- with the session. A pad is that document, stored, so the next session and
 -- every other agent can read it.
@@ -504,7 +504,7 @@ CREATE INDEX IF NOT EXISTS idx_tasks_pad ON tasks(pad_id);
 --
 -- That is the whole bet of this table. These CLIs move fast and rename flags
 -- between releases. If the argv lives in a source file, every rename is a new
--- version of Delphi that somebody has to ship and everybody has to install. If
+-- version of Vesra that somebody has to ship and everybody has to install. If
 -- it lives here, it is an edit in Settings.
 --
 -- The four built-in rows are seeded from harness.js on first open, with INSERT
@@ -521,7 +521,7 @@ CREATE TABLE IF NOT EXISTS harnesses (
   -- The argv template, as JSON. See harness.js for the two rules: a nested list
   -- is a group that drops out when a placeholder in it has no value, and
   -- {mcpFlags} splices in however many arguments that harness needs to be told
-  -- about Delphi's own MCP server.
+  -- about Vesra's own MCP server.
   args_json  TEXT NOT NULL,
   -- Which mapper reads its output: claude-stream-json, codex-json, copilot-json
   -- or text.
@@ -530,7 +530,7 @@ CREATE TABLE IF NOT EXISTS harnesses (
   mcp_style  TEXT NOT NULL DEFAULT 'none',
   enabled    INTEGER NOT NULL DEFAULT 1,
   sort_order INTEGER NOT NULL DEFAULT 0,
-  -- What this row looked like when Delphi last seeded it. That is how a built-in
+  -- What this row looked like when Vesra last seeded it. That is how a built-in
   -- definition nobody has touched can be kept current while an edited one is
   -- left alone. See db.js seedHarnesses: the alternative, never updating, means
   -- a flag that turns out to be wrong stays wrong on every install that already
@@ -548,9 +548,9 @@ CREATE TABLE IF NOT EXISTS harnesses (
 -- Handoffs: one agent asking another to do something.
 --
 -- The thing this makes possible: from a Claude tab, "send this branch to Codex
--- to review". Delphi finds or makes the Codex session, runs the request in it,
+-- to review". Vesra finds or makes the Codex session, runs the request in it,
 -- keeps the reply, and wakes the agent that asked. Neither agent knows the other
--- exists; they both know Delphi.
+-- exists; they both know Vesra.
 --
 -- A row rather than a message queue, because the interesting states are not
 -- "sent" and "delivered". They are queued, running, ready to collect, and
@@ -669,7 +669,7 @@ CREATE TABLE IF NOT EXISTS locks (
 );
 
 -- Workbenches: a git worktree per task, so two pieces of work never share one
--- checkout. The folder and branch are real; this row is what Delphi knows about
+-- checkout. The folder and branch are real; this row is what Vesra knows about
 -- them, kept so a folder deleted by hand shows up as Missing rather than as a
 -- task that quietly forgot where its work was.
 --
@@ -695,7 +695,7 @@ CREATE TABLE IF NOT EXISTS workbenches (
   -- housekeeping will finish a closing from. Anything on disk can be forged;
   -- this row cannot be, by a shell alone.
   closing_mode  TEXT,   -- 'discard' | 'finish'
-  closing_ref   TEXT,   -- the copy, refs/delphi/...
+  closing_ref   TEXT,   -- the copy, refs/vesra/...
   closing_trash TEXT,   -- where the folder was moved
   closing_at    TEXT,
   closing_actor TEXT
@@ -712,7 +712,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_workbenches_path
 
 -- What this file is, as opposed to what is in it. db_id is a uuid minted once,
 -- the first time a process that knows about this table opens the file (see
--- agent/identity.js), and never changed: it is how the app, `delphi doctor`
+-- agent/identity.js), and never changed: it is how the app, `vesra doctor`
 -- and an agent's whoami can tell two databases apart, and how a server the app
 -- launched refuses to write to any file but the one it was launched for. The
 -- app's heartbeat is deliberately not here: a write every 30 seconds would look

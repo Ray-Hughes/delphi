@@ -6,14 +6,14 @@
  *   1. the GitHub Copilot CLI (`copilot`, non-interactive: --prompt, JSON lines),
  *   2. Claude Code (`claude -p`, stream-json),
  *   3. a command the person set in Settings, read as plain text,
- *   4. an Anthropic API key through Delphi's own chat (`backend.agentFallback`).
+ *   4. an Anthropic API key through Vesra's own chat (`backend.agentFallback`).
  * The argument lists are the rows in harness.js, so a flag that moves in a CLI
  * release is changed in one place. Neither runs with tools: a Copilot turn is
  * not given --allow-all-tools, and Claude is started with `--tools ""`, so an
  * extension's turn can read its prompt and answer and cannot touch the folder.
  *
  * The Copilot SDK (@github/copilot-sdk) is looked for and reported by detect()
- * but not driven: it is not a dependency of Delphi, and a path nobody can run
+ * but not driven: it is not a dependency of Vesra, and a path nobody can run
  * here is not one to ship.
  *
  * One bad answer is retried once, with what was wrong with it. Cancelling or

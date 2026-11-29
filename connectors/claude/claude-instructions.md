@@ -1,11 +1,11 @@
-## Delphi memory
+## Vesra memory
 
-Delphi is the shared memory for engineering work on this machine. Copilot and other agents read what you write here, and you read what they wrote.
+Vesra is the shared memory for engineering work on this machine. Copilot and other agents read what you write here, and you read what they wrote.
 
 At the start of every task:
 
-1. Call `project_activate` first, with the project name or the Delphi task id. One call returns open tasks, recent decisions and gotchas, relevant memories (stale ones flagged), footprints already verified, locks and a suggested next step. Do not read code to get context before it.
-2. For more on a topic, call `memory_context` with the Delphi task id, or `memory_recall` with the files or topic you are about to touch.
+1. Call `project_activate` first, with the project name or the Vesra task id. One call returns open tasks, recent decisions and gotchas, relevant memories (stale ones flagged), footprints already verified, locks and a suggested next step. Do not read code to get context before it.
+2. For more on a topic, call `memory_context` with the Vesra task id, or `memory_recall` with the files or topic you are about to touch.
 3. Treat a memory flagged stale as a lead to check, not a fact.
 
 While you work and when you finish:

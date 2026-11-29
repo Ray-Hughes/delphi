@@ -6,7 +6,7 @@
 // test-runtime: node
 //
 // Pure: no database and no Electron, so plain node is enough. The format is what
-// people copy out of Delphi and paste into a ticket or a terminal, and the ways
+// people copy out of Vesra and paste into a ticket or a terminal, and the ways
 // it goes wrong are all quiet: a {} block eaten as text, a fenced "$ " line read
 // as an entry, a body that comes back one blank line shorter.
 
@@ -107,7 +107,7 @@ check("a fenced $ line is not an entry", fences.entries.length, 3);
 check("the fence comes back byte for byte", fences.entries[0].body,
       "here is the script\n```sh\n$ npm test\n> not a say\n= not a decide\n---\n```");
 check("short output is meta.out, not the body",
-      [fences.entries[1].body, fences.entries[1].meta.out], ["npm test", "> delphi@1.5.0 test\n49/49 checks passed"]);
+      [fences.entries[1].body, fences.entries[1].meta.out], ["npm test", "> vesra@1.5.0 test\n49/49 checks passed"]);
 check("a running entry", fences.entries[2].meta, { state: "running", cwd: "/Users/ray/src/app" });
 
 // ---------------------------------------------------------------------------

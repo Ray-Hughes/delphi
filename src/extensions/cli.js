@@ -1,8 +1,8 @@
 /**
- * delphi ext: the extension commands, and the dispatch of CLI subcommands that
+ * vesra ext: the extension commands, and the dispatch of CLI subcommands that
  * running extensions register.
  *
- * Kept out of bin/delphi so the command line's file stays about Sheets. Nothing
+ * Kept out of bin/vesra so the command line's file stays about Sheets. Nothing
  * here starts an installed extension's process: the command line changes state
  * (extensions.json) and the running app or MCP server notices and reconciles.
  */
@@ -11,16 +11,16 @@ const { createHost } = require("./index");
 const state = require("./state");
 
 const USAGE = [
-  "delphi ext list                        what is installed and what is on",
-  "delphi ext search [text]               browse the library",
-  "delphi ext install <id|./file.tgz>     install from the library or a local package",
+  "vesra ext list                        what is installed and what is on",
+  "vesra ext search [text]               browse the library",
+  "vesra ext install <id|./file.tgz>     install from the library or a local package",
   "         [--sha256 <hex>] [--yes] [--with-requires]",
-  "delphi ext enable <id> [--with-requires] [--yes]",
-  "delphi ext disable <id> [--cascade]",
-  "delphi ext update [id] [--yes]         update one extension, or all library-installed ones",
-  "delphi ext rollback <id>               go back to the version before the last update",
-  "delphi ext remove <id> [--keep-data]   uninstall",
-  "delphi ext library [url|--reset]       show or set the library address",
+  "vesra ext enable <id> [--with-requires] [--yes]",
+  "vesra ext disable <id> [--cascade]",
+  "vesra ext update [id] [--yes]         update one extension, or all library-installed ones",
+  "vesra ext rollback <id>               go back to the version before the last update",
+  "vesra ext remove <id> [--keep-data]   uninstall",
+  "vesra ext library [url|--reset]       show or set the library address",
   "",
   "--json prints machine-readable output. --yes accepts the permissions shown.",
   "",
@@ -71,7 +71,7 @@ function makeConfirm(flags, io) {
 }
 
 /**
- * Runs `delphi ext ...`. Returns the exit code. `io` is { out, err } for tests.
+ * Runs `vesra ext ...`. Returns the exit code. `io` is { out, err } for tests.
  */
 async function runExt(args, { io, env = process.env, dbPath, dirs, fetchImpl, confirm } = {}) {
   io = io || { out: (s) => process.stdout.write(s), err: (s) => process.stderr.write(s) };
@@ -147,11 +147,11 @@ async function runExt(args, { io, env = process.env, dbPath, dirs, fetchImpl, co
         return ok(host.libraryUrl(), { url: host.libraryUrl() });
       }
       default:
-        io.err(`delphi ext: no command '${verb}'.\n\n${USAGE}`);
+        io.err(`vesra ext: no command '${verb}'.\n\n${USAGE}`);
         return 1;
     }
   } catch (error) {
-    io.err(`delphi: ${error.message}\n`);
+    io.err(`vesra: ${error.message}\n`);
     return 1;
   }
 }
@@ -163,7 +163,7 @@ async function runExt(args, { io, env = process.env, dbPath, dirs, fetchImpl, co
 function gate(command, host) {
   const owner = host.cliOwners().get(command);
   if (!owner || host.isEnabled(owner)) return null;
-  return `delphi: ${command} is part of the ${owner} extension, which is off. Turn it on with: delphi ext enable ${owner}\n`;
+  return `vesra: ${command} is part of the ${owner} extension, which is off. Turn it on with: vesra ext enable ${owner}\n`;
 }
 
 /**
@@ -180,7 +180,7 @@ async function runExtensionCommand(name, args, host) {
     else if (out !== undefined && out !== null) process.stdout.write(JSON.stringify(out, null, 2) + "\n");
     return 0;
   } catch (error) {
-    process.stderr.write(`delphi: ${error.message}\n`);
+    process.stderr.write(`vesra: ${error.message}\n`);
     return 1;
   } finally {
     await host.shutdown().catch(() => {});

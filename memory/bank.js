@@ -1,14 +1,15 @@
 // The memory bank: remember and recall over a bundle (memory/store.js).
 //
 // This is the API surface the MCP tools and the CLI will sit on, so it takes no
-// profile and no redaction setting: both come from delphi.toml (memory/config.js)
+// profile and no redaction setting: both come from vesra.toml (memory/config.js)
 // and can only be changed by memory/admin.js. A call that tries to pass one is
 // refused rather than ignored.
 //
-// Nothing here calls out. Embeddings come from an embedder named in delphi.toml or
+// Nothing here calls out. Embeddings come from an embedder named in vesra.toml or
 // handed to openMemoryBank; with neither, remember stores text and FTS and recall
 // is keyword search, and that is a complete, supported mode, not a degraded one.
 
+const { env: getEnv } = require("../env");
 const fs = require("fs");
 const path = require("path");
 const { openMemoryStore, ulid } = require("./store");
@@ -49,9 +50,9 @@ function refuseSettings(args) {
 /**
  * @param {string} dir the bundle folder
  * @param {object} [options]
- * @param {object} [options.embedder] overrides delphi.toml (a test, or a provider the caller owns)
+ * @param {object} [options.embedder] overrides vesra.toml (a test, or a provider the caller owns)
  * @param {() => number} [options.now]
- * @param {string} [options.actor] who every write is recorded as; the MCP server passes DELPHI_ACTOR
+ * @param {string} [options.actor] who every write is recorded as; the MCP server passes VESRA_ACTOR
  * @param {string} [options.root] what relative anchor paths are relative to
  * @param {{taskStatus?: Function, task?: Function, urlEtag?: Function}} [options.resolvers] lookups the bank cannot do itself
  * @param {() => string} [options.sessionId]
@@ -62,13 +63,13 @@ function openMemoryBank(dir, options = {}) {
   const now = options.now || Date.now;
   const resolvers = options.resolvers || {};
   // Taken from the server, never from a call: an agent cannot write as someone else.
-  const actor = () => options.actor || process.env.DELPHI_ACTOR || "agent";
+  const actor = () => options.actor || getEnv("ACTOR") || "agent";
   const checker = createChecker({ root: options.root || process.cwd(), resolvers, now });
   const life = makeLifecycle({ store, getConfig: () => watch.get(), checker, now, actor });
   const jobs = makeJobs({ store, now, actor, life });
   const curation = makeCuration({ store, getConfig: () => watch.get(), now, actor, jobs });
   const cache = makeCache({ store, getConfig: () => watch.get(), now, sessionId: options.sessionId || (() => null) });
-  const audit = makeAudit({ store, getConfig: () => watch.get(), now, actor, ide: () => options.ide || process.env.DELPHI_IDE || null });
+  const audit = makeAudit({ store, getConfig: () => watch.get(), now, actor, ide: () => options.ide || getEnv("IDE") || null });
   const projectOf = (id) => (store.getItem(id) || {}).project_id ?? null;
   // A blocked write is logged by rule only; the refused text is never kept.
   const logRefusal = (error, via) => {
@@ -104,7 +105,7 @@ function openMemoryBank(dir, options = {}) {
     const active = store.db.prepare("SELECT COUNT(*) AS n FROM memory_items WHERE status = 'active'").get().n;
     if (active < 2) return;
     if (store.db.prepare("SELECT 1 FROM curation_jobs WHERE kind = 'consolidate' AND status IN ('pending','claimed') LIMIT 1").get()) return;
-    jobs.queue("consolidate", { note: "Run memory_consolidate (delphi mem consolidate), then submit {\"ran\": true}." });
+    jobs.queue("consolidate", { note: "Run memory_consolidate (vesra mem consolidate), then submit {\"ran\": true}." });
   }
 
   // The VA protected profile takes only embedders that cannot reach a network.

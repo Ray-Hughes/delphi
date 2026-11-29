@@ -4,6 +4,7 @@
 // permission), projectFolderFor on top of it, and ctx.network.download against a
 // local mock server (hash, size limit, allowlist, audit).
 
+const { env: getEnv } = require("../env");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
@@ -11,13 +12,13 @@ const http = require("http");
 const crypto = require("crypto");
 const { execFileSync } = require("child_process");
 
-const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "delphi-ext-projects-")));
-process.env.DELPHI_DATA_DIR = dir;
-delete process.env.DELPHI_DB_ID;
-process.env.DELPHI_DB = path.join(dir, "delphi.db");
-for (const real of [path.join(os.homedir(), "va", "delphi", "delphi.db"),
-                    path.join(os.homedir(), "Library", "Application Support", "Delphi", "delphi.db")]) {
-  if (path.resolve(process.env.DELPHI_DB) === real) { console.error("refusing to run against a real database"); process.exit(1); }
+const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "vesra-ext-projects-")));
+process.env.VESRA_DATA_DIR = dir;
+delete process.env.VESRA_DB_ID;
+process.env.VESRA_DB = path.join(dir, "vesra.db");
+for (const real of [path.join(os.homedir(), "va", "vesra", "vesra.db"),
+                    path.join(os.homedir(), "Library", "Application Support", "Vesra", "vesra.db")]) {
+  if (path.resolve(getEnv("DB")) === real) { console.error("refusing to run against a real database"); process.exit(1); }
 }
 
 const db = require("../db");
@@ -59,7 +60,7 @@ async function projectTests(name, routeEnv) {
   db.createRepo({ projectId: shelved.id, name: "x", path: folder(`${tag}-shelved`) });
   db.handle().prepare("UPDATE projects SET status = 'archived' WHERE id = ?").run(shelved.id);
 
-  const server = openServer({ actor: `ext-test:${tag}`, env: { DELPHI_AUTHOR_TYPE: "agent", DELPHI_EXT_DEFAULTS: "", ...routeEnv }, clientName: "test", warn: () => {} });
+  const server = openServer({ actor: `ext-test:${tag}`, env: { VESRA_AUTHOR_TYPE: "agent", VESRA_EXT_DEFAULTS: "", ...routeEnv }, clientName: "test", warn: () => {} });
   await server.start();
   try {
     const listed = (await server.request("tools/list", {})).tools.map((x) => x.name);
@@ -180,7 +181,7 @@ async function downloadTests() {
 (async () => {
   await projectTests("node:sqlite", {});
   const hasBinary = (process.env.PATH || "").split(path.delimiter).some((d) => d && fs.existsSync(path.join(d, process.platform === "win32" ? "sqlite3.exe" : "sqlite3")));
-  if (hasBinary) await projectTests("sqlite3 binary", { DELPHI_SQLITE_ROUTE: "binary" });
+  if (hasBinary) await projectTests("sqlite3 binary", { VESRA_SQLITE_ROUTE: "binary" });
   else console.log("\nSKIP sqlite3 binary route: no sqlite3 on PATH");
   await downloadTests();
   try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); } catch { /* the database file is still open on Windows */ }

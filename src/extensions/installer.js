@@ -7,7 +7,7 @@
  *   1. find the release (library entry) or read the file (local .tgz)
  *   2. download, and compare the SHA-256 with registry.json; a mismatch stops here
  *   3. unpack to a staging folder with node:zlib and the small tar reader (tar.js)
- *   4. validate the manifest, the Delphi version range and `requires`
+ *   4. validate the manifest, the Vesra version range and `requires`
  *   5. show the permissions and wait for the user to confirm
  *   6. move into <extensionsDir>/<id>/<version>/, record in extensions.json
  *
@@ -27,7 +27,7 @@ const tar = require("./tar");
 const library = require("./library");
 const state = require("./state");
 const permissions = require("./permissions");
-const { MANIFEST_FILE, validateManifest, formatErrors } = require("./manifest");
+const { MANIFEST_FILE, manifestPath, validateManifest, formatErrors } = require("./manifest");
 const { ExtensionError } = require("./services");
 
 class InstallError extends ExtensionError {}
@@ -74,7 +74,7 @@ class Installer {
       const have = installed.get(e.id);
       return {
         id: e.id, name: e.name, description: e.description, repo: e.repo, author: e.author,
-        latest: e.latest, vaApproved: e.vaApproved, delphi: e.releases[e.latest].delphi || null,
+        latest: e.latest, vaApproved: e.vaApproved, vesra: e.releases[e.latest].vesra || null,
         installed: have ? have.version : null,
         updateAvailable: Boolean(have && have.version && semver.compare(e.latest, have.version) > 0),
       };
@@ -95,7 +95,8 @@ class Installer {
     let version = null;
     let expected = null;
     let origin;
-    let registryDelphi = null;
+    let registryVesra = null;
+    let registryLegacy = false;
     if (source.file) {
       const file = path.resolve(source.file);
       if (!fs.existsSync(file)) throw new InstallError(`There is no file ${file}.`, "NOT_FOUND");
@@ -117,7 +118,8 @@ class Installer {
       const picked = library.pickRelease(entry, { version: source.version, appVersion: this.host.appVersion });
       version = picked.version;
       expected = picked.release.sha256;
-      registryDelphi = picked.release.delphi || null;
+      registryVesra = picked.release.vesra || null;
+      registryLegacy = Boolean(picked.release.legacyEngine);
       const where = library.assetLocation(entry, version, picked.release, this.registryUrl || this.host.libraryUrl());
       buffer = await library.readBytes(where, { fetchImpl: this.fetchImpl });
       origin = "library";
@@ -131,7 +133,7 @@ class Installer {
     try {
       tar.extract(tar.readTgz(buffer), stage);
       let json;
-      try { json = JSON.parse(fs.readFileSync(path.join(stage, MANIFEST_FILE), "utf8")); }
+      try { json = JSON.parse(fs.readFileSync(manifestPath(stage), "utf8")); }
       catch { throw new InstallError(`The package has no readable ${MANIFEST_FILE} at its root.`, "BAD_PACKAGE"); }
       const checked = validateManifest(json);
       if (!checked.ok) throw new InstallError(`The package's manifest is not valid:\n${formatErrors(checked.errors)}`, "BAD_PACKAGE");
@@ -141,8 +143,8 @@ class Installer {
       if (version && manifest.version !== version) throw new InstallError(`The library lists version ${version} but the package is ${manifest.version}.`, "BAD_PACKAGE");
       if (!fs.existsSync(path.join(stage, manifest.main))) throw new InstallError(`The package's main file ${manifest.main} is missing.`, "BAD_PACKAGE");
       const app = this.host.appVersion;
-      if (app && !semver.satisfies(app, manifest.delphi)) throw new InstallError(`${manifest.name} ${manifest.version} works with Delphi ${manifest.delphi}, and this is Delphi ${app}.`, "INCOMPATIBLE");
-      if (app && registryDelphi && !semver.satisfies(app, registryDelphi)) throw new InstallError(`${manifest.name} ${manifest.version} works with Delphi ${registryDelphi}, and this is Delphi ${app}.`, "INCOMPATIBLE");
+      if (app && !semver.engineOk(app, manifest.vesra, manifest.legacyEngine)) throw new InstallError(`${manifest.name} ${manifest.version} works with Vesra ${manifest.vesra}, and this is Vesra ${app}.`, "INCOMPATIBLE");
+      if (app && registryVesra && !semver.engineOk(app, registryVesra, registryLegacy)) throw new InstallError(`${manifest.name} ${manifest.version} works with Vesra ${registryVesra}, and this is Vesra ${app}.`, "INCOMPATIBLE");
 
       const missingRequires = [];
       for (const r of manifest.requires) {
@@ -319,7 +321,7 @@ class Installer {
   remove(id, { keepData = false, cascade = false, actor = "user" } = {}) {
     const rec = this.host.record(id);
     if (!rec) throw new InstallError(`No extension called ${id}.`, "NOT_FOUND");
-    if (rec.kind === "builtin") throw new InstallError(`${id} ships with Delphi and cannot be removed. You can turn it off instead.`, "BUILTIN");
+    if (rec.kind === "builtin") throw new InstallError(`${id} ships with Vesra and cannot be removed. You can turn it off instead.`, "BUILTIN");
     if (this.host.isEnabled(id)) this.host.disable(id, { cascade, actor });
     state.mutate(this.dirs, (st) => {
       delete st.extensions[id];

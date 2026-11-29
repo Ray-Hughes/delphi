@@ -2,8 +2,8 @@
 //
 // Work that needs judgment (entities beyond the obvious, summaries, merges) is
 // queued as a job with the exact JSON shape its answer must take. An agent claims
-// one with curation_next and answers with curation_submit; Delphi checks the
-// answer against the shape before it touches the bank. Delphi never calls a model.
+// one with curation_next and answers with curation_submit; Vesra checks the
+// answer against the shape before it touches the bank. Vesra never calls a model.
 //
 // The cache is a scratch space for agents, not memory: values expire, are not
 // searched, and still go through redaction, because "just a cache" is how a token

@@ -4,7 +4,7 @@
   "version": "1.0.0",
   "description": "Reserved for the text layer over tasks. Nothing is wired to it yet.",
   "author": "ray-hughes",
-  "delphi": ">=1.8.0",
+  "vesra": ">=2.0.0",
   "main": "main.js",
   "builtin": true,
   "requires": [],

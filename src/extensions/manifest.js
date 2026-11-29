@@ -1,5 +1,5 @@
 /**
- * Validates delphi-extension.json by hand.
+ * Validates vesra-extension.json by hand.
  *
  * No schema library: the repo has no runtime dependencies, and this has to load
  * under a plain Node in the MCP server and the CLI. validateManifest never
@@ -13,18 +13,23 @@
  * failure later.
  */
 
+const fs = require("fs");
+const path = require("path");
 const semver = require("./semver");
 const permissions = require("./permissions");
 
-const MANIFEST_FILE = "delphi-extension.json";
+const MANIFEST_FILE = "vesra-extension.json";
+// Packages built for Delphi keep their old file name and engine field until they are rebuilt.
+const LEGACY_MANIFEST_FILE = "delphi-extension.json"; // legacy: delphi, remove in 2.2
 const ID = /^[a-z][a-z0-9-]{0,63}$/;
 const TOOL = /^[a-z][a-z0-9_]{0,63}$/;
 const CLI_NAME = /^[a-z][a-z0-9-]{0,31}$/;
 const SETTING_TYPES = ["string", "number", "boolean"];
-const TOP = ["$schema", "id", "name", "version", "description", "author", "repo", "delphi", "main", "ui", "requires", "permissions", "contributes", "builtin"];
+// legacy: delphi, remove in 2.2 (the `delphi` engine field)
+const TOP = ["$schema", "id", "name", "version", "description", "author", "repo", "vesra", "delphi", "main", "ui", "requires", "permissions", "contributes", "builtin"];
 const CONTRIBUTES = ["views", "commands", "cli", "mcpTools", "settings"];
 
-// Commands that exist in bin/delphi already. An installable extension may not
+// Commands that exist in bin/vesra already. An installable extension may not
 // shadow them; a built-in may name its own.
 const RESERVED_CLI = new Set([
   "ext", "help", "doctor", "shell-init", "open", "cat", "say", "note", "run", "ask", "decide", "promote", "file", "out",
@@ -49,6 +54,9 @@ function validateManifest(input, { builtin = false } = {}) {
   if (!isObject(input)) return { ok: false, errors: [{ path: "", message: "The manifest must be a JSON object." }], manifest: null };
 
   for (const key of Object.keys(input)) if (!TOP.includes(key)) bad(key, `Unknown field "${key}".`);
+  // `delphi` is the old name of the engine field; `vesra` wins when both are there.
+  const legacyEngine = input.vesra === undefined && input.delphi !== undefined; // legacy: delphi, remove in 2.2
+  if (legacyEngine) input = { ...input, vesra: input.delphi };
 
   const text = (key, required = true) => {
     if (input[key] === undefined) { if (required) bad(key, `"${key}" is required.`); return; }
@@ -63,12 +71,12 @@ function validateManifest(input, { builtin = false } = {}) {
   text("description");
   text("author");
   if (input.repo !== undefined && (typeof input.repo !== "string" || !/^https?:\/\/\S+$/.test(input.repo))) bad("repo", '"repo" must be an http(s) URL.');
-  if (input.delphi === undefined) bad("delphi", '"delphi" (the Delphi version range this works with) is required.');
-  else if (!semver.validRange(input.delphi)) bad("delphi", `"delphi" must be a version range such as ">=0.9.0", not ${JSON.stringify(input.delphi)}.`);
+  if (input.vesra === undefined) bad("vesra", '"vesra" (the Vesra version range this works with) is required.');
+  else if (!semver.validRange(input.vesra)) bad(legacyEngine ? "delphi" : "vesra", `"${legacyEngine ? "delphi" : "vesra"}" must be a version range such as ">=0.9.0", not ${JSON.stringify(input.vesra)}.`);
   if (input.main === undefined) bad("main", '"main" is required.');
   else if (!safeRelative(input.main)) bad("main", '"main" must be a relative path inside the package.');
   if (input.ui !== undefined && !safeRelative(input.ui)) bad("ui", '"ui" must be a relative path inside the package.');
-  if (input.builtin !== undefined && (typeof input.builtin !== "boolean" || (input.builtin && !builtin))) bad("builtin", '"builtin" is only for extensions that ship with Delphi.');
+  if (input.builtin !== undefined && (typeof input.builtin !== "boolean" || (input.builtin && !builtin))) bad("builtin", '"builtin" is only for extensions that ship with Vesra.');
 
   if (input.requires !== undefined) {
     if (!Array.isArray(input.requires)) bad("requires", '"requires" must be a list of extension ids.');
@@ -94,6 +102,7 @@ function validateManifest(input, { builtin = false } = {}) {
 
   const manifest = errors.length ? null : {
     ...input,
+    ...(legacyEngine ? { legacyEngine: true } : {}),
     requires: input.requires || [],
     permissions: input.permissions || [],
     contributes: {
@@ -143,7 +152,7 @@ function validateContributes(input, bad, builtin) {
     if (!isObject(cli)) return bad(path, "Must be an object.");
     known(cli, path, ["name", "description"]);
     if (typeof cli.name !== "string" || !CLI_NAME.test(cli.name)) bad(`${path}.name`, '"name" must be lowercase letters, digits and hyphens.');
-    else if (!builtin && RESERVED_CLI.has(cli.name)) bad(`${path}.name`, `"${cli.name}" is already a delphi command.`);
+    else if (!builtin && RESERVED_CLI.has(cli.name)) bad(`${path}.name`, `"${cli.name}" is already a vesra command.`);
     else if (seen.has(cli.name)) bad(`${path}.name`, `Duplicate command ${cli.name}.`);
     seen.add(cli.name);
     if (!isText(cli.description)) bad(`${path}.description`, '"description" is required.');
@@ -177,4 +186,12 @@ function formatErrors(errors) {
   return errors.map((e) => `${e.path ? `${e.path}: ` : ""}${e.message}`).join("\n");
 }
 
-module.exports = { MANIFEST_FILE, validateManifest, toolNames, formatErrors, safeRelative };
+/** The manifest in a package folder: vesra-extension.json, else delphi-extension.json. Path of the first when neither exists. */
+function manifestPath(dir) {
+  const current = path.join(dir, MANIFEST_FILE);
+  if (fs.existsSync(current)) return current;
+  const old = path.join(dir, LEGACY_MANIFEST_FILE); // legacy: delphi, remove in 2.2
+  return fs.existsSync(old) ? old : current;
+}
+
+module.exports = { MANIFEST_FILE, LEGACY_MANIFEST_FILE, manifestPath, validateManifest, toolNames, formatErrors, safeRelative };

@@ -1,16 +1,17 @@
-// `delphi setup`: what Copilot (or a person) is asked, what is already set up, and
-// the files Delphi writes once the answers are in.
+// `vesra setup`: what Copilot (or a person) is asked, what is already set up, and
+// the files Vesra writes once the answers are in.
 //
 //   questions   the list, with options and a recommended answer for each
 //   status      what exists now: bundle, registrations, instruction sections
-//   apply       write delphi.toml and the connector files; safe to run again
+//   apply       write vesra.toml and the connector files; safe to run again
 //
-// Delphi writes every file itself, so the output is always valid, and a second
+// Vesra writes every file itself, so the output is always valid, and a second
 // run with the same answers changes nothing. It edits another program's file only
 // by adding or updating its own entry or marked section (memory/connectors.js).
 //
 // Nothing here needs node:sqlite, so it runs under any Node.
 
+const { env: getEnv } = require("../env");
 const fs = require("fs");
 const path = require("path");
 const configs = require("./config");
@@ -23,7 +24,7 @@ const QUESTIONS = [
   {
     id: "network", key: "network",
     question: "Are you on the VA network (or a VA GFE)?",
-    explain: "A yes turns on the VA protected profile: no network calls at all, strict redaction that cannot be lowered, and protected data blocked from storage. Delphi may guess from this machine, but you confirm.",
+    explain: "A yes turns on the VA protected profile: no network calls at all, strict redaction that cannot be lowered, and protected data blocked from storage. Vesra may guess from this machine, but you confirm.",
     options: [
       { value: "va", label: "VA network / GFE (VA protected profile)" },
       { value: "other", label: "Other network (standard profile)" },
@@ -33,11 +34,11 @@ const QUESTIONS = [
   {
     id: "curation", key: "curation",
     question: "Who curates memory?",
-    explain: "Delphi has no AI of its own. Curation (entity extraction, merging duplicates) is done by an agent you already use, from a queue.",
+    explain: "Vesra has no AI of its own. Curation (entity extraction, merging duplicates) is done by an agent you already use, from a queue.",
     options: [
       { value: "main_agent", label: "Main agent (Copilot curates inline)" },
-      { value: "curator_subagent", label: "Curator subagent (a Delphi Curator agent in VS Code drains the queue)" },
-      { value: "mcp_sampling", label: "MCP sampling (Delphi asks the editor's model; optional, not every client supports it)" },
+      { value: "curator_subagent", label: "Curator subagent (a Vesra Curator agent in VS Code drains the queue)" },
+      { value: "mcp_sampling", label: "MCP sampling (Vesra asks the editor's model; optional, not every client supports it)" },
       { value: "local_model", label: "Local model (not allowed in the VA protected profile)" },
     ],
     recommended: "curator_subagent", recommended_standard: "curator_subagent",
@@ -56,7 +57,7 @@ const QUESTIONS = [
   {
     id: "bundle", key: "bundle",
     question: "Where does the memory bundle live?",
-    explain: "The bundle is your memories. The default is inside your user profile, which is what VA device encryption covers. Uninstalling Delphi never deletes it.",
+    explain: "The bundle is your memories. The default is inside your user profile, which is what VA device encryption covers. Uninstalling Vesra never deletes it.",
     options: [
       { value: "default", label: "Default user folder" },
       { value: "custom", label: "Custom path (also give bundle_path)" },
@@ -75,8 +76,8 @@ const QUESTIONS = [
   },
   {
     id: "import_existing", key: "import_existing",
-    question: "Import existing Delphi memories?",
-    explain: "Brings your current Delphi notes into the memory bank, once, marked as legacy.",
+    question: "Import existing Vesra memories?",
+    explain: "Brings your current Vesra notes into the memory bank, once, marked as legacy.",
     options: [{ value: true, label: "Yes" }, { value: false, label: "No" }],
     recommended: true, recommended_standard: true,
   },
@@ -130,7 +131,7 @@ function questions(ctx) {
   return {
     version: SETUP_VERSION,
     first: "network",
-    answers_file: "Write the answers as a JSON object keyed by `key`, then run: delphi setup apply answers.json",
+    answers_file: "Write the answers as a JSON object keyed by `key`, then run: vesra setup apply answers.json",
     questions: QUESTIONS.map((q) => ({
       id: q.id, key: q.key, question: q.question, explain: q.explain, options: q.options,
       recommended: q.recommended, recommended_standard: q.recommended_standard,
@@ -143,11 +144,11 @@ function questions(ctx) {
 // --- The bundle --------------------------------------------------------------------
 
 const realOr = (p) => { try { return fs.realpathSync.native(p); } catch { return path.resolve(p); } };
-const hasBundle = (dir) => fs.existsSync(path.join(dir, configs.CONFIG_FILE)) || fs.existsSync(path.join(dir, "delphi.db"));
-const defaultBundle = (ctx) => (ctx.env.DELPHI_MEMORY_DIR ? path.resolve(ctx.env.DELPHI_MEMORY_DIR) : path.join(ctx.dataDir, "memory"));
+const hasBundle = (dir) => fs.existsSync(configs.configFile(dir)) || fs.existsSync(require("./store").dbFile(dir));
+const defaultBundle = (ctx) => (getEnv("MEMORY_DIR", ctx.env) ? path.resolve(getEnv("MEMORY_DIR", ctx.env)) : path.join(ctx.dataDir, "memory"));
 
 function readSetup(dir) {
-  const file = path.join(dir, configs.CONFIG_FILE);
+  const file = configs.configFile(dir);
   if (!fs.existsSync(file)) return { file, raw: {}, answers: null, exists: false };
   const raw = configs.parseToml(fs.readFileSync(file, "utf8"));
   const saved = raw.setup && raw.setup.version ? { ...raw.setup, network: raw.profile === "standard" ? "other" : "va" } : null;
@@ -164,7 +165,7 @@ function discoverBundles(ctx, designated) {
     found.get(key).via.push(via);
   };
   add(path.join(ctx.dataDir, "memory"), "default folder");
-  if (ctx.env.DELPHI_MEMORY_DIR) add(ctx.env.DELPHI_MEMORY_DIR, "DELPHI_MEMORY_DIR");
+  if (getEnv("MEMORY_DIR", ctx.env)) add(getEnv("MEMORY_DIR", ctx.env), "VESRA_MEMORY_DIR");
   if (designated) add(designated, "chosen in this setup");
   for (const c of conn.loadConnectors()) {
     for (const t of c.mcp || []) {
@@ -172,7 +173,7 @@ function discoverBundles(ctx, designated) {
       if (!file) continue;
       const read = conn.readJson(file);
       const entry = !read.error && read.data[t.key] && read.data[t.key][conn.ENTRY_NAME];
-      if (entry && entry.env && entry.env.DELPHI_MEMORY_DIR) add(entry.env.DELPHI_MEMORY_DIR, `${t.label} registration`);
+      if (entry && entry.env && getEnv("MEMORY_DIR", entry.env)) add(getEnv("MEMORY_DIR", entry.env), `${t.label} registration`);
     }
   }
   return [...found.values()];
@@ -223,7 +224,7 @@ function constrain(a) {
 function resolveAnswers(provided, saved) {
   const { answers: given, unknown } = normalize(provided);
   const network = given.network || (saved && saved.network);
-  if (!network) throw new SetupError("The first question has not been answered: are you on the VA network? Run delphi setup questions --json, ask it, and put network in the answers.");
+  if (!network) throw new SetupError("The first question has not been answered: are you on the VA network? Run vesra setup questions --json, ask it, and put network in the answers.");
   const merged = {};
   const defaulted = [];
   for (const q of QUESTIONS) {
@@ -253,11 +254,11 @@ function curationRules(mode) {
   const drain = "drain them yourself with `curation_next`, then `curation_submit` with a result that matches the job's schema";
   switch (mode) {
     case "curator_subagent":
-      return `Pending curation jobs: \`memory_context\` reports how many. In VS Code, hand them to the Delphi Curator agent. Where custom agents are unavailable (Visual Studio), ${drain}, between tasks.`;
+      return `Pending curation jobs: \`memory_context\` reports how many. In VS Code, hand them to the Vesra Curator agent. Where custom agents are unavailable (Visual Studio), ${drain}, between tasks.`;
     case "main_agent":
       return `Pending curation jobs: \`memory_context\` reports how many. When there are some and you have a moment, ${drain}.`;
     case "mcp_sampling":
-      return `Pending curation jobs: Delphi may ask your editor to curate through MCP sampling; approve it if you are asked. If jobs stay pending, ${drain}.`;
+      return `Pending curation jobs: Vesra may ask your editor to curate through MCP sampling; approve it if you are asked. If jobs stay pending, ${drain}.`;
     default:
       return "Curation is done by a local model. You do not need to process curation jobs unless asked.";
   }
@@ -299,14 +300,14 @@ function buildPlan(ctx, a, bundleDir, { agent = null } = {}) {
   }
   const vars = { profile_rules: profileRules(a.network === "va" ? "va_protected" : "standard"), curation_rules: curationRules(a.curation) };
   const defaultDir = path.resolve(path.join(ctx.dataDir, "memory"));
-  const memoryDir = path.resolve(bundleDir) === defaultDir && !ctx.env.DELPHI_MEMORY_DIR ? undefined : path.resolve(bundleDir);
+  const memoryDir = path.resolve(bundleDir) === defaultDir && !getEnv("MEMORY_DIR", ctx.env) ? undefined : path.resolve(bundleDir);
   const plan = [];
   for (const c of connectors) {
     const selected = agent ? c.agent === agent : Boolean(c.always || (c.optional && a.claude_code === true));
     for (const t of c.mcp || []) {
       plan.push({
         kind: "entry", connector: c.agent, id: t.id, ide: t.ide, label: t.label, key: t.key, file: conn.expand(t.file, ctx),
-        skip: selected ? null : "not selected", wanted: conn.serverEntry(ctx, { actor: c.actor, memoryDir }),
+        skip: selected ? null : "not selected", wanted: { ...conn.serverEntry(ctx, { actor: c.actor, memoryDir }), ...(t.entry || {}) },
       });
     }
     for (const f of c.files || []) {
@@ -381,13 +382,13 @@ function status(ctx, { agent = null } = {}) {
 
 function backupToml(file, ctx) {
   const stamp = ctx.now().toISOString().replace(/[-:]/g, "").replace(/\..*$/, "");
-  let target = `${file}.delphi-backup-${stamp}`;
-  for (let n = 2; fs.existsSync(target); n++) target = `${file}.delphi-backup-${stamp}-${n}`;
+  let target = `${file}.vesra-backup-${stamp}`;
+  for (let n = 2; fs.existsSync(target); n++) target = `${file}.vesra-backup-${stamp}-${n}`;
   fs.copyFileSync(file, target);
   return target;
 }
 
-/** Settings that differ between two delphi.toml objects, as {key, old, new}; settings only, never content. */
+/** Settings that differ between two vesra.toml objects, as {key, old, new}; settings only, never content. */
 function settingChanges(before, after) {
   const flat = (o, prefix = "", out = {}) => {
     for (const [k, v] of Object.entries(o || {})) {
@@ -426,16 +427,19 @@ function apply(provided, ctx, { dryRun = false, agent = null } = {}) {
     throw new SetupError(`A bundle already exists at ${first.bundles[0].dir}. Setup never creates a second one; keep it, or move it yourself first.`, { bundles: first.bundles });
   }
 
+  // Entries from before the rename move to the new name first, so the plan below
+  // finds them where it expects them instead of adding a second server beside.
+  const repaired = require("./repair").repairAll(ctx, { dryRun });
   const results = [];
   const now = readSetup(bundleDir);
   const nextRaw = tomlFor(now.raw, a);
-  if (now.exists && JSON.stringify(now.raw) === JSON.stringify(nextRaw)) results.push({ id: "delphi.toml", file: now.file, action: "unchanged" });
-  else if (dryRun) results.push({ id: "delphi.toml", file: now.file, action: now.exists ? "updated" : "created", dry_run: true });
+  if (now.exists && JSON.stringify(now.raw) === JSON.stringify(nextRaw)) results.push({ id: "vesra.toml", file: now.file, action: "unchanged" });
+  else if (dryRun) results.push({ id: "vesra.toml", file: now.file, action: now.exists ? "updated" : "created", dry_run: true });
   else {
     fs.mkdirSync(bundleDir, { recursive: true });
     const kept = now.exists ? backupToml(now.file, ctx) : null;
     fs.writeFileSync(now.file, configs.stringifyToml(nextRaw));
-    results.push({ id: "delphi.toml", file: now.file, action: now.exists ? "updated" : "created", ...(kept ? { backup: kept, note: "comments in delphi.toml are not kept when it is rewritten; the backup has them" } : {}) });
+    results.push({ id: "vesra.toml", file: now.file, action: now.exists ? "updated" : "created", ...(kept ? { backup: kept, note: "comments in vesra.toml are not kept when it is rewritten; the backup has them" } : {}) });
   }
 
   for (const item of buildPlan(ctx, a, bundleDir, { agent })) results.push(run(item, ctx, dryRun));
@@ -444,13 +448,13 @@ function apply(provided, ctx, { dryRun = false, agent = null } = {}) {
     const audit = require("./audit");
     const changes = settingChanges(now.raw, nextRaw);
     const force = wasVa || nextRaw.profile === "va_protected";
-    for (const c of changes) audit.recordAt(bundleDir, { action: "config_change", agent: process.env.DELPHI_ACTOR || "cli", detail: c }, { force });
+    for (const c of changes) audit.recordAt(bundleDir, { action: "config_change", agent: getEnv("ACTOR") || "cli", detail: c }, { force });
     const touched = results.filter((x) => ["created", "added", "updated"].includes(x.action)).map((x) => x.id);
-    if (touched.length) audit.recordAt(bundleDir, { action: "setup", agent: process.env.DELPHI_ACTOR || "cli", detail: { changed: touched } }, { force });
+    if (touched.length) audit.recordAt(bundleDir, { action: "setup", agent: getEnv("ACTOR") || "cli", detail: { changed: touched } }, { force });
   }
   const pick = (set) => results.filter((x) => set.includes(x.action));
   return {
-    ok: !results.some((x) => x.action === "refused"),
+    ok: !results.some((x) => x.action === "refused") && repaired.ok,
     dry_run: dryRun,
     profile: a.network === "va" ? "va_protected" : "standard",
     bundle: bundleDir,
@@ -459,10 +463,11 @@ function apply(provided, ctx, { dryRun = false, agent = null } = {}) {
     adjusted: r.adjusted,
     ignored_keys: r.unknown,
     changed: pick(["created", "added", "updated"]),
+    renamed: repaired.changed,
     unchanged: pick(["unchanged"]),
     skipped: pick(["skipped"]),
-    refused: pick(["refused"]),
-    next: "Run delphi doctor to check the bundle, the MCP connection in each IDE, and a test remember and recall. Restart the IDE so it loads the new server.",
+    refused: [...pick(["refused"]), ...repaired.refused],
+    next: "Run vesra doctor to check the bundle, the MCP connection in each IDE, and a test remember and recall. Restart the IDE so it loads the new server.",
   };
 }
 
@@ -470,7 +475,7 @@ function apply(provided, ctx, { dryRun = false, agent = null } = {}) {
 function repair(ctx, options = {}) {
   const bundle = bundleFor(ctx);
   if (bundle.conflict) throw new SetupError("Two memory bundles were found; repair does not choose between them.", { bundles: bundle.bundles });
-  if (!readSetup(bundle.dir).answers) throw new SetupError("There is no saved setup to repair. Run delphi setup apply first.");
+  if (!readSetup(bundle.dir).answers) throw new SetupError("There is no saved setup to repair. Run vesra setup apply first.");
   return apply({}, ctx, options);
 }
 

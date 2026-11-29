@@ -1,15 +1,16 @@
-// `delphi doctor`, the memory half: is the bundle sound, does each IDE's registration
+// `vesra doctor`, the memory half: is the bundle sound, does each IDE's registration
 // start the server, and does a remember followed by a recall actually work.
 //
 // It checks VS Code and Visual Studio separately, by launching each one's own
 // registered command the way the editor would, because a registration that points
 // at a moved executable looks fine in the file and fails only when Copilot starts it.
 // Missing or outdated registrations are repaired from the saved answers, which only
-// ever adds or updates Delphi's own entries (memory/setup.js).
+// ever adds or updates Vesra's own entries (memory/setup.js).
 //
 // The test memory is written through the server, found again, and forgotten with a
 // hard delete, so a doctor run leaves nothing behind.
 
+const { env: getEnv } = require("../env");
 const fs = require("fs");
 const path = require("path");
 const { spawnSync } = require("child_process");
@@ -53,14 +54,14 @@ async function probeServer(entry, openServer) {
   if (!fs.existsSync(server)) return { ok: false, error: `${server} does not exist` };
   let client;
   try {
-    client = openServer({ server, command: entry.command, env: entry.env || {}, warn: () => {}, clientName: "delphi-doctor", timeoutMs: 30000 });
+    client = openServer({ server, command: entry.command, env: entry.env || {}, warn: () => {}, clientName: "vesra-doctor", timeoutMs: 30000 });
     await client.start();
     const listed = await client.request("tools/list", {});
     const names = ((listed && listed.tools) || []).map((t) => t.name);
     const has = names.includes("memory_remember") && names.includes("memory_recall");
     if (!has) {
       client.close();
-      return { ok: false, tools: names.length, error: "the server started but does not offer the memory tools; it is an older Delphi" };
+      return { ok: false, tools: names.length, error: "the server started but does not offer the memory tools; it is an older Vesra" };
     }
     return { ok: true, tools: names.length, ms: Date.now() - started, client };
   } catch (error) {
@@ -74,7 +75,7 @@ async function roundTrip(client) {
   const token = `doctorprobe${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
   const out = { ok: false };
   try {
-    const written = await client.call("memory_remember", { content: `Delphi doctor probe ${token}, safe to delete`, type: "fact" });
+    const written = await client.call("memory_remember", { content: `Vesra doctor probe ${token}, safe to delete`, type: "fact" });
     out.remembered = Boolean(written && written.id);
     const found = await client.call("memory_recall", { query: token });
     out.mode_used = found && found.mode_used;
@@ -93,12 +94,30 @@ async function roundTrip(client) {
   return out;
 }
 
+/** Where the data lives now, and what is left of the Delphi folder it was copied from. */
+function dataFolders(ctx, report) {
+  const locate = require("../agent/locate");
+  const old = locate.legacyDataDir({ env: ctx.env, platform: ctx.platform, home: ctx.home });
+  const marker = path.join(old, locate.MIGRATED_MARKER);
+  const hasOld = locate.hasDatabase(old);
+  const migrated = fs.existsSync(marker);
+  report.data = { dir: ctx.dataDir, legacy_dir: hasOld ? old : null, legacy_migrated: hasOld ? migrated : null };
+  if (hasOld && path.resolve(ctx.dataDir) === path.resolve(old)) {
+    report.notices.push(`Still using the Delphi data folder ${old}. Open the Vesra app once: it copies this folder to a new one and leaves the old one untouched.`);
+  } else if (hasOld && migrated) {
+    report.notices.push(`The old Delphi data folder ${old} was copied to ${ctx.dataDir} and is still there. Delete it when you no longer need to go back to Delphi.`);
+  }
+  const log = path.join(old, "vesra-migration.log");
+  if (hasOld && !migrated && fs.existsSync(log)) report.problems.push(`Copying the Delphi data folder did not finish; see ${log}.`);
+}
+
 /**
  * @param {object} ctx from conn.resolveContext
  * @param {{repair?: boolean, openServer?: Function, spawn?: Function}} [options]
  */
 async function check(ctx, { repair = true, openServer = require("../sheet/client").openServer, spawn } = {}) {
   const report = { configured: false, problems: [], notices: [], repaired: [] };
+  dataFolders(ctx, report);
   let st = setup.status(ctx);
   if (st.conflict) {
     report.bundle = { conflict: true, bundles: st.conflict.bundles };
@@ -106,7 +125,7 @@ async function check(ctx, { repair = true, openServer = require("../sheet/client
     return report;
   }
   if (!st.configured) {
-    report.notices.push("The memory bank is not set up on this machine. Run delphi setup questions --json, then delphi setup apply answers.json.");
+    report.notices.push("The memory bank is not set up on this machine. Run vesra setup questions --json, then vesra setup apply answers.json.");
     report.bundle = { dir: st.bundle.dir, exists: st.bundle.exists };
     return report;
   }
@@ -119,12 +138,12 @@ async function check(ctx, { repair = true, openServer = require("../sheet/client
     if (report.repaired.some((c) => c.backup)) report.notices.push("Repaired config files were backed up first. JSON and TOML rewrites do not keep comments; the backup copies have them.");
     st = setup.status(ctx);
   }
-  for (const n of st.needs_repair) report.problems.push(`${n.id} (${n.file}) is ${n.state}${repair ? " and could not be repaired" : "; run delphi doctor without --check to repair it"}.`);
+  for (const n of st.needs_repair) report.problems.push(`${n.id} (${n.file}) is ${n.state}${repair ? " and could not be repaired" : "; run vesra doctor without --check to repair it"}.`);
 
   const dir = st.bundle.dir;
   let cfg = null;
-  try { cfg = configs.effective(setup.readSetup(dir).raw); } catch (error) { report.problems.push(`delphi.toml in the bundle is invalid: ${error.message}`); }
-  report.bundle = { dir, exists: st.bundle.exists, profile: cfg && cfg.profile, db: fs.existsSync(path.join(dir, "delphi.db")), schema_note: fs.existsSync(path.join(dir, "delphi.db")) ? null : "delphi.db is created the first time the server starts" };
+  try { cfg = configs.effective(setup.readSetup(dir).raw); } catch (error) { report.problems.push(`vesra.toml in the bundle is invalid: ${error.message}`); }
+  report.bundle = { dir, exists: st.bundle.exists, profile: cfg && cfg.profile, db: fs.existsSync(require("./store").dbFile(dir)), schema_note: fs.existsSync(require("./store").dbFile(dir)) ? null : "vesra.db is created the first time the server starts" };
   if (!st.bundle.exists) report.problems.push(`The memory bundle folder ${dir} does not exist.`);
 
   report.registrations = [];
@@ -160,7 +179,7 @@ async function check(ctx, { repair = true, openServer = require("../sheet/client
   report.curation = {
     mode,
     pending_jobs: report.test ? report.test.pending_jobs : null,
-    note: mode === "curator_subagent" ? "VS Code has the Delphi Curator agent; Visual Studio curates with the main agent, on the same queue." : null,
+    note: mode === "curator_subagent" ? "VS Code has the Vesra Curator agent; Visual Studio curates with the main agent, on the same queue." : null,
   };
   report.encryption = encryption(dir, ctx, spawn);
   if (cfg && cfg.profile === "va_protected") {
@@ -169,7 +188,7 @@ async function check(ctx, { repair = true, openServer = require("../sheet/client
   }
   if (st.bundle.exists) {
     const audit = require("./audit");
-    const who = process.env.DELPHI_ACTOR || "cli";
+    const who = getEnv("ACTOR") || "cli";
     audit.recordAt(dir, { action: "doctor", agent: who, detail: { problems: report.problems.length, repaired: report.repaired.length } });
     for (const r of report.repaired) audit.recordAt(dir, { action: "doctor_repair", agent: who, detail: { id: r.id, result: r.action } });
   }

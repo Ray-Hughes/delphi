@@ -15,23 +15,24 @@
 // throwaway database.
 //
 // Then the terminal itself: every way out of the process (exit, crash, SIGINT,
-// SIGTERM, SIGHUP) puts the screen back, and delphi open with no terminal
+// SIGTERM, SIGHUP) puts the screen back, and vesra open with no terminal
 // refuses without writing a single escape code.
 
+const { env: getEnv } = require("../env");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const { spawn, spawnSync } = require("child_process");
 
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), "delphi-tui-"));
-process.env.DELPHI_DATA_DIR = dir;
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), "vesra-tui-"));
+process.env.VESRA_DATA_DIR = dir;
 // An agent session carries the id of its own database, and every server this
 // starts would inherit it and refuse the temp one.
-delete process.env.DELPHI_DB_ID;
-process.env.DELPHI_DB = path.join(dir, "delphi.db");
-for (const real of [path.join(os.homedir(), "va", "delphi", "delphi.db"),
-                    path.join(os.homedir(), "Library", "Application Support", "Delphi", "delphi.db")]) {
-  if (path.resolve(process.env.DELPHI_DB) === real) { console.error("refusing to run against a real database"); process.exit(1); }
+delete process.env.VESRA_DB_ID;
+process.env.VESRA_DB = path.join(dir, "vesra.db");
+for (const real of [path.join(os.homedir(), "va", "vesra", "vesra.db"),
+                    path.join(os.homedir(), "Library", "Application Support", "Vesra", "vesra.db")]) {
+  if (path.resolve(getEnv("DB")) === real) { console.error("refusing to run against a real database"); process.exit(1); }
 }
 
 const keys = require("../sheet/tui/keys");
@@ -41,7 +42,7 @@ const tui = require("../sheet/tui/sheet");
 const fmt = require("../sheet/format");
 
 const ROOT = path.join(__dirname, "..");
-const CLI = path.join(ROOT, "bin", "delphi");
+const CLI = path.join(ROOT, "bin", "vesra");
 
 let failures = 0;
 let checks = 0;
@@ -263,7 +264,7 @@ async function main() {
   check("sanitize strips codes and shows controls", scr.sanitize("a\x1b[31mred\x1b[0m\x1b]0;title\x07\x07b\tc"), "ared·b    c");
 
   section("screen: theme and colour");
-  check("DELPHI_THEME wins", scr.detectTheme({ DELPHI_THEME: "light", COLORFGBG: "15;0" }), "light");
+  check("VESRA_THEME wins", scr.detectTheme({ VESRA_THEME: "light", COLORFGBG: "15;0" }), "light");
   check("COLORFGBG light ground", scr.detectTheme({ COLORFGBG: "0;15" }), "light");
   check("COLORFGBG dark ground", scr.detectTheme({ COLORFGBG: "15;0" }), "dark");
   check("dark by default", scr.detectTheme({}), "dark");
@@ -593,14 +594,14 @@ async function main() {
     const { openServer } = require("../sheet/client");
     const project = db.createProject({ key: "tui", name: "TUI", path: dir });
     const task = db.createTask({ projectId: project.id, title: "yank test 中文" });
-    const agent = openServer({ actor: "claude-code:9", env: { DELPHI_AUTHOR_TYPE: "agent" }, warn: () => {} });
+    const agent = openServer({ actor: "claude-code:9", env: { VESRA_AUTHOR_TYPE: "agent" }, warn: () => {} });
     await agent.start();
     const bodies = [TRICKY, FENCED, "  leading spaces kept\nand a trailing brace }", "emoji 👨‍👩‍👧 and 中文  {by:me +}"];
     const written = [];
     for (const body of bodies) written.push(await agent.call("sheet_append", { task_id: task.id, kind: "say", body }));
     agent.close();
 
-    const person = openServer({ actor: "tester", env: { DELPHI_AUTHOR_TYPE: "human" }, warn: () => {} });
+    const person = openServer({ actor: "tester", env: { VESRA_AUTHOR_TYPE: "human" }, warn: () => {} });
     await person.start();
     const resolved = await person.call("sheet_resolve", { task: String(task.id) });
     const copied = [];
@@ -659,7 +660,7 @@ async function main() {
     }
   }
 
-  section("delphi open in a real terminal, through script(1)");
+  section("vesra open in a real terminal, through script(1)");
   {
     // script gives the child a pseudo terminal with nothing installed. Its
     // flags differ between BSD and util-linux, and some systems lack it, so
@@ -679,7 +680,7 @@ async function main() {
     if (!has) {
       console.log("  skipped: no script(1) here to make a terminal with");
     } else {
-      const child = spawn(how[0], how[1], { stdio: ["pipe", "pipe", "pipe"], env: { ...process.env, ELECTRON_RUN_AS_NODE: "1", DELPHI_ACTOR: "pty-person", DELPHI_AUTHOR_TYPE: "human" } });
+      const child = spawn(how[0], how[1], { stdio: ["pipe", "pipe", "pipe"], env: { ...process.env, ELECTRON_RUN_AS_NODE: "1", VESRA_ACTOR: "pty-person", VESRA_AUTHOR_TYPE: "human" } });
       let out = Buffer.alloc(0);
       child.stdout.on("data", (d) => { out = Buffer.concat([out, d]); });
       const closed = new Promise((r) => child.on("close", (code) => r(code)));
@@ -737,7 +738,7 @@ async function main() {
     const app2 = tui.createSheetApp({ client: dead, resolved });
     await app2.load();
     await app2.feed("kept\r");
-    check("a stopped server is said plainly", [app2.state.input, /Delphi's server has stopped/.test(app2.state.message.text)], ["kept", true]);
+    check("a stopped server is said plainly", [app2.state.input, /Vesra's server has stopped/.test(app2.state.message.text)], ["kept", true]);
   }
 
   section("G4: Y on a huge log is capped");
@@ -779,17 +780,17 @@ async function main() {
     check("a joined emoji is still two", scr.displayWidth("\ud83d\udc68\u200d\ud83d\udc69\u200d\ud83d\udc67"), 2);
   }
 
-  section("delphi open with no terminal refuses cleanly");
+  section("vesra open with no terminal refuses cleanly");
   {
     const r = spawnSync(process.execPath, [CLI, "open", "42"], {
       encoding: "utf8", input: "", env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" }, timeout: 20000,
     });
     check("exit 1", r.status, 1);
     check("nothing on stdout, not even an escape code", r.stdout, "");
-    check("says why and what to use instead", /open needs a terminal.*delphi cat/.test(r.stderr), true);
+    check("says why and what to use instead", /open needs a terminal.*vesra cat/.test(r.stderr), true);
     check("no escape codes on stderr either", /\x1b/.test(r.stderr), false);
     const help = spawnSync(process.execPath, [CLI, "help", "open"], { encoding: "utf8", env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" } });
-    check("help open", help.stdout.startsWith("delphi open <task>"), true);
+    check("help open", help.stdout.startsWith("vesra open <task>"), true);
   }
 
   fs.rmSync(dir, { recursive: true, force: true });

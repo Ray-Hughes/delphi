@@ -70,7 +70,7 @@ def rm_targets(cmd: str):
 
 # Words that run the rest of the line as a command: wrappers, prefixes and
 # shells. Stripped from the front, in every way they could apply, so that
-# `env X=1 nohup time delphi discard` is judged as `delphi discard`. Each
+# `env X=1 nohup time vesra discard` is judged as `vesra discard`. Each
 # takes its own flags, and a few take one argument besides (timeout's
 # duration, script's file), which may or may not be there.
 WRAPPERS = [re.compile(p) for p in (
@@ -102,15 +102,17 @@ WRAPPERS = [re.compile(p) for p in (
     r"[\"']",                                     # the opening quote of sh -c '...'
 )]
 
-# The delphi command itself, however it is named: on PATH, by a path, through
-# node or npx, or found at run time by which or command -v.
-DELPHI_HEAD = (
+# The vesra command itself, however it is named: on PATH, by a path, through
+# node or npx, or found at run time by which or command -v. Its old name, delphi,
+# is the same command through a shim, so it is fenced the same way (legacy:
+# delphi, remove in 2.2).
+VESRA_HEAD = (
     r"(?:(?:node|npx|bun|deno\s+run)(?:\s+-\S+)*\s+)?"
-    r"(?:\"?\$\((?:which|command\s+-v|type\s+-p|whence\s+-p)\s+delphi\)\"?"
-    r"|`(?:which|command\s+-v|type\s+-p)\s+delphi`"
-    r"|[\"']?(?:\S*/)?delphi(?:\.js)?[\"']?)"
+    r"(?:\"?\$\((?:which|command\s+-v|type\s+-p|whence\s+-p)\s+(?:vesra|delphi)\)\"?"
+    r"|`(?:which|command\s+-v|type\s+-p)\s+(?:vesra|delphi)`"
+    r"|[\"']?(?:\S*/)?(?:vesra|delphi)(?:\.js)?[\"']?)"
 )
-DELPHI = re.compile(DELPHI_HEAD + r"\s+[\"']?discard\b")
+VESRA = re.compile(VESRA_HEAD + r"\s+[\"']?discard\b")
 # Approving or rejecting a proposal to move, copy or show work in another
 # project. The same fence as discard, for the same reason: it is a person's
 # decision, and an agent that reached it would be deciding about its own
@@ -118,13 +120,13 @@ DELPHI = re.compile(DELPHI_HEAD + r"\s+[\"']?discard\b")
 # front of it for a harness whose author type is not set.
 #
 # Any words may come between flags and the verb: the command line takes its
-# options anywhere, so "delphi flags --all approve 1" approves, and a pattern
+# options anywhere, so "vesra flags --all approve 1" approves, and a pattern
 # that wanted approve straight after flags let exactly that through.
-DELPHI_FLAGS = re.compile(DELPHI_HEAD + r"\s+[\"']?flags[\"']?(?:\s+\S+)*?\s+[\"']?(?:approve|reject)\b")
+VESRA_FLAGS = re.compile(VESRA_HEAD + r"\s+[\"']?flags[\"']?(?:\s+\S+)*?\s+[\"']?(?:approve|reject)\b")
 
 
-def runs_delphi(rest: str, verb, depth: int = 0) -> bool:
-    """Whether this text, read as a command, is that delphi verb once wrappers go."""
+def runs_vesra(rest: str, verb, depth: int = 0) -> bool:
+    """Whether this text, read as a command, is that vesra verb once wrappers go."""
     rest = rest.lstrip()
     if verb.match(rest):
         return True
@@ -132,44 +134,44 @@ def runs_delphi(rest: str, verb, depth: int = 0) -> bool:
         return False
     for wrapper in WRAPPERS:
         m = wrapper.match(rest)
-        if m and m.end() and runs_delphi(rest[m.end():], verb, depth + 1):
+        if m and m.end() and runs_vesra(rest[m.end():], verb, depth + 1):
             return True
     return False
 
 
 def runs_discard(rest: str, depth: int = 0) -> bool:
-    """Whether this text, read as a command, is delphi discard once wrappers go."""
-    return runs_delphi(rest, DELPHI, depth)
+    """Whether this text, read as a command, is vesra discard once wrappers go."""
+    return runs_vesra(rest, VESRA, depth)
 
 
 def unmask(cmd: str) -> str:
     """The command with the cheap disguises taken off.
 
-    A backslash before a letter (\\delphi skips aliases and still runs it), an
-    empty pair of quotes inside a word (de""lphi), and a variable assigned in
-    the same command and then run ($D after D=delphi) all spell delphi to the
-    shell, so they are spelled delphi here before anything is matched.
+    A backslash before a letter (\\vesra skips aliases and still runs it), an
+    empty pair of quotes inside a word (ve""sra), and a variable assigned in
+    the same command and then run ($D after D=vesra) all spell vesra to the
+    shell, so they are spelled vesra here before anything is matched.
     """
     out = re.sub(r"\\(?=[A-Za-z])", "", cmd)
     out = re.sub(r"(?<=\w)(?:''|\"\")|(?:''|\"\")(?=\w)", "", out)
-    for name, value in re.findall(r"(?:^|[\s;&|(])(\w+)=[\"']?(\S*delphi(?:\.js)?)[\"']?(?=[\s;&|)]|$)", out):
+    for name, value in re.findall(r"(?:^|[\s;&|(])(\w+)=[\"']?(\S*(?:vesra|delphi)(?:\.js)?)[\"']?(?=[\s;&|)]|$)", out):
         out = re.sub(r"\$\{?" + re.escape(name) + r"\b\}?", value, out)
     return out
 
 
-# delphi discard started from a program rather than a shell: an argument
-# list with "delphi" and then "discard" in it (python's pty.spawn and
+# vesra discard started from a program rather than a shell: an argument
+# list with "vesra" and then "discard" in it (python's pty.spawn and
 # subprocess, node's spawn), which no shell word order can see.
 ARGV_DISCARD = re.compile(
-    r"""["'](?:\S*/)?delphi["']\s*,\s*\[?\s*["']discard["']"""
+    r"""["'](?:\S*/)?(?:vesra|delphi)["']\s*,\s*\[?\s*["']discard["']"""
 )
 ARGV_FLAGS = re.compile(
-    r"""["'](?:\S*/)?delphi["']\s*,\s*\[?\s*["']flags["'](?:\s*,\s*["'][^"']*["'])*?\s*,\s*["'](?:approve|reject)["']"""
+    r"""["'](?:\S*/)?(?:vesra|delphi)["']\s*,\s*\[?\s*["']flags["'](?:\s*,\s*["'][^"']*["'])*?\s*,\s*["'](?:approve|reject)["']"""
 )
 
 
 def in_command_position(cmd: str, verb, argv) -> bool:
-    """Whether that delphi verb is run anywhere in this segment, in command position.
+    """Whether that vesra verb is run anywhere in this segment, in command position.
 
     Command position is the start, or just inside a $( ), a backquote, a ( or
     a <( ), or the quoted argument of an -c flag (sh -c, bash -lc, script -qc,
@@ -182,10 +184,10 @@ def in_command_position(cmd: str, verb, argv) -> bool:
     starts = [0]
     starts += [m.end() for m in re.finditer(r"\$\(|<\(|`|\(|\{\s", cmd)]
     starts += [m.end() for m in re.finditer(r"\s-[a-zA-Z]*c\s+[\"']", cmd)]
-    return any(runs_delphi(cmd[i:], verb) for i in starts)
+    return any(runs_vesra(cmd[i:], verb) for i in starts)
 
 
-# A program that can write SQLite, run on Delphi's own database. An agent with
+# A program that can write SQLite, run on Vesra's own database. An agent with
 # a shell could otherwise rewrite the harness table (the command a job runs),
 # approve its own jobs, or rewrite History.
 #
@@ -193,23 +195,30 @@ def in_command_position(cmd: str, verb, argv) -> bool:
 # database is a file the agent's user can write, and copying it, editing the
 # copy and copying it back, or a script file that opens it, are out of scope.
 # Only the real database is fenced (the per-user data folder, the folders
-# DELPHI_DB and DELPHI_DATA_DIR name, and $DELPHI_DB written as a variable),
-# so a test's own delphi.db in a temp folder is not. Read only is allowed:
+# VESRA_DB and VESRA_DATA_DIR name, and $VESRA_DB written as a variable),
+# so a test's own vesra.db in a temp folder is not. Read only is allowed:
 # sqlite3 with -readonly among its own options, or a file: URI with mode=ro.
 def _data_paths():
     """Spellings of the real database's folder or file a command could use."""
     home = os.path.expanduser("~")
-    if sys.platform == "darwin":
-        folders = [os.path.join(home, "Library", "Application Support", "Delphi")]
-    elif sys.platform.startswith("win"):
-        folders = [os.path.join(os.environ.get("APPDATA") or os.path.join(home, "AppData", "Roaming"), "Delphi")]
-    else:
-        folders = [os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.join(home, ".config"), "Delphi")]
-    if os.environ.get("DELPHI_DATA_DIR"):
-        folders.append(os.environ["DELPHI_DATA_DIR"])
-    files = [os.path.join(f, "delphi.db") for f in folders]
-    if os.environ.get("DELPHI_DB"):
-        files.append(os.environ["DELPHI_DB"])
+    # legacy: delphi, remove in 2.2 (the old folder and file names stay fenced)
+    names = (("Vesra", "vesra.db"), ("Delphi", "delphi.db"))
+    folders, files = [], []
+    for folder_name, db_name in names:
+        if sys.platform == "darwin":
+            folder = os.path.join(home, "Library", "Application Support", folder_name)
+        elif sys.platform.startswith("win"):
+            folder = os.path.join(os.environ.get("APPDATA") or os.path.join(home, "AppData", "Roaming"), folder_name)
+        else:
+            folder = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.join(home, ".config"), folder_name)
+        folders.append(folder)
+        files.append(os.path.join(folder, db_name))
+    for prefix, db_name in (("VESRA", "vesra.db"), ("DELPHI", "delphi.db")):
+        if os.environ.get(prefix + "_DATA_DIR"):
+            folders.append(os.environ[prefix + "_DATA_DIR"])
+            files.append(os.path.join(os.environ[prefix + "_DATA_DIR"], db_name))
+        if os.environ.get(prefix + "_DB"):
+            files.append(os.environ[prefix + "_DB"])
     out = set()
     for f in files:
         for p in (f, os.path.realpath(f)):
@@ -224,7 +233,7 @@ def _data_paths():
     return pieces
 
 
-DB_NAMED = r"(?:\$\{?DELPHI_DB\b|" + "|".join(_data_paths()) + r")"
+DB_NAMED = r"(?:\$\{?(?:VESRA|DELPHI)_DB\b|" + "|".join(_data_paths()) + r")"
 # sqlite3 with -readonly among its own options, before the file argument.
 SQLITE_RO = r"""sqlite3[\"']?(?:\s+-(?!readonly\b)(?:cmd|separator|newline|nullvalue|init|vfs|lookaside|pagecache|heap|maxsize|mmap)\s+\S+|\s+-(?!readonly\b)[\w-]+)*\s+-readonly\b"""
 DB_WRITER = re.compile(
@@ -244,19 +253,19 @@ INTERP_DB = re.compile(
 RO_URI = re.compile(r"""file:[^\s'"]*[?&]mode=ro\b[^\s'"]*""")
 
 
-def writes_delphi_db(cmd: str) -> bool:
-    """Whether this segment runs something that can write SQLite on Delphi's database."""
+def writes_vesra_db(cmd: str) -> bool:
+    """Whether this segment runs something that can write SQLite on Vesra's database."""
     return in_command_position(RO_URI.sub(" ", cmd), DB_WRITER, ARGV_DB_WRITER)
 
 
-def is_delphi_discard(cmd: str) -> bool:
-    """Whether delphi discard is run anywhere in this segment, in command position."""
-    return in_command_position(cmd, DELPHI, ARGV_DISCARD)
+def is_vesra_discard(cmd: str) -> bool:
+    """Whether vesra discard is run anywhere in this segment, in command position."""
+    return in_command_position(cmd, VESRA, ARGV_DISCARD)
 
 
-def is_delphi_flags_decision(cmd: str) -> bool:
-    """Whether delphi flags approve or reject is run anywhere in this segment, in command position."""
-    return in_command_position(cmd, DELPHI_FLAGS, ARGV_FLAGS)
+def is_vesra_flags_decision(cmd: str) -> bool:
+    """Whether vesra flags approve or reject is run anywhere in this segment, in command position."""
+    return in_command_position(cmd, VESRA_FLAGS, ARGV_FLAGS)
 
 
 def check_segment(cmd: str):
@@ -329,35 +338,35 @@ def check_segment(cmd: str):
     if re.search(r"\bterraform\s+destroy\b", c) and "-target" not in c:
         return "terraform destroy without a target tears down the whole stack."
 
-    # --- Delphi's own Workbenches ---------------------------------------------
+    # --- Vesra's own Workbenches ---------------------------------------------
     # Discard removes a Workbench folder. It keeps a copy first, so reaching it
     # is no longer a loss, but it is still a person's call: agents get no MCP
     # tool for it, the CLI wants a terminal, a typed task id and a person's
     # author type, and this is the fence for an agent that finds the CLI and
     # feeds it all three.
-    if is_delphi_discard(c):
+    if is_vesra_discard(c):
         return (
-            "delphi discard throws a Workbench away, and that is for a person to "
+            "vesra discard throws a Workbench away, and that is for a person to "
             "decide. Say what you would discard and why in the task's Sheet instead."
         )
-    if is_delphi_flags_decision(c):
+    if is_vesra_flags_decision(c):
         return (
-            "Approve or reject this in the Delphi window: deciding where someone's "
+            "Approve or reject this in the Vesra window: deciding where someone's "
             "work lives is for a person, and the command line refuses it anyway. Say "
             "what you think on the flag instead: flag_item adds to it, and "
             "propose_move records a proposal."
         )
-    if writes_delphi_db(c):
+    if writes_vesra_db(c):
         return (
-            "This opens Delphi's own database with something that can write to it. "
-            "Change Delphi through its tools (or delphi on the command line), which "
+            "This opens Vesra's own database with something that can write to it. "
+            "Change Vesra through its tools (or vesra on the command line), which "
             "check and record what changed; open it with sqlite3 -readonly to look."
         )
-    # DELPHI_CLIENT tells the MCP server the command line is calling, which
+    # VESRA_CLIENT tells the MCP server the command line is calling, which
     # unlocks its command line only tools. An agent has no reason to say so.
-    if re.search(r"(?:^|[\s;&|(`])(?:export\s+|env\s+(?:-\S+\s+)*)?DELPHI_CLIENT=", c):
+    if re.search(r"(?:^|[\s;&|(`])(?:export\s+|env\s+(?:-\S+\s+)*)?(?:VESRA|DELPHI)_CLIENT=", c):
         return (
-            "Setting DELPHI_CLIENT pretends to be the delphi command line to reach "
+            "Setting VESRA_CLIENT pretends to be the vesra command line to reach "
             "tools that are not offered to agents."
         )
 
@@ -390,13 +399,13 @@ def check_bash(command: str):
     whole = unmask(norm(command))
     if in_command_position(RO_URI.sub(" ", whole), INTERP_DB, ARGV_DB_WRITER):
         return (
-            "This opens Delphi's own database with something that can write to it. "
-            "Change Delphi through its tools (or delphi on the command line), which "
+            "This opens Vesra's own database with something that can write to it. "
+            "Change Vesra through its tools (or vesra on the command line), which "
             "check and record what changed; open it read only to look."
         )
 
     # Unmasked on the whole line first, because a variable assigned in one
-    # segment (D=delphi;) is run in another ($D discard).
+    # segment (D=vesra;) is run in another ($D discard).
     for segment in segments(unmask(command)):
         reason = check_segment(segment)
         if reason:

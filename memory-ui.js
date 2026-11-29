@@ -1,5 +1,5 @@
 // The Memory page: a console over the memory bank (memory/console.js, through
-// window.delphi.memory). Loaded before app.js and only called from it, so the
+// window.vesra.memory). Loaded before app.js and only called from it, so the
 // helpers it borrows (el, notify, openModal, projectNameOf) are read at call time.
 //
 // Nothing here builds markup from the bank's text: every string goes through
@@ -26,9 +26,9 @@ const MEM_TABS = [
   ["audit", "Audit"], ["footprints", "Footprints"], ["admin", "Super-admin"],
 ];
 
-const MC = () => window.delphi.memory;
+const MC = () => window.vesra.memory;
 // The preload puts footprints beside memory, not inside it.
-const FP = () => window.delphi.footprints;
+const FP = () => window.vesra.footprints;
 const mcAgo = (iso) => {
   const t = Date.parse(iso || "");
   if (!t) return "never";
@@ -230,7 +230,7 @@ async function paintOverview(pane, repaint) {
     mcCard("By status", "", mcBars(o.by_status, { onPick: (k) => jump({ status: k })() })),
     mcCard("By agent", "", mcBars(o.by_agent, { onPick: (k) => jump({ agent: k })() })),
     mcCard("By project", "", mcBars(o.by_project, { label: mcProject, onPick: (k) => jump({ project_id: k === "none" ? "" : k })() })),
-    mcCard("Profile and policy", "set in delphi.toml; changed under Super-admin", mcKv([
+    mcCard("Profile and policy", "set in vesra.toml; changed under Super-admin", mcKv([
       ["Profile", mcChip(o.profile === "va_protected" ? "VA protected" : "Standard", o.profile === "va_protected" ? "ok" : "")],
       ["Redaction", mcChip(o.redaction + (o.redaction_locked ? " (locked)" : ""))],
       ["Search mode", o.search_mode],
@@ -752,7 +752,7 @@ async function paintAudit(pane, repaint) {
     bar.append(b);
   }
   pane.append(bar, verdict);
-  if (!data.enabled) pane.append(el("div", { className: "mc-note", textContent: "Auditing is off in delphi.toml, so nothing new is being recorded. Existing rows are kept." }));
+  if (!data.enabled) pane.append(el("div", { className: "mc-note", textContent: "Auditing is off in vesra.toml, so nothing new is being recorded. Existing rows are kept." }));
   const table = el("div", { className: "mc-table audit" });
   table.append(el("div", { className: "mc-row head" }, ...["When", "Who", "Action", "Memory", "Project", "Detail", "Hash"].map((t) => el("span", { textContent: t }))));
   if (!data.rows.length) table.append(el("div", { className: "mc-empty big", textContent: "No audit rows match." }));
@@ -805,7 +805,7 @@ async function paintFootprints(pane, repaint) {
         mcSvg("path", { d: "M8 48 C40 8 70 70 100 30 S140 20 152 14", class: "trail", "stroke-dasharray": "3 7" }),
         mcSvg("ellipse", { cx: 40, cy: 38, rx: 5, ry: 7, class: "ghost" }), mcSvg("ellipse", { cx: 98, cy: 34, rx: 5, ry: 7, class: "ghost" }), mcSvg("ellipse", { cx: 148, cy: 17, rx: 5, ry: 7, class: "ghost" })),
       el("h2", { textContent: "Footprints are coming soon" }),
-      el("p", { textContent: "A footprint is a path an agent has walked before: the steps, what each one relied on, and how well worn it is. A path nobody has walked in a while grows over, and Delphi tells you before an agent follows it. This build does not have the footprints module yet; this tab lights up on its own when it does." })));
+      el("p", { textContent: "A footprint is a path an agent has walked before: the steps, what each one relied on, and how well worn it is. A path nobody has walked in a while grows over, and Vesra tells you before an agent follows it. This build does not have the footprints module yet; this tab lights up on its own when it does." })));
     return;
   }
   const o = mem.last.overview || await MC().overview();
@@ -904,7 +904,7 @@ async function paintAdmin(pane, repaint) {
   exportBtn.onclick = async () => { if (!exportSel.value) { notify("Choose a project first.", { error: true }); return; } const r = await mcSafe(() => MC().bundleExport({ project_id: exportSel.value })); if (r) notify(r.saved ? `Exported ${r.items} memories to ${r.file}` : "Export cancelled."); };
   const importBtn = el("button", { className: "btn sm", type: "button", textContent: "Import bundle..." });
   importBtn.onclick = async () => { const r = await mcSafe(() => MC().bundleImport()); if (r) { notify(r.imported ? `Imported ${r.imported_items ?? r.items ?? 0} memories.` : "Import cancelled."); mem.last.overview = null; } };
-  grid.append(mcCard("Bundles", "share a project's memory as a .delphi file",
+  grid.append(mcCard("Bundles", "share a project's memory as a .vesra file",
     el("p", { className: "mc-hint", textContent: "Exports are redacted at strict level and leave out anything marked private." }),
     el("div", { className: "mc-form" }, exportSel, exportBtn), el("div", { className: "mc-actions" }, importBtn)));
 
@@ -976,7 +976,7 @@ async function renderMemorySettings(box) {
     ["Audit log", `${o.audit_enabled ? "on" : "off"}, kept ${o.audit_retention_days ? `${o.audit_retention_days} days` : "indefinitely"}`],
     ["Bundle", el("code", { className: "wrap", textContent: o.bundle.dir })],
   ]));
-  box.append(el("p", { className: "hint", textContent: "Schedules, decay and retention are read from delphi.toml in the bundle folder. The profile and redaction level change only with a typed confirmation." }));
+  box.append(el("p", { className: "hint", textContent: "Schedules, decay and retention are read from vesra.toml in the bundle folder. The profile and redaction level change only with a typed confirmation." }));
   const admin = el("button", { className: "btn sm", type: "button", textContent: "Profile and redaction..." });
   admin.onclick = () => open("admin");
   const console_ = el("button", { className: "btn sm primary", type: "button", textContent: "Open Memory console" });

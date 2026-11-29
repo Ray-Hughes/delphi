@@ -3,7 +3,7 @@
  *
  * handoff_send already gives work to another agent, but as a job: it waits for a
  * person's approval, it needs the app running to dispatch it, and the answer
- * arrives as a later turn that only an agent inside a Delphi tab is woken for. A
+ * arrives as a later turn that only an agent inside a Vesra tab is woken for. A
  * review of a diff before a commit is none of those things. It is a question the
  * caller is blocked on, asked from whatever terminal the caller is in, and the
  * answer is wanted in the same breath. So this runs the other agent's CLI here,
@@ -11,13 +11,13 @@
  *
  * What makes that safe to do without a person approving it is that the agent
  * only reads, and only reads the project it was asked about. Its command line
- * may carry only flags on a short list, and what Delphi adds after that is
- * checked against exactly what Delphi meant to add. The tools it can see are an
+ * may carry only flags on a short list, and what Vesra adds after that is
+ * checked against exactly what Vesra meant to add. The tools it can see are an
  * allowlist rather than a list of denials, because Copilot's own saved approvals
  * (autoApprove in ~/.copilot/permissions-config.json) apply in prompt mode too,
  * and they cover web fetches and every MCP server the person has configured.
  * The folders it is let into must sit inside the project or the task's
- * Workbench, and never where keys live. It does get Delphi's own MCP server,
+ * Workbench, and never where keys live. It does get Vesra's own MCP server,
  * started read only and named apart from the person's own entry, so it can read
  * the same notes and pads the caller can and change none of them.
  *
@@ -48,10 +48,10 @@ const ANSWER_CAP = 64 * 1024;
 // that prints without a newline cannot grow the server without bound.
 const STREAM_CAP = 1024 * 1024;
 
-// The injected server's name. Not "delphi": Copilot merges an added server into
+// The injected server's name. Not "vesra": Copilot merges an added server into
 // ~/.copilot/mcp-config.json by name, and that is where a person's own,
-// read-write Delphi entry usually lives.
-const SERVER_NAME = "delphi_readonly";
+// read-write Vesra entry usually lives.
+const SERVER_NAME = "vesra_readonly";
 
 // The tools a server started read only offers, here rather than in the server
 // so the server's refusal and Copilot's --available-tools are one list. Listed by
@@ -90,9 +90,11 @@ const AUTH_TOKENS = ["COPILOT_GITHUB_TOKEN", "GH_TOKEN", "GITHUB_TOKEN"];
 // The rest of what Copilot needs to find that sign-in: the host it signs in to
 // and the folder its stored login lives in.
 const AUTH_KEEP = new Set([...AUTH_TOKENS, "COPILOT_GH_HOST", "COPILOT_HOME"]);
-// The caller's own identity, which is not the reviewer's. DELPHI_CLIENT in
+// The caller's own identity, which is not the reviewer's. VESRA_CLIENT in
 // particular would unlock the command line's internal tools for it.
-const CALLER_ONLY = ["DELPHI_CLIENT", "DELPHI_SESSION", "DELPHI_ACTOR", "DELPHI_AUTHOR_TYPE", "DELPHI_JOB"];
+const CALLER_ONLY = ["VESRA_CLIENT", "VESRA_SESSION", "VESRA_ACTOR", "VESRA_AUTHOR_TYPE", "VESRA_JOB"]
+  // legacy: delphi, remove in 2.2
+  .flatMap((k) => [k, k.replace(/^VESRA_/, "DELPHI_")]);
 
 // The only flags a row may pass, and what each may carry. An allowlist, because
 // a denylist of the flags that grant tools was beaten by the first one it did not
@@ -105,14 +107,14 @@ const FLAGS = {
   "--output-format": { value: true },
   "--no-color": {},
   "--model": { value: true },
-  "--allow-tool": { value: true, only: ["delphi"] },
+  "--allow-tool": { value: true, only: ["vesra", "delphi"] }, // legacy: delphi, remove in 2.2
 };
 
 // Kept short and last in the prompt, where it is read as the brief rather than
 // as part of the material.
 const BRIEF =
   "You are giving a second opinion to another agent. Read only: do not edit files and do not run commands. " +
-  "If Delphi's tools are available, you may search its notes and tasks for context. " +
+  "If Vesra's tools are available, you may search its notes and tasks for context. " +
   "Answer concisely: findings first, each with the file and line it is about, and say plainly when you found nothing.";
 
 /** The prompt, with the files named so the agent reads them rather than guessing. */
@@ -139,14 +141,14 @@ const SECRET_FILE = /^(\.env.*|\.netrc|id_.*|.*\.pem|.*\.key)$/i;
 
 /**
  * The folders under home that are never read, whatever a project says: keys,
- * Copilot's own config and saved approvals, Claude's, and Delphi's data folder
+ * Copilot's own config and saved approvals, Claude's, and Vesra's data folder
  * with the database in it.
  */
 function protectedFolders({ home, dataDir, dbPath }) {
   const list = [".ssh", ".aws", ".gnupg", path.join(".config", "gh"), ".copilot", ".claude", path.join("Library", "Keychains")]
     .map((rel) => path.join(home, rel));
   if (dataDir) list.push(dataDir);
-  // The database itself as well, which DELPHI_DB can put outside the data folder.
+  // The database itself as well, which VESRA_DB can put outside the data folder.
   if (dbPath) list.push(dbPath);
   return list.map((p) => realOf(p) || path.resolve(p));
 }
@@ -248,7 +250,7 @@ function userMcpServers({ env = process.env, cwd, home = os.homedir() } = {}) {
 }
 
 /**
- * What Delphi adds after the row's own flags, in order.
+ * What Vesra adds after the row's own flags, in order.
  *
  * mcpFlags wire in the read only server; the rest close Copilot down to that
  * server and its own read tools. disable is the person's own MCP servers.
@@ -270,7 +272,7 @@ function addedFlags({ cwd, dirs, mcpFlags, disable }) {
 }
 
 /**
- * Why Delphi's own additions are not exactly what it meant to add, or null.
+ * Why Vesra's own additions are not exactly what it meant to add, or null.
  *
  * A second check rather than trust in addedFlags, so a later edit that adds a
  * flag there, or passes a folder it did not check, fails here and in the test
@@ -281,7 +283,7 @@ function checkAdded(added, { cwd, dirs, mcpFlags, disable }) {
   const seen = { deny: new Set(), available: false, builtin: false, temp: false, secrets: false, cwd: false };
   let i = 0;
   if (mcpFlags.length) {
-    if (!mcpFlags.every((f, j) => added[j] === f)) return "Delphi's MCP wiring was not where it should be";
+    if (!mcpFlags.every((f, j) => added[j] === f)) return "Vesra's MCP wiring was not where it should be";
     i = mcpFlags.length;
   }
   for (; i < added.length; i++) {
@@ -317,15 +319,15 @@ function checkAdded(added, { cwd, dirs, mcpFlags, disable }) {
  * The argv for one read-only run, or an error in words.
  *
  * Built from the harness row's own template, so a model or flag someone set in
- * Settings is honoured, then closed down. The row's own `--allow-tool delphi`
- * group is left out ({if:jobRead} false), because "delphi" is the person's own
+ * Settings is honoured, then closed down. The row's own `--allow-tool vesra`
+ * group is left out ({if:jobRead} false), because "vesra" is the person's own
  * server here, not the injected one.
  */
 function plan({ row, prompt, cwd, dirs, mcpFlags, disable = [] }) {
   let template;
   try { template = typeof row.args_json === "string" ? JSON.parse(row.args_json) : row.args_json; } catch { template = null; }
   if (!Array.isArray(template)) {
-    return { error: `${row.label}'s command line in Settings is not a list Delphi can read. Reset it in Settings, under Agents.` };
+    return { error: `${row.label}'s command line in Settings is not a list Vesra can read. Reset it in Settings, under Agents.` };
   }
   const rowArgv = harness.expand(template, { prompt, jobRead: false, autoAllow: false, jobUnguarded: false, jobWrite: false, mcpFlags: [] });
   const why = checkFlags(rowArgv, prompt);
@@ -333,13 +335,13 @@ function plan({ row, prompt, cwd, dirs, mcpFlags, disable = [] }) {
     return { error: `${row.label}'s command line in Settings passes ${why}, which a second opinion may not: it has to stay read only. Reset it in Settings, under Agents.` };
   }
   if (disable.includes(SERVER_NAME)) {
-    return { error: `Copilot already has an MCP server called ${SERVER_NAME} in its own config, and Delphi's read only server would be merged into it. Rename or remove that entry, then ask again.` };
+    return { error: `Copilot already has an MCP server called ${SERVER_NAME} in its own config, and Vesra's read only server would be merged into it. Rename or remove that entry, then ask again.` };
   }
-  // Delphi's own wiring is added after the check, so what was checked is the
+  // Vesra's own wiring is added after the check, so what was checked is the
   // row and what is added is known, and then checked as exactly that.
   const added = addedFlags({ cwd, dirs, mcpFlags, disable });
   const wrong = checkAdded(added, { cwd, dirs, mcpFlags, disable });
-  if (wrong) return { error: `Delphi built a second opinion command line it does not expect (${wrong}), so it was not run.` };
+  if (wrong) return { error: `Vesra built a second opinion command line it does not expect (${wrong}), so it was not run.` };
   return { argv: [...rowArgv, ...added] };
 }
 
@@ -367,7 +369,7 @@ function checkFlags(argv, prompt) {
 
 /**
  * The environment Copilot is started with: the caller's, without the caller's
- * Delphi identity, without Copilot's own switches (COPILOT_ALLOW_ALL=true
+ * Vesra identity, without Copilot's own switches (COPILOT_ALLOW_ALL=true
  * would approve every tool and trust the folder), and without any token but
  * the ones it signs in with.
  */
@@ -499,7 +501,7 @@ const tail = (text, n = 6) => String(text || "").trim().split("\n").slice(-n).jo
  *
  * `row` is a harnesses row (or the built-in definition, when the app has never
  * seeded one into this database). `mcp` is the context harness.mcpFlags needs to
- * wire Delphi's server in. `roots` are the folders it may read. `beforeStart`
+ * wire Vesra's server in. `roots` are the folders it may read. `beforeStart`
  * is called once every check has passed, immediately before the spawn, and a
  * sentence it returns refuses the run (the hourly limit). Rejects with an Error
  * whose message says what to do.
@@ -509,7 +511,7 @@ function run({ row, request, files = [], cwd, roots = [], dataDir = null, dbPath
   return new Promise((resolve, reject) => {
     const label = row.label || row.key;
     if (!SUPPORTED.has(row.parser)) {
-      reject(new Error(`second_opinion runs Copilot only for now, and ${label} is not Copilot. Set the second opinion agent to copilot in Delphi's Settings.`));
+      reject(new Error(`second_opinion runs Copilot only for now, and ${label} is not Copilot. Set the second opinion agent to copilot in Vesra's Settings.`));
       return;
     }
     if (!request || !String(request).trim()) {
@@ -541,7 +543,7 @@ function run({ row, request, files = [], cwd, roots = [], dataDir = null, dbPath
     try {
       if (mcp) wiring = harness.mcpFlags(row.mcp_style, { ...mcp, serverName: SERVER_NAME });
     } catch (error) {
-      reject(new Error(`Could not give ${label} Delphi's tools: ${error.message}`));
+      reject(new Error(`Could not give ${label} Vesra's tools: ${error.message}`));
       return;
     }
     const cleanup = () => { if (wiring.file) { try { fs.unlinkSync(wiring.file); } catch {} } };

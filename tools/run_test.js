@@ -9,16 +9,17 @@
 // is only in the log, and an interrupt is recorded as fail:130. The real store
 // behind the MCP server is covered by mcp_sheet_test.js and cli_test.js.
 
+const { env: getEnv } = require("../env");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
 
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), "delphi-run-"));
-process.env.DELPHI_DATA_DIR = dir;
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), "vesra-run-"));
+process.env.VESRA_DATA_DIR = dir;
 // An agent session carries the id of its own database, and every server this
 // starts would inherit it and refuse the temp one.
-delete process.env.DELPHI_DB_ID;
-process.env.DELPHI_DB = path.join(dir, "delphi.db");
+delete process.env.VESRA_DB_ID;
+process.env.VESRA_DB = path.join(dir, "vesra.db");
 
 const { runEntry, logPathFor, countLines, SHORT_OUTPUT_LINES } = require("../sheet/run");
 const launch = require("../agent/launch");
@@ -155,9 +156,9 @@ async function main() {
     const emptied = await launch.guardCheck(curl, { guard: empty });
     check("an empty guard file is refused, not run", [emptied.allowed, /is not the guard/.test(emptied.reason)], [false, true]);
     check("there is no environment variable to swap the guard", (() => {
-      process.env.DELPHI_GUARD = empty;
+      process.env.VESRA_GUARD = empty;
       const found = launch.guardPath();
-      delete process.env.DELPHI_GUARD;
+      delete process.env.VESRA_GUARD;
       return found !== empty;
     })(), true);
     const savedEnc = process.env.PYTHONIOENCODING;

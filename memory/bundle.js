@@ -1,7 +1,7 @@
-// Sharing a project's memories: `delphi bundle export` and `delphi bundle import`.
+// Sharing a project's memories: `vesra bundle export` and `vesra bundle import`.
 //
-// A .delphi file is a small archive of our own, because tar and zip would each
-// need a dependency. Layout: the 13 bytes "DELPHIBUNDLE\x01", then entries, each
+// A .vesra file is a small archive of our own, because tar and zip would each
+// need a dependency. Layout: the 13 bytes "VESRABUNDLE\x01", then entries, each
 //   u16 name length | name (utf8) | u32 length | deflated bytes
 // The first entry is manifest.json, which holds the SHA-256 and size of every
 // other entry (as they are once inflated), the embedding model and dimension, and
@@ -17,7 +17,7 @@ const zlib = require("zlib");
 const crypto = require("crypto");
 const { redact } = require("./redact");
 
-const MAGIC = Buffer.from("DELPHIBUNDLE\x01", "latin1");
+const MAGIC = Buffer.from("VESRABUNDLE\x01", "latin1");
 const FORMAT = 1;
 // Export always applies the strictest rules, whatever the exporting bundle uses.
 const STRICT = { profile: "va_protected", redaction: { level: "strict", internal: true } };
@@ -42,7 +42,7 @@ function pack(entries) {
 }
 
 function unpack(buffer) {
-  if (buffer.length < MAGIC.length || !buffer.subarray(0, MAGIC.length).equals(MAGIC)) throw new BundleError("not a Delphi bundle file", "bad_format");
+  if (buffer.length < MAGIC.length || !buffer.subarray(0, MAGIC.length).equals(MAGIC)) throw new BundleError("not a Vesra bundle file", "bad_format");
   const entries = new Map();
   let at = MAGIC.length;
   try {
@@ -69,7 +69,7 @@ const readJsonl = (bytes) => bytes.toString("utf8").split("\n").filter(Boolean).
  */
 function exportBundle(bank, { project, out } = {}) {
   if (project === undefined || project === null || project === "") throw new BundleError("--project <id> is required");
-  if (!out) throw new BundleError("--out <file.delphi> is required");
+  if (!out) throw new BundleError("--out <file.vesra> is required");
   const { store } = bank;
   const cfg = bank.config();
   const files = new Map();
@@ -126,7 +126,7 @@ function exportBundle(bank, { project, out } = {}) {
   const origin = cfg.profile === "va_protected" ? "work" : "personal";
   const manifest = {
     format: FORMAT,
-    kind: "delphi-memory-bundle",
+    kind: "vesra-memory-bundle",
     created_at: new Date().toISOString(),
     origin,
     profile: cfg.profile,
@@ -145,7 +145,7 @@ function exportBundle(bank, { project, out } = {}) {
 
 /**
  * @param {object} bank from openMemoryBank
- * @param {string} file the .delphi file
+ * @param {string} file the .vesra file
  */
 function importBundle(bank, file) {
   if (!file) throw new BundleError("a bundle file is required");
@@ -156,7 +156,7 @@ function importBundle(bank, file) {
   if (!mf) throw new BundleError("the bundle has no manifest", "damaged");
   let manifest;
   try { manifest = JSON.parse(mf.toString("utf8")); } catch { throw new BundleError("the bundle manifest is not readable", "damaged"); }
-  if (manifest.kind !== "delphi-memory-bundle" || manifest.format !== FORMAT) throw new BundleError(`unsupported bundle format ${manifest.format}`, "bad_format");
+  if (!["vesra-memory-bundle", "delphi-memory-bundle"].includes(manifest.kind) || /* legacy: delphi, remove in 2.2 */ manifest.format !== FORMAT) throw new BundleError(`unsupported bundle format ${manifest.format}`, "bad_format");
 
   const refuse = (reason, code) => {
     bank.audit.append({ action: "bundle_import", project_id: manifest.project_id ?? null, detail: { result: "refused", reason: code, origin: manifest.origin || null } });

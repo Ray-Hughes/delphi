@@ -241,7 +241,7 @@ function onOutput(session, chunk, send) {
       // disappears is how someone concludes a command produced nothing.
       send({
         type: "output",
-        text: `\n[delphi: this command has produced more than ${Math.round(MAX_RETAINED / 1024)}KB, so earlier output is no longer kept]\n`,
+        text: `\n[vesra: this command has produced more than ${Math.round(MAX_RETAINED / 1024)}KB, so earlier output is no longer kept]\n`,
         dropped: session.dropped,
       });
     }
@@ -332,7 +332,7 @@ function signalGroup(session, signal) {
  * SIGKILL rather than the graceful path, because by the time the window is
  * closing there is no guarantee the event loop lives long enough to run the
  * three second escalation, and a detached process group outlives the app that
- * made it. A stray `npm run dev` still holding port 3000 after Delphi has quit
+ * made it. A stray `npm run dev` still holding port 3000 after Vesra has quit
  * is the failure this avoids.
  */
 function stopAll() {

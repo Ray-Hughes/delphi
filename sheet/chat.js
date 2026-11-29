@@ -1,5 +1,5 @@
 /**
- * An agent in a task's Sheet: `delphi chat <task>`, and /agent in the TUI.
+ * An agent in a task's Sheet: `vesra chat <task>`, and /agent in the TUI.
  *
  * The interactive sibling of the queue runner. A person says something, it is
  * written as their entry, and the agent's harness (Claude Code or Copilot) runs
@@ -25,6 +25,7 @@
  * here too, and it is spawned as argv, never through a shell.
  */
 
+const { env: getEnv } = require("../env");
 const fs = require("fs");
 const path = require("path");
 const { spawn } = require("child_process");
@@ -423,7 +424,7 @@ function createSheetWriter({ client, taskId, adapter, cwd, logDir, onEntry = () 
 function openingContext({ task, sheetText, message, label = "an agent", actor }) {
   const where = [task.project ? `project ${task.project}` : null, task.status ? `status ${task.status}` : null].filter(Boolean).join(", ");
   const build = (sheet) => [
-    `You are ${label}, working with a person on task ${task.id} in Delphi: ${task.title}${where ? ` (${where})` : ""}.`,
+    `You are ${label}, working with a person on task ${task.id} in Vesra: ${task.title}${where ? ` (${where})` : ""}.`,
     "",
     "This is the task's Sheet: its ledger (what was promoted as mattering) and its latest entries, oldest first, as clean text.",
     "A line starting > is a person, @ an agent, $ a command, ! a note, ? a question and = its answer.",
@@ -496,7 +497,7 @@ async function findSession(client, taskId, harnessKey, actor) {
 /**
  * The harness row for an adapter: what list_agents returns, over the built in
  * defaults for anything it does not. When list_agents carries command, args,
- * parser and mcp_style, an edit in Settings applies here; DELPHI_CHAT_AGENT
+ * parser and mcp_style, an edit in Settings applies here; VESRA_CHAT_AGENT
  * names a different binary outright (a wrapper, or a fake in a test).
  */
 function harnessRow(adapter, rows = [], env = process.env) {
@@ -504,14 +505,14 @@ function harnessRow(adapter, rows = [], env = process.env) {
   const row = (rows || []).find((r) => r && r.key === adapter.harnessKey);
   if (!row && !builtin) throw new Error(`No harness called ${adapter.harnessKey}.`);
   if (row && (row.enabled === 0 || row.enabled === false)) {
-    throw new Error(`${row.label || adapter.label} is turned off in Delphi's settings.`);
+    throw new Error(`${row.label || adapter.label} is turned off in Vesra's settings.`);
   }
   const merged = { ...builtin };
   for (const key of ["label", "command", "args", "parser", "mcp_style"]) {
     if (row && row[key] !== undefined && row[key] !== null && row[key] !== "") merged[key] = row[key];
   }
   if (typeof merged.args === "string") merged.args = JSON.parse(merged.args);
-  if (env.DELPHI_CHAT_AGENT) merged.command = env.DELPHI_CHAT_AGENT;
+  if (getEnv("CHAT_AGENT", env)) merged.command = getEnv("CHAT_AGENT", env);
   return merged;
 }
 
@@ -561,7 +562,7 @@ function chatTurn({
   }
   turns++;
   const mcp = harness.mcpFlags(row.mcp_style, {
-    dbPath: dbPath || process.env.DELPHI_DB || undefined, dbId: dbId || process.env.DELPHI_DB_ID || undefined,
+    dbPath: dbPath || getEnv("DB") || undefined, dbId: dbId || getEnv("DB_ID") || undefined,
     projectId, tag: `chat-${taskId}`, actor,
   });
   // Claude Code reads the prompt from stdin when -p has none after it, so it
@@ -581,8 +582,8 @@ function chatTurn({
     if (onAction) { try { onAction(action); } catch {} }
     return writer.apply(action);
   });
-  const childEnv = { ...process.env, ...env, DELPHI_ACTOR: actor, DELPHI_AUTHOR_TYPE: "agent" };
-  // The agent is not Delphi, and must not inherit the switch that makes
+  const childEnv = { ...process.env, ...env, VESRA_ACTOR: actor, VESRA_AUTHOR_TYPE: "agent" };
+  // The agent is not Vesra, and must not inherit the switch that makes
   // Electron's binary behave as Node.
   delete childEnv.ELECTRON_RUN_AS_NODE;
 
@@ -705,7 +706,7 @@ function harnessLineReader(onLine) {
 function guardRefusal(cwd, { autoAllow = false, allowUnguarded = false, adapter = "claude" } = {}) {
   if (adapter === "copilot") {
     if (autoAllow && !allowUnguarded) {
-      return "Delphi's guard cannot see Copilot's commands: agent/guard.py is a Claude Code hook. --auto lets Copilot " +
+      return "Vesra's guard cannot see Copilot's commands: agent/guard.py is a Claude Code hook. --auto lets Copilot " +
         "run commands and edit files without asking, so nothing would stop an irreversible one. Pass --allow-unguarded " +
         "with --auto if you accept that, or leave --auto off and Copilot asks before each tool.";
     }

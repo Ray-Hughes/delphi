@@ -10,6 +10,7 @@
 // Always on in va_protected; elsewhere audit.enabled turns it on. Recall and
 // context calls are logged only when audit.recall is set.
 
+const { env: getEnv } = require("../env");
 const crypto = require("crypto");
 const { ulid } = require("./store");
 
@@ -33,7 +34,7 @@ const chainTail = (row) => (row.action === "rollup" ? JSON.parse(row.detail).las
 /**
  * @param {{store: object, getConfig: () => object, now?: () => number, actor?: () => string, ide?: () => string|null}} deps
  */
-function makeAudit({ store, getConfig, now = Date.now, actor = () => "agent", ide = () => process.env.DELPHI_IDE || null }) {
+function makeAudit({ store, getConfig, now = Date.now, actor = () => "agent", ide = () => getEnv("IDE") || null }) {
   const db = store.db;
 
   function append(event, { force = false } = {}) {
@@ -137,7 +138,7 @@ function makeAudit({ store, getConfig, now = Date.now, actor = () => "agent", id
       else count++;
     }
     const detail = { count, from, to: last.at, summary_hash: sha(old.map((r) => r.row_hash).join("")), last_hash: chainTail(last) };
-    const row = { id: ulid(now()), at: new Date(now()).toISOString(), agent: "delphi", ide: null, action: "rollup", item_id: null, project_id: null, detail: JSON.stringify(detail) };
+    const row = { id: ulid(now()), at: new Date(now()).toISOString(), agent: "vesra", ide: null, action: "rollup", item_id: null, project_id: null, detail: JSON.stringify(detail) };
     row.prev_hash = old[0].prev_hash;
     row.row_hash = hashRow(row.prev_hash, row);
     store.transaction(() => {
@@ -170,7 +171,7 @@ function recordAt(dir, event, { force = false, now = Date.now } = {}) {
   try {
     store = openMemoryStore(dir);
     const watch = configs.watchConfig(store.dir);
-    return makeAudit({ store, getConfig: () => watch.get(), now, actor: () => process.env.DELPHI_ACTOR || "cli" }).append(event, { force });
+    return makeAudit({ store, getConfig: () => watch.get(), now, actor: () => getEnv("ACTOR") || "cli" }).append(event, { force });
   } catch {
     // The bundle may not be readable yet (first setup); nothing to audit then.
     return null;

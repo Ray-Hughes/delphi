@@ -1,17 +1,18 @@
 {
-  "name": "delphi",
-  "version": "1.11.2",
+  "name": "vesra",
+  "version": "2.0.0",
   "description": "A project tracker with a knowledge graph, that your AI agents keep current themselves",
   "main": "main.js",
   "bin": {
+    "vesra": "bin/vesra",
     "delphi": "bin/delphi"
   },
   "author": "Ray Hughes",
   "license": "MIT",
-  "homepage": "https://github.com/Ray-Hughes/delphi",
+  "homepage": "https://github.com/Ray-Hughes/vesra",
   "repository": {
     "type": "git",
-    "url": "https://github.com/Ray-Hughes/delphi.git"
+    "url": "https://github.com/Ray-Hughes/vesra.git"
   },
   "scripts": {
     "start": "electron .",
@@ -27,5 +28,5 @@
     "electron": "^43.3.0",
     "electron-builder": "^26.0.12"
   },
-  "productName": "Delphi"
+  "productName": "Vesra"
 }

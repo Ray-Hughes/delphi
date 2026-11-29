@@ -5,23 +5,24 @@
 //
 // The vault is a one way mirror of the database for Obsidian, ripgrep and git.
 // Each task with anything on its Sheet gets <vault>/<project>/sheets/<id>-<title>.sheet,
-// in clean text (no ids, no {} metadata), the same text `delphi cat` gives in
+// in clean text (no ids, no {} metadata), the same text `vesra cat` gives in
 // a pipe. A Sheet that goes away, or a task renamed, leaves no stale file.
 // Everything is in a temp directory.
 
+const { env: getEnv } = require("../env");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
 
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), "delphi-vault-"));
-process.env.DELPHI_DATA_DIR = dir;
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), "vesra-vault-"));
+process.env.VESRA_DATA_DIR = dir;
 // An agent session carries the id of its own database, and every server this
 // starts would inherit it and refuse the temp one.
-delete process.env.DELPHI_DB_ID;
-process.env.DELPHI_DB = path.join(dir, "delphi.db");
-for (const real of [path.join(os.homedir(), "va", "delphi", "delphi.db"),
-                    path.join(os.homedir(), "Library", "Application Support", "Delphi", "delphi.db")]) {
-  if (path.resolve(process.env.DELPHI_DB) === real) { console.error("refusing to run against a real database"); process.exit(1); }
+delete process.env.VESRA_DB_ID;
+process.env.VESRA_DB = path.join(dir, "vesra.db");
+for (const real of [path.join(os.homedir(), "va", "vesra", "vesra.db"),
+                    path.join(os.homedir(), "Library", "Application Support", "Vesra", "vesra.db")]) {
+  if (path.resolve(getEnv("DB")) === real) { console.error("refusing to run against a real database"); process.exit(1); }
 }
 
 const db = require("../db");
@@ -71,7 +72,7 @@ check("the count", first.sheets, 2);
 const talkedFile = path.join(out, "Vault Test", "sheets", `${talked.id}-fix zip DLQ backlog.sheet`);
 check("named by id and title, under the project", fs.existsSync(talkedFile), true);
 const text = fs.readFileSync(talkedFile, "utf8");
-check("exactly what delphi cat gives in a pipe", text, fmt.format(person.sheet(talked.id), { clean: true }));
+check("exactly what vesra cat gives in a pipe", text, fmt.format(person.sheet(talked.id), { clean: true }));
 check("with the header", text.split("\n").slice(0, 6), ["---", `task: ${talked.id}`, "title: fix zip DLQ backlog", "project: vt", "status: todo", "---"]);
 check("no ids or metadata", [text.includes(`{id:${reply.id}`), /by:|dur:|lines:/.test(text)], [false, false]);
 check("but the agent's own braces", text.includes("Quoted  {id:1 ok}"), true);
@@ -136,10 +137,10 @@ section("G4: a vault file imports back exactly, with --clean");
   vault.exportAll(db, out);
   const file = path.join(out, "Vault Test", "sheets", `${source.id}-braces that are text.sheet`);
   const target = db.createTask({ projectId: project.id, title: "imported" });
-  const r = spawnSync(process.execPath, [path.join(__dirname, "..", "bin", "delphi"), "import", String(target.id), file, "--clean"], {
-    encoding: "utf8", env: { ...process.env, ELECTRON_RUN_AS_NODE: "1", DELPHI_ACTOR: "ray", DELPHI_AUTHOR_TYPE: "human" },
+  const r = spawnSync(process.execPath, [path.join(__dirname, "..", "bin", "vesra"), "import", String(target.id), file, "--clean"], {
+    encoding: "utf8", env: { ...process.env, ELECTRON_RUN_AS_NODE: "1", VESRA_ACTOR: "ray", VESRA_AUTHOR_TYPE: "human" },
   });
-  check("import exits 0", [r.status, r.stderr.trim()], [0, `delphi: imported 3 entries into task ${target.id}`]);
+  check("import exits 0", [r.status, r.stderr.trim()], [0, `vesra: imported 3 entries into task ${target.id}`]);
   check("every body comes back whole, braces and all", person.sheet(target.id).entries.map((e) => e.body), tricky);
   const back = fmt.format({ entries: person.sheet(target.id).entries }, { clean: true });
   check("and its clean text is the vault file's", back, fs.readFileSync(file, "utf8").split("\n").slice(6).join("\n"));

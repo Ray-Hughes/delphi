@@ -80,7 +80,7 @@ check("polish-ui.js is loaded and packaged", /src="polish-ui\.js"/.test(html) &&
 check("the inspector floats over the page below 1100px, not beside it",
   /@media \(max-width: 1100px\) \{\s*\.inspector \{[^}]*position: absolute/.test(html));
 check("the inspector width is bounded by the window", /\.inspector \{[^}]*width: min\(300px, calc\(100% - 100px\)\)/.test(html));
-check("the inspector is remembered", /delphi\.inspector\.open/.test(polish));
+check("the inspector is remembered", /vesra\.inspector\.open/.test(polish));
 check("the sidebar working line is hidden once the sidebar is an icon rail", /@media \(max-width: 760px\) \{ \.sb-status \{ display: none/.test(html));
 check("a drawer is capped at the window width", /\.overlay\.drawer > \.sheet \{[^}]*width: min\(680px, 100%\)/.test(html));
 check("task and note sheets open as drawers", /asDrawer\(overlay, \{ kind: "task" \}\)/.test(app) && /asDrawer\(overlay, \{ kind: "note" \}\)/.test(app));

@@ -9,7 +9,7 @@
 
     Nothing here weakens the app beyond what running V8 requires. There is no
     entitlement for the camera, the microphone, contacts or location, because
-    Delphi does not touch any of them.
+    Vesra does not touch any of them.
   -->
 
   <!-- V8 compiles JavaScript to machine code at runtime, which is what a JIT is. -->

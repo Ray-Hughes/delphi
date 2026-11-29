@@ -4,6 +4,7 @@
 // fake agent binary, throwaway checkouts against a real local git repo, and the
 // check that decides whether an update is rolled back.
 
+const { env: getEnv } = require("../env");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
@@ -125,7 +126,7 @@ async function githubTests() {
   t.check("a long limit is RATE_LIMITED with a reset time", err && err.code === "RATE_LIMITED" && err.resetAt, err && err.code);
 
   t.section("github: a real git credential helper");
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "delphi-gitcred-"));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "vesra-gitcred-"));
   const home = path.join(root, "home");
   fs.mkdirSync(home);
   const credEnv = {
@@ -145,7 +146,7 @@ async function servicesTests() {
   const mock = await mockGitHub();
   const box = t.sandbox();
   box.env.GH_TOKEN = TOKEN;
-  box.env.DELPHI_VA_MODE = "1";
+  box.env.VESRA_VA_MODE = "1";
   const { host } = t.newHost(box);
   host.enable("github");
   host.setSetting("github", "host", mock.host);
@@ -241,7 +242,7 @@ async function agentTests() {
   t.check("an extra property is reported", validate({ verdict: "a", z: 1 }, schema).length === 1);
   t.check("json is found in a fenced block", extractJson('Here:\n```json\n{"a":1}\n```').value.a === 1);
 
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "delphi-fakeagent-"));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "vesra-fakeagent-"));
   fakeBinary(dir, "copilot");
   const counter = path.join(dir, "count");
   const envFor = (mode, extra = {}) => ({ ...process.env, PATH: dir + path.delimiter + process.env.PATH, FAKE_MODE: mode, ...extra });
@@ -290,7 +291,7 @@ async function agentTests() {
 
 async function checkoutTests() {
   t.section("worktrees: a throwaway checkout of a pull request head");
-  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "delphi-checkout-")));
+  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "vesra-checkout-")));
   const g = (cwd, ...args) => execFileSync("git", args, { cwd, encoding: "utf8", windowsHide: true, env: { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t" } }).trim();
   const origin = path.join(root, "origin");
   fs.mkdirSync(origin);

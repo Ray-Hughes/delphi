@@ -1,17 +1,18 @@
-// Where Delphi keeps things.
+// Where Vesra keeps things.
 //
 // The database, settings.json and the Sheet run logs live in one data folder,
 // and agent/locate.js is what decides which. It is shared with the MCP server
-// and the delphi command line, so all three resolve the same file the same way.
+// and the vesra command line, so all three resolve the same file the same way.
 // That folder is the per-user data folder whether or not the app is packaged:
 // it used to be the checkout when run from source, and that is how `npm start`
 // ended up reading one database while every agent wrote another. Developer
-// isolation is now explicit, through DELPHI_DATA_DIR.
+// isolation is now explicit, through VESRA_DATA_DIR.
 //
 // Electron is required lazily and optionally, because defaultVault wants the
 // Documents folder and this file is also loaded by tools under a plain Node,
 // where `require("electron")` is a path to a binary rather than a module.
 
+const { env: getEnv } = require("./env");
 const path = require("path");
 const fs = require("fs");
 const os = require("os");
@@ -32,6 +33,10 @@ function electronApp() {
   }
 }
 
+// The first 2.0 run copies the Delphi data folder across, inside the app only: a
+// server or the command line that starts first keeps using the old folder
+// (locate.js) rather than creating an empty new one.
+const MIGRATION = electronApp() ? require("./agent/migrate_home").migrate() : null;
 const RESOLVED = locate.resolve();
 const DATA_DIR = RESOLVED.dataDir;
 const DB_PATH = RESOLVED.dbPath;
@@ -46,14 +51,21 @@ const SETTINGS_PATH = path.join(DATA_DIR, "settings.json");
  * vault inside it instead, so a test or a dev copy never writes over the
  * mirror of the real database.
  */
+/** Documents/Vesra, or the Documents/Delphi an earlier run made when there is no Vesra one yet. */
+function preferExisting(documents) {
+  const next = path.join(documents, APP_NAME);
+  const old = path.join(documents, locate.LEGACY_APP_NAME); // legacy: delphi, remove in 2.2
+  return !fs.existsSync(next) && fs.existsSync(old) ? old : next;
+}
+
 function defaultVault() {
-  if (process.env.DELPHI_VAULT_DIR) return path.resolve(process.env.DELPHI_VAULT_DIR);
+  if (getEnv("VAULT_DIR")) return path.resolve(getEnv("VAULT_DIR"));
   if (RESOLVED.source !== "default") return path.join(DATA_DIR, "vault");
   const app = electronApp();
   try {
-    if (app) return path.join(app.getPath("documents"), APP_NAME);
+    if (app) return preferExisting(app.getPath("documents"));
   } catch {}
-  return path.join(os.homedir(), "Documents", APP_NAME);
+  return preferExisting(path.join(os.homedir(), "Documents"));
 }
 
 function ensureDataDir() {
@@ -79,12 +91,13 @@ function ensureDataDir() {
  * rather than thrown: starting with an empty tracker beats not starting.
  */
 function migrateLegacyDatabase() {
-  if (RESOLVED.source !== "default") return null;
+  if (RESOLVED.source !== "default" || RESOLVED.legacyActive) return null;
   if (fs.existsSync(DB_PATH) || fs.existsSync(DB_PATH + "-wal")) return null;
 
   const candidates = [
-    path.join(os.homedir(), "delphi", "delphi.db"),        // what the README told people to clone into
-    path.join(os.homedir(), "second-brain", "delphi.db"),  // the old repository name
+    path.join(os.homedir(), "vesra", "vesra.db"),
+    path.join(os.homedir(), "delphi", "delphi.db"),       // legacy: delphi, remove in 2.2
+    path.join(os.homedir(), "second-brain", "delphi.db"),  // the old repository name (legacy: delphi, remove in 2.2)
     path.join(os.homedir(), "second-brain", "brain.db"),   // and the old database name with it
   ];
 
@@ -137,6 +150,6 @@ function placeCopy(source) {
 }
 
 module.exports = {
-  APP_NAME, DATA_DIR, DB_PATH, SETTINGS_PATH, RESOLVED,
+  APP_NAME, DATA_DIR, DB_PATH, SETTINGS_PATH, RESOLVED, MIGRATION,
   defaultVault, ensureDataDir, migrateLegacyDatabase, conventionalDataDir,
 };

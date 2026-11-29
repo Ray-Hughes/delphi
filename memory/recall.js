@@ -3,7 +3,7 @@
 //   score = w.semantic * semantic + w.keyword * keyword + w.recency * recency
 //         + w.confidence * confidence + w.feedback * feedback
 //
-// Each term is 0 to 1 and the weights come from delphi.toml (default .55 / .15 /
+// Each term is 0 to 1 and the weights come from vesra.toml (default .55 / .15 /
 // .10 / .10 / .10). An item with no usable vector has its semantic weight moved
 // onto keyword, so a bank with no embedder ranks by keyword, recency, confidence
 // and feedback, and an item embedded later is not unfairly ahead of one that is not.

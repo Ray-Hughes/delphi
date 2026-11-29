@@ -52,8 +52,8 @@ jobs:
           sudo apt-get update -q
           sudo apt-get install -y -q sqlite3 xvfb
           git config --global init.defaultBranch main
-          git config --global user.name "Delphi CI"
-          git config --global user.email "ci@delphi.invalid"
+          git config --global user.name "Vesra CI"
+          git config --global user.email "ci@vesra.invalid"
       - run: npm ci
       - name: npm test
         run: npm test
@@ -94,7 +94,7 @@ jobs:
       - name: JavaScript
         run: |
           shopt -s nullglob globstar
-          for f in *.js agent/*.js tools/*.js sheet/**/*.js workbench/**/*.js bin/delphi; do
+          for f in *.js agent/*.js tools/*.js sheet/**/*.js workbench/**/*.js bin/vesra; do
             [ -f "$f" ] || continue
             node --check "$f" && echo "ok  $f"
           done

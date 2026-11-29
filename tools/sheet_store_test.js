@@ -12,20 +12,21 @@
 // "works in the app, returns a string id over MCP" is exactly the bug a shared
 // store exists to prevent.
 
+const { env: getEnv } = require("../env");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const { execFileSync } = require("child_process");
 
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), "delphi-store-"));
-process.env.DELPHI_DATA_DIR = dir;
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), "vesra-store-"));
+process.env.VESRA_DATA_DIR = dir;
 // An agent session carries the id of its own database, and every server this
 // starts would inherit it and refuse the temp one.
-delete process.env.DELPHI_DB_ID;
-process.env.DELPHI_DB = path.join(dir, "delphi.db");
-for (const real of [path.join(os.homedir(), "va", "delphi", "delphi.db"),
-                    path.join(os.homedir(), "Library", "Application Support", "Delphi", "delphi.db")]) {
-  if (path.resolve(process.env.DELPHI_DB) === real) { console.error("refusing to run against a real database"); process.exit(1); }
+delete process.env.VESRA_DB_ID;
+process.env.VESRA_DB = path.join(dir, "vesra.db");
+for (const real of [path.join(os.homedir(), "va", "vesra", "vesra.db"),
+                    path.join(os.homedir(), "Library", "Application Support", "Vesra", "vesra.db")]) {
+  if (path.resolve(getEnv("DB")) === real) { console.error("refusing to run against a real database"); process.exit(1); }
 }
 
 const db = require("../db");
@@ -63,7 +64,7 @@ function section(name) { console.log(`\n${name}`); }
 // The binary route, as the MCP server does it: values rendered as literals in
 // one pass, the statement written to a file, sqlite3 asked for JSON.
 function findSqlite() {
-  for (const candidate of [process.env.DELPHI_SQLITE, "/usr/bin/sqlite3", "/opt/homebrew/bin/sqlite3", "/usr/local/bin/sqlite3"]) {
+  for (const candidate of [getEnv("SQLITE"), "/usr/bin/sqlite3", "/opt/homebrew/bin/sqlite3", "/usr/local/bin/sqlite3"]) {
     if (candidate && fs.existsSync(candidate)) return candidate;
   }
   return "sqlite3";
@@ -80,7 +81,7 @@ function binarySql(query, params = []) {
   const file = path.join(dir, `q-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2)}.sql`);
   fs.writeFileSync(file, [".timeout 5000", ".mode json", ".headers on", statement.endsWith(";") ? statement : statement + ";"].join("\n"));
   try {
-    const out = execFileSync(SQLITE, [process.env.DELPHI_DB], { input: `.read ${file}\n`, encoding: "utf8" }).trim();
+    const out = execFileSync(SQLITE, [getEnv("DB")], { input: `.read ${file}\n`, encoding: "utf8" }).trim();
     return out ? JSON.parse(out) : [];
   } finally {
     fs.rmSync(file, { force: true });
@@ -95,7 +96,7 @@ function binaryBatch(statements) {
   fs.writeFileSync(file, [".timeout 5000", ".bail on", "BEGIN IMMEDIATE;",
     ...statements.map(([q, p]) => { const s = render(q, p); return s.trim().endsWith(";") ? s : `${s};`; }), "COMMIT;"].join("\n"));
   try {
-    execFileSync(SQLITE, [process.env.DELPHI_DB], { input: `.read ${file}\n`, encoding: "utf8", stdio: ["pipe", "pipe", "pipe"] });
+    execFileSync(SQLITE, [getEnv("DB")], { input: `.read ${file}\n`, encoding: "utf8", stdio: ["pipe", "pipe", "pipe"] });
   } finally {
     fs.rmSync(file, { force: true });
   }

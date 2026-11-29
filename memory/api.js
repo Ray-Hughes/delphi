@@ -1,11 +1,11 @@
 // The memory API as data: one table that the MCP server builds its tools from and
-// the command line builds `delphi mem <verb>` from, so the two cannot drift. A
+// the command line builds `vesra mem <verb>` from, so the two cannot drift. A
 // test compares the server's tools/list against this table.
 //
 // No requires, so the command line can load it under any Node.
 //
 // Not here, on purpose: the network profile and the redaction level. They are
-// changed by `delphi mem profile` and `delphi mem redaction` (memory/admin.js), and
+// changed by `vesra mem profile` and `vesra mem redaction` (memory/admin.js), and
 // no tool takes them.
 
 const str = (description) => ({ type: "string", description });
@@ -18,7 +18,7 @@ const ANCHOR = {
   properties: {
     kind: { type: "string", enum: ["file_hash", "git_commit", "lockfile", "task_status", "url_etag"] },
     target: str("A file path, a repository path, a task id, or a URL, to match the kind."),
-    fingerprint: str("What it was when you looked. Omit it and Delphi reads the current value."),
+    fingerprint: str("What it was when you looked. Omit it and Vesra reads the current value."),
   },
 };
 
@@ -34,8 +34,8 @@ const VERBS = [
       content: str("The text to remember. Give this or file."),
       file: str("Path of a file to remember instead: text, code (symbols are indexed), PDF (text is extracted), image or audio (kept as a blob; an agent describes or transcribes it through curation jobs)."),
       type: { type: "string", enum: TYPES, description: "What kind of memory this is. Default fact." },
-      project_id: str("The Delphi project it belongs to."),
-      task_id: str("The Delphi task it is about. Its project is filled in when known."),
+      project_id: str("The Vesra project it belongs to."),
+      task_id: str("The Vesra task it is about. Its project is filled in when known."),
       anchors: { type: "array", items: ANCHOR, description: "What this memory is true of. Each is checked on recall." },
       ttl: num("Seconds until it is considered stale."),
     },
@@ -105,7 +105,7 @@ const VERBS = [
     description: "Keep a scratch value for a while (not a memory, not searched). Redacted like memory.",
     properties: {
       key: str("Name."), value: { description: "The value (text or JSON)." },
-      ttl: num("Seconds to keep it. Default from delphi.toml; 0 keeps it until cleared."),
+      ttl: num("Seconds to keep it. Default from vesra.toml; 0 keeps it until cleared."),
       session_id: str("Scope the key to a session. Defaults to yours."),
     },
     required: ["key", "value"],
@@ -126,7 +126,7 @@ const VERBS = [
     description:
       "Call this first on any task. A short ranked brief of what is known: active memories for the task and its project, stale ones flagged to re-check, and how many curation jobs wait.",
     properties: {
-      task_id: str("The Delphi task you are about to work on."),
+      task_id: str("The Vesra task you are about to work on."),
       project_id: str("Override the task's project."),
       limit: num("Most memories to list. Default 12."),
     },
@@ -155,9 +155,9 @@ const VERBS = [
       "the memories worth knowing (stale ones flagged), the footprints that apply each already verified (safe, or why a new trek is needed), pending curation jobs, locks and workbenches in play, last activity, and a suggested next step. " +
       "Name the project by id, key or name, or give a task id. Text within a token budget by default; detail: full adds the same facts as JSON.",
     properties: {
-      project_id: str("The Delphi project id."),
+      project_id: str("The Vesra project id."),
       name: str("The project's key, id or name. Partial names match."),
-      task_id: str("A Delphi task id: its project is opened and the brief centres on it."),
+      task_id: str("A Vesra task id: its project is opened and the brief centres on it."),
       detail: { type: "string", enum: ["brief", "full"], description: "brief (default) is text inside the budget; full adds the structured data." },
       budget: num("Token budget for the brief. Default 900, at most 4000."),
       limit: num("Most memories to list. Default 6."),
@@ -171,8 +171,8 @@ const VERBS = [
     properties: {
       title: str("What the route does, as you would look it up."),
       goal: str("What it was for."),
-      project_id: str("The Delphi project it belongs to."),
-      task_id: str("The Delphi task it served. Its project is filled in when known."),
+      project_id: str("The Vesra project it belongs to."),
+      task_id: str("The Vesra task it served. Its project is filled in when known."),
       steps: {
         type: "array", description: "The route in order.",
         items: {
@@ -228,7 +228,7 @@ const VERBS = [
   {
     verb: "consolidate", tool: "memory_consolidate", positional: [],
     description:
-      "Housekeeping, no model needed: fold duplicate memories, decay the unused, re-check every anchor, update every footprint's wear and drift, queue curation for what needs judgment, and tune ranking weights from feedback (bounded, kept in delphi.toml with the previous values). Safe to run any time.",
+      "Housekeeping, no model needed: fold duplicate memories, decay the unused, re-check every anchor, update every footprint's wear and drift, queue curation for what needs judgment, and tune ranking weights from feedback (bounded, kept in vesra.toml with the previous values). Safe to run any time.",
     properties: {
       dry_run: { type: "boolean", description: "Report what would change and change nothing." },
       revert_tune: { type: "boolean", description: "Restore the ranking weights from before the last tune." },

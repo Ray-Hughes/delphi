@@ -4,23 +4,24 @@
 //   node tools/pad_test.js
 //
 // No framework, for the same reason the app has no dependencies. This is the one
-// piece of Delphi with enough logic and enough blast radius to be worth a test:
+// piece of Vesra with enough logic and enough blast radius to be worth a test:
 // the sync writes to a document a person has open and to a board they rely on,
 // and every way it can go wrong is quiet. A duplicated task, a lost assignee, an
 // agent rewriting its plan and emptying the board.
 //
 // Runs against a throwaway database in a temp directory, which is what
-// DELPHI_DATA_DIR is for, so it can never touch the real one.
+// VESRA_DATA_DIR is for, so it can never touch the real one.
 
+const { env: getEnv } = require("../env");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
 
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), "delphi-pad-"));
-process.env.DELPHI_DATA_DIR = dir;
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), "vesra-pad-"));
+process.env.VESRA_DATA_DIR = dir;
 // An agent session carries the id of its own database, and every server this
 // starts would inherit it and refuse the temp one.
-delete process.env.DELPHI_DB_ID;
+delete process.env.VESRA_DB_ID;
 
 const db = require("../db");
 const pads = require("../pads");

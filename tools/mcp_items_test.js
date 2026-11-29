@@ -7,19 +7,20 @@
 // and move a task it filed itself in the last day (owner decision D2). What it
 // may not: approve, which is not in the tool list, is refused without the
 // command line's client name, and is refused by the store for an agent even
-// with it. Every write is checked for its History row in DELPHI_ACTOR's name.
+// with it. Every write is checked for its History row in VESRA_ACTOR's name.
 
+const { env: getEnv } = require("../env");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
 
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), "delphi-mcp-items-"));
-process.env.DELPHI_DATA_DIR = dir;
-delete process.env.DELPHI_DB_ID;
-process.env.DELPHI_DB = path.join(dir, "delphi.db");
-for (const real of [path.join(os.homedir(), "va", "delphi", "delphi.db"),
-                    path.join(os.homedir(), "Library", "Application Support", "Delphi", "delphi.db")]) {
-  if (path.resolve(process.env.DELPHI_DB) === real) { console.error("refusing to run against a real database"); process.exit(1); }
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), "vesra-mcp-items-"));
+process.env.VESRA_DATA_DIR = dir;
+delete process.env.VESRA_DB_ID;
+process.env.VESRA_DB = path.join(dir, "vesra.db");
+for (const real of [path.join(os.homedir(), "va", "vesra", "vesra.db"),
+                    path.join(os.homedir(), "Library", "Application Support", "Vesra", "vesra.db")]) {
+  if (path.resolve(getEnv("DB")) === real) { console.error("refusing to run against a real database"); process.exit(1); }
 }
 
 const db = require("../db");
@@ -62,7 +63,7 @@ async function route(name, routeEnv) {
   const tag = name.replace(/[^a-z]/g, "");
   const A = db.createProject({ key: `a-${tag}`, name: `Alpha ${tag}` });
   const B = db.createProject({ key: `b-${tag}`, name: `Beta ${tag}` });
-  const agent = await client(`claude-code:${tag}`, { DELPHI_AUTHOR_TYPE: "agent", ...routeEnv });
+  const agent = await client(`claude-code:${tag}`, { VESRA_AUTHOR_TYPE: "agent", ...routeEnv });
   try {
     section(`${name}: the tool list`);
     const listed = (await agent.request("tools/list", {})).tools.map((t) => t.name);
@@ -105,8 +106,8 @@ async function route(name, routeEnv) {
     check("a second proposal on the same item joins its flag, refusal shown", [bad.flag_id, bad.plan[0].ok, /already lives in Alpha/.test(bad.plan[0].refusals[0])], [flagged.flag_id, false, true]);
 
     section(`${name}: no decision through the server, whoever asks`);
-    for (const [who, env] of [["an agent", { DELPHI_AUTHOR_TYPE: "agent" }], ["a person, by its type", { DELPHI_AUTHOR_TYPE: "human" }]]) {
-      const c = await client(who === "an agent" ? `claude-code:${tag}` : "ray", { ...env, ...routeEnv }, "delphi-cli");
+    for (const [who, env] of [["an agent", { VESRA_AUTHOR_TYPE: "agent" }], ["a person, by its type", { VESRA_AUTHOR_TYPE: "human" }]]) {
+      const c = await client(who === "an agent" ? `claude-code:${tag}` : "ray", { ...env, ...routeEnv }, "vesra-cli");
       try {
         await rejects(`${who} behind the command line's client name finds no decide tool`, c.call("flag_decide", { flag_id: flagged.flag_id, decision: "approve" }), /Unknown tool flag_decide/);
       } finally { c.close(); }
@@ -133,14 +134,14 @@ async function route(name, routeEnv) {
   }
 }
 
-// bin/delphi flags, as a separate process the way a person's shell runs it.
+// bin/vesra flags, as a separate process the way a person's shell runs it.
 function cli() {
-  section("delphi flags");
+  section("vesra flags");
   const { spawnSync } = require("child_process");
   const run = (args, env = {}) => {
-    const childEnv = { ...process.env, ELECTRON_RUN_AS_NODE: "1", DELPHI_ACTOR: "ray", DELPHI_AUTHOR_TYPE: "human", ...env };
+    const childEnv = { ...process.env, ELECTRON_RUN_AS_NODE: "1", VESRA_ACTOR: "ray", VESRA_AUTHOR_TYPE: "human", ...env };
     for (const k of Object.keys(childEnv)) if (childEnv[k] === undefined) delete childEnv[k];
-    const r = spawnSync(process.execPath, [path.join(__dirname, "..", "bin", "delphi"), ...args], { env: childEnv, encoding: "utf8", timeout: 60000 });
+    const r = spawnSync(process.execPath, [path.join(__dirname, "..", "bin", "vesra"), ...args], { env: childEnv, encoding: "utf8", timeout: 60000 });
     return { code: r.status, out: r.stdout, err: r.stderr };
   };
   const P = db.createProject({ key: "cli-p", name: "CLI P" });
@@ -151,21 +152,21 @@ function cli() {
   const listed = run(["flags", "--project", "cli-p"]);
   check("list shows the flag and its proposal", [listed.code, new RegExp(`#${f.id} proposed .*cli note.*move to CLI Q`).test(listed.out)], [0, true]);
   // The command line never decides, for anyone: it cannot tell a person
-  // from an agent that sets DELPHI_ACTOR and DELPHI_AUTHOR_TYPE to look like one.
+  // from an agent that sets VESRA_ACTOR and VESRA_AUTHOR_TYPE to look like one.
   for (const [what, args, env] of [
     ["approve, as a person", ["flags", "approve", String(f.id), "--note", "yes"], {}],
     ["reject, as a person", ["flags", "reject", String(f.id), "no"], {}],
-    ["approve, as an agent", ["flags", "approve", String(f.id)], { DELPHI_AUTHOR_TYPE: "agent" }],
+    ["approve, as an agent", ["flags", "approve", String(f.id)], { VESRA_AUTHOR_TYPE: "agent" }],
     ["approve with options first", ["flags", "--all", "approve", String(f.id)], {}],
   ]) {
     const r = run(args, env);
-    check(`delphi flags ${what}: says where, exits 1`, [r.code, r.err.trim()], [1, "delphi: Approve or reject this in the Delphi window."]);
+    check(`vesra flags ${what}: says where, exits 1`, [r.code, r.err.trim()], [1, "vesra: Approve or reject this in the Vesra window."]);
   }
   check("and nothing changed", [one("SELECT status FROM item_flags WHERE id = ?", f.id).status, one("SELECT project_id FROM notes WHERE id = ?", n.id).project_id], ["proposed", P.id]);
   // The review's forge: an agent proposes, then approves through the command
   // line with options before the verb and a person's type claimed or left out.
   const n2 = db.createNote({ projectId: P.id, title: "forged", body: "x" });
-  const agentEnv = { DELPHI_ACTOR: "claude:1", DELPHI_AUTHOR_TYPE: "agent" };
+  const agentEnv = { VESRA_ACTOR: "claude:1", VESRA_AUTHOR_TYPE: "agent" };
   const server = (calls, env) => {
     const lines = calls.map(([name, args], i) => JSON.stringify({ jsonrpc: "2.0", id: i + 1, method: "tools/call", params: { name, arguments: args } }));
     const childEnv = { ...process.env, ELECTRON_RUN_AS_NODE: "1", ...env };
@@ -177,8 +178,8 @@ function cli() {
   const forgedFlag = JSON.parse(made.result.content[0].text).flag_id;
   for (const [what, args, env] of [
     ["an agent's session, options first", ["flags", "--all", "approve", String(forgedFlag)], agentEnv],
-    ["the proposer claiming to be a person", ["flags", "--all", "approve", String(forgedFlag)], { DELPHI_ACTOR: "claude:1", DELPHI_AUTHOR_TYPE: "human" }],
-    ["the proposer with no type at all", ["flags", "--project", "cli-p", "approve", String(forgedFlag)], { DELPHI_ACTOR: "claude:1", DELPHI_AUTHOR_TYPE: undefined }],
+    ["the proposer claiming to be a person", ["flags", "--all", "approve", String(forgedFlag)], { VESRA_ACTOR: "claude:1", VESRA_AUTHOR_TYPE: "human" }],
+    ["the proposer with no type at all", ["flags", "--project", "cli-p", "approve", String(forgedFlag)], { VESRA_ACTOR: "claude:1", VESRA_AUTHOR_TYPE: undefined }],
   ]) {
     const r = run(args, env);
     check(`refused: ${what}`, [r.code, one("SELECT project_id FROM notes WHERE id = ?", n2.id).project_id], [1, P.id]);
@@ -203,7 +204,7 @@ function cli() {
   section("an agent calling itself the Oracle is still an agent");
   const posing = db.createNote({ projectId: quiet.id, title: "posing", body: "z" });
   server([["propose_move", { entity: "note", id: posing.id, ops: [{ op: "move", entity: "note", id: posing.id, to: bravo.id }], reasoning: "trust me", confidence: 0.99 }]],
-    { DELPHI_ACTOR: "oracle@1", DELPHI_AUTHOR_TYPE: "agent" });
+    { VESRA_ACTOR: "oracle@1", VESRA_AUTHOR_TYPE: "agent" });
   const posed = db.items().getFlag(one("SELECT id FROM item_flags WHERE entity = 'note' AND entity_id = ?", posing.id).id).flag;
   check("its propose_move is labelled its suggestion, at 0.5, and not the Oracle's",
     [posed.proposal.suggested_by, posed.proposal.suggested_by_type, posed.proposal.confidence, posed.proposal.oracle_checked || false, /^Suggested by agent oracle@1:/.test(posed.proposal_summary)],
@@ -211,22 +212,22 @@ function cli() {
 
   section("D2 needs a named writer");
   const mine = db.createProject({ key: "d2-p", name: "D2 P" });
-  const unnamed = { DELPHI_ACTOR: undefined, DELPHI_AUTHOR_TYPE: "agent" };
+  const unnamed = { VESRA_ACTOR: undefined, VESRA_AUTHOR_TYPE: "agent" };
   const [added] = server([["add_task", { title: "an unnamed agent's", project_id: mine.id }]], unnamed);
   const taskId = JSON.parse(added.result.content[0].text).id;
   const [tried] = server([["update_task", { id: taskId, project_id: Q.id }]], unnamed);
-  check("with no DELPHI_ACTOR, every agent is 'agent', so the exception does not apply", [Boolean(tried.error && /flag_item/.test(tried.error.message)),
+  check("with no VESRA_ACTOR, every agent is 'agent', so the exception does not apply", [Boolean(tried.error && /flag_item/.test(tried.error.message)),
     one("SELECT project_id FROM tasks WHERE id = ?", taskId).project_id], [true, mine.id]);
 
   const shown = run(["flags", "show", String(f.id)]);
   check("show prints the thread and the plan", [shown.code, /note +you: it is Q's/.test(shown.out), /plan: Moves it to CLI Q/.test(shown.out)], [0, true, true]);
   const help = run(["help", "flags"]);
-  check("the help says decisions are made in the window", /done in the Delphi window only/.test(help.out), true);
+  check("the help says decisions are made in the window", /done in the Vesra window only/.test(help.out), true);
 }
 
 async function main() {
   await route("node:sqlite", {});
-  await route("sqlite3 binary", { DELPHI_SQLITE_ROUTE: "binary" });
+  await route("sqlite3 binary", { VESRA_SQLITE_ROUTE: "binary" });
   cli();
   console.log(`\n${checks - failures}/${checks} checks passed`);
   fs.rmSync(dir, { recursive: true, force: true });

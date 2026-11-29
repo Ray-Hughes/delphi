@@ -8,7 +8,7 @@
  * built-in is switched off, so a disabled Memory is unreachable from an
  * extension as well as from MCP and the CLI.
  *
- * What does the work is injected: `backend.callTool(name, args)` runs a Delphi
+ * What does the work is injected: `backend.callTool(name, args)` runs a Vesra
  * MCP tool (tasks, memory and worktrees reuse the server's own rules and audit
  * trail instead of a second implementation). ctx.github is github-client.js and
  * ctx.agent's `run` is agent-runtime.js, both built here on first use;
@@ -96,13 +96,13 @@ class Services {
 
   requireBuiltin(id, what) {
     if (!this.host.isEnabled(id)) {
-      throw new ExtensionError(`${what} needs the ${id} extension, which is switched off. Turn it on with: delphi ext enable ${id}`, "DEPENDENCY_DISABLED");
+      throw new ExtensionError(`${what} needs the ${id} extension, which is switched off. Turn it on with: vesra ext enable ${id}`, "DEPENDENCY_DISABLED");
     }
   }
 
   tool(name, args) {
     const backend = this.host.backend;
-    if (!backend || !backend.callTool) throw new ExtensionError("Delphi's task store is not reachable from here.", "NOT_CONFIGURED");
+    if (!backend || !backend.callTool) throw new ExtensionError("Vesra's task store is not reachable from here.", "NOT_CONFIGURED");
     return backend.callTool(name, args || {});
   }
 
@@ -128,7 +128,7 @@ class Services {
     return { dir: path.join(dir, "worktrees"), registry: path.join(dir, "checkouts.json"), env: this.host.env, resolveRepo: (name) => this.projectFolderFor(name) };
   }
 
-  /** The folder of a Delphi project whose origin remote is owner/name, so an extension can name a repo without knowing paths. */
+  /** The folder of a Vesra project whose origin remote is owner/name, so an extension can name a repo without knowing paths. */
   async projectFolderFor(name) {
     let projects;
     try { projects = await this.tool("list_project_repos", {}); } catch { return null; }

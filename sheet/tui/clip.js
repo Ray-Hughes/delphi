@@ -12,6 +12,7 @@
  * shell, so nothing in the text is ever read as a command.
  */
 
+const { env: getEnv } = require("../../env");
 const { spawn } = require("child_process");
 
 /** The OSC 52 sequence for text. Pure. tmux needs it wrapped to pass it on. */
@@ -70,7 +71,7 @@ function pipeTo(argv, text, { timeoutMs = 3000, env = process.env } = {}) {
  */
 async function copy(text, { out = process.stdout, env = process.env, platform = process.platform, run = pipeTo } = {}) {
   let sent = false;
-  if (out && out.isTTY && env.DELPHI_NO_OSC52 !== "1" && Buffer.byteLength(String(text)) <= OSC52_MAX) {
+  if (out && out.isTTY && getEnv("NO_OSC52", env) !== "1" && Buffer.byteLength(String(text)) <= OSC52_MAX) {
     try { out.write(osc52(text, { tmux: Boolean(env.TMUX) })); sent = true; } catch {}
   }
   for (const c of candidates(platform, env)) {

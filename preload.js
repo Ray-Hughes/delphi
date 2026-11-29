@@ -1,4 +1,4 @@
-const { contextBridge, ipcRenderer } = require("electron");
+const { contextBridge, ipcRenderer, webFrame } = require("electron");
 
 // Every call returns {ok, data} or {ok:false, error}. Unwrapping here means the
 // renderer can await a plain value and handle failure in one place, rather than
@@ -20,7 +20,7 @@ const call = async (channel, ...args) => {
   return result.data;
 };
 
-contextBridge.exposeInMainWorld("delphi", {
+const api = {
   projects: {
     list: () => call("projects:list"),
     archived: () => call("projects:archived"),
@@ -359,4 +359,9 @@ contextBridge.exposeInMainWorld("delphi", {
   // The application menu cannot touch the page directly, so every item that acts
   // on what is displayed arrives here as one message.
   onMenu: (fn) => ipcRenderer.on("menu", (_e, payload) => fn(payload)),
-});
+};
+
+contextBridge.exposeInMainWorld("vesra", api);
+// legacy: delphi, remove in 2.2. Code written for Delphi reads window.delphi; it is
+// the same object, set in the page so that window.delphi === window.vesra holds.
+webFrame.executeJavaScript("window.delphi = window.vesra;").catch(() => contextBridge.exposeInMainWorld("delphi", api));

@@ -19,6 +19,7 @@
 // would race the machine as well as the racers, and on a slow runner the
 // second would read after the first wrote and never test the retry at all.
 
+const { env: getEnv } = require("../env");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
@@ -29,7 +30,7 @@ const CHILD = process.env.ITEMS_RACE_CHILD;
 // The binary, or null. The route needs RETURNING (3.35) and json() (3.38,
 // or JSON1 compiled in, as every build since has it).
 function findSqlite() {
-  for (const candidate of [process.env.DELPHI_SQLITE, "/usr/bin/sqlite3", "/opt/homebrew/bin/sqlite3", "/usr/local/bin/sqlite3", "sqlite3"]) {
+  for (const candidate of [getEnv("SQLITE"), "/usr/bin/sqlite3", "/opt/homebrew/bin/sqlite3", "/usr/local/bin/sqlite3", "sqlite3"]) {
     if (!candidate) continue;
     try {
       const out = execFileSync(candidate, [":memory:"], { input: "SELECT json('[1]');\nCREATE TABLE t (a);\nINSERT INTO t VALUES (7) RETURNING a;\n", encoding: "utf8", stdio: ["pipe", "pipe", "pipe"] });
@@ -115,14 +116,14 @@ if (CHILD) {
 
 const SQLITE = findSqlite();
 if (!SQLITE) {
-  console.log("SKIP: no sqlite3 binary with RETURNING and json() was found (set DELPHI_SQLITE to one). This race is only possible on that route.");
+  console.log("SKIP: no sqlite3 binary with RETURNING and json() was found (set VESRA_SQLITE to one). This race is only possible on that route.");
   process.exit(0);
 }
 
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), "delphi-items-race-"));
-process.env.DELPHI_DATA_DIR = dir;
-delete process.env.DELPHI_DB_ID;
-process.env.DELPHI_DB = path.join(dir, "delphi.db");
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), "vesra-items-race-"));
+process.env.VESRA_DATA_DIR = dir;
+delete process.env.VESRA_DB_ID;
+process.env.VESRA_DB = path.join(dir, "vesra.db");
 
 const db = require("../db");
 const pads = require("../pads");
@@ -157,7 +158,7 @@ async function race([first, second]) {
     const ready = path.join(dir, `ready-${tag}-${i}`);
     const go = path.join(dir, `go-${tag}-${i}`);
     const child = spawn(process.execPath, [__filename], {
-      env: { ...process.env, ELECTRON_RUN_AS_NODE: "1", ITEMS_RACE_CHILD: JSON.stringify({ ...c, ready, go, sqlite: SQLITE, dbPath: process.env.DELPHI_DB, scratch: dir }) },
+      env: { ...process.env, ELECTRON_RUN_AS_NODE: "1", ITEMS_RACE_CHILD: JSON.stringify({ ...c, ready, go, sqlite: SQLITE, dbPath: getEnv("DB"), scratch: dir }) },
       stdio: ["ignore", "pipe", "pipe"],
     });
     let out = "";

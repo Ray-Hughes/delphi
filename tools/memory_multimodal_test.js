@@ -9,7 +9,7 @@ const path = require("path");
 const zlib = require("zlib");
 const { openMemoryBank } = require("../memory/bank");
 
-const root = fs.mkdtempSync(path.join(os.tmpdir(), "delphi-mm-"));
+const root = fs.mkdtempSync(path.join(os.tmpdir(), "vesra-mm-"));
 let failures = 0;
 function check(what, got, want) {
   if (JSON.stringify(got) !== JSON.stringify(want)) {
@@ -27,7 +27,7 @@ let n = 0;
 function bank(toml = STANDARD) {
   const dir = path.join(root, `b${++n}`);
   fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(path.join(dir, "delphi.toml"), toml);
+  fs.writeFileSync(path.join(dir, "vesra.toml"), toml);
   return Object.assign(openMemoryBank(dir, { root }), { dir });
 }
 const blobFiles = (b) => {

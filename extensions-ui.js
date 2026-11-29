@@ -1,9 +1,9 @@
 // The Extensions page: what is installed and on, the library, and the
 // confirmation that stands between a package and the machine. Everything goes
-// through window.delphi.extensions (docs/extensions.md); the main process checks
+// through window.vesra.extensions (docs/extensions.md); the main process checks
 // permissions and requirements again, so nothing here is the gate.
 
-const EXT = () => window.delphi.extensions;
+const EXT = () => window.vesra.extensions;
 const exs = { tab: "installed", rows: null, contrib: null, library: null, search: "", busy: new Set(), listening: false, root: null, frames: new Map(), layer: null, anchor: null, bridging: false };
 
 const EXT_STATUS = {
@@ -13,7 +13,7 @@ const EXT_STATUS = {
 
 /** The sidebar badge. Reads the list once in the background if nobody has yet. */
 function exEnabledCount() {
-  if (exs.rows === null && !exs.priming && window.delphi && window.delphi.extensions) {
+  if (exs.rows === null && !exs.priming && window.vesra && window.vesra.extensions) {
     exs.priming = true;
     exLoad().then(() => { sidebarSig = null; renderSidebar(); }).catch(() => { exs.rows = exs.rows || []; });
   }
@@ -30,7 +30,7 @@ async function exLoad() {
 
 const isExtView = (view) => typeof view === "string" && view.startsWith("ext:");
 
-/** Views of installed extensions that are on. The built-ins' views are screens Delphi already has. */
+/** Views of installed extensions that are on. The built-ins' views are screens Vesra already has. */
 function exViewList() {
   const byId = new Map((exs.rows || []).map((r) => [r.id, r]));
   return ((exs.contrib && exs.contrib.views) || []).filter((v) => { const r = byId.get(v.extension); return r && r.kind === "installed" && r.enabled; });
@@ -103,7 +103,7 @@ async function renderExtensionsPage(root) {
   exs.root = root;
   root.className += " ex-page";
   if (!EXT()) {
-    root.append(emptyState ? emptyState("Extensions are not in this build.", "Update Delphi to manage extensions here.") : el("div", { textContent: "Extensions are not in this build." }));
+    root.append(emptyState ? emptyState("Extensions are not in this build.", "Update Vesra to manage extensions here.") : el("div", { textContent: "Extensions are not in this build." }));
     return;
   }
   exListen();
@@ -199,7 +199,7 @@ const exPermSummary = (n) => (n ? `${n} permission${n === 1 ? "" : "s"}` : "Asks
 // packages already installed, whose rows carry the permission names only.
 const EXT_PERMS = {
   "tasks:read": "Read your tasks", "tasks:write": "Create and change your tasks", "projects:read": "See your projects and the folders attached to them",
-  "memory:read": "Search Delphi memory", "memory:write": "Save to Delphi memory", "fs:workspace": "Create, list and remove git worktrees",
+  "memory:read": "Search Vesra memory", "memory:write": "Save to Vesra memory", "fs:workspace": "Create, list and remove git worktrees",
   "agent:session": "Start and resume agent sessions", "github:read": "Read from GitHub", "github:review": "Comment on and submit reviews on GitHub",
 };
 
@@ -254,7 +254,7 @@ const exSection = (title, ...kids) => el("section", { className: "ex-sec" }, el(
 function exLink(url) {
   if (!/^https?:\/\//i.test(String(url || ""))) return el("code", { textContent: String(url || "") });
   const a = el("a", { href: url, textContent: url, className: "ex-link" });
-  a.onclick = (e) => { e.preventDefault(); window.delphi.openExternal(url); };
+  a.onclick = (e) => { e.preventDefault(); window.vesra.openExternal(url); };
   return a;
 }
 
@@ -318,7 +318,7 @@ async function exLibraryDetails(e) {
     chips: [e.vaApproved ? mcChip("VA approved", "ok") : null, e.updateAvailable ? mcChip("Update available", "warn") : null, e.installed && !e.updateAvailable ? mcChip("Installed", "") : null],
   });
   d.body.append(el("p", { className: "ex-d-desc", textContent: e.description || "No description." }));
-  const facts = [["Compatibility", el("span", { textContent: e.delphi ? `Delphi ${e.delphi}` : "Not stated" })]];
+  const facts = [["Compatibility", el("span", { textContent: e.vesra ? `Vesra ${e.vesra}` : "Not stated" })]];
   if (e.repo) facts.push(["Source", exLink(e.repo)]);
   d.body.append(exSection("Package", exSourceRows(facts)));
   const slot = el("div", { className: "ex-sec-slot" }, el("p", { className: "mc-hint", textContent: "Checking the package for what it asks for..." }));
@@ -445,10 +445,10 @@ function exLibrary(body) {
     card.append(
       el("header", {}, el("div", { className: "ex-title" }, el("h3", { textContent: e.name }), el("span", { className: "mc-hint", textContent: `${e.latest ? `v${e.latest}` : ""}${e.author ? ` by ${e.author}` : ""}` }))),
       el("p", { className: "ex-desc", textContent: e.description || "" }),
-      el("div", { className: "ex-chips" }, e.vaApproved ? mcChip("VA approved", "ok") : null, e.updateAvailable ? mcChip("Update available", "warn") : null, e.delphi ? mcChip(`Delphi ${e.delphi}`, "") : null),
+      el("div", { className: "ex-chips" }, e.vaApproved ? mcChip("VA approved", "ok") : null, e.updateAvailable ? mcChip("Update available", "warn") : null, e.vesra ? mcChip(`Vesra ${e.vesra}`, "") : null),
       el("div", { className: "ex-permline mc-hint", textContent: "Permissions are listed under See more" }),
       el("div", { className: "ex-foot" }, btn, more));
-    grid.append(card);
+          grid.append(card);
   }
   body.append(grid);
 }
@@ -468,7 +468,7 @@ async function exReview(source) {
   const list = el("ul", { className: "ex-plist" });
   for (const p of perms) list.append(el("li", { className: fresh.has(p.permission) ? "new" : "" }, el("code", { textContent: p.permission }), el("span", { textContent: p.description || "" }), fresh.has(p.permission) ? mcChip("new", "warn") : null));
   box.append(list);
-  box.append(el("p", { className: "mc-hint", textContent: "Extensions run as code on this machine. Permissions are enforced for what they ask Delphi to do, not for the rest of the system. Install only what you trust." }));
+  box.append(el("p", { className: "mc-hint", textContent: "Extensions run as code on this machine. Permissions are enforced for what they ask Vesra to do, not for the rest of the system. Install only what you trust." }));
   const missing = plan.missingRequires || [];
   let withRequires = false;
   if (missing.length) {
@@ -551,7 +551,7 @@ function exRetheme() {
   if (key === exThemeKey) return;
   exThemeKey = key;
   for (const { frame } of exs.frames.values()) {
-    if (frame.contentWindow) frame.contentWindow.postMessage({ delphiBridge: 1, type: "theme", css: tokenCss(tokens, scheme), scheme }, "*");
+    if (frame.contentWindow) frame.contentWindow.postMessage({ vesraBridge: 1, type: "theme", css: tokenCss(tokens, scheme), scheme }, "*");
   }
 }
 
@@ -623,10 +623,10 @@ async function renderExtensionView(root) {
 /** A message from a frame. Anything not from a frame this module made is ignored. */
 async function exOnMessage(event) {
   const m = event.data;
-  if (!m || m.delphiBridge !== 1 || m.type || typeof m.method !== "string") return;
+  if (!m || m.vesraBridge !== 1 || m.type || typeof m.method !== "string") return;
   const entry = [...exs.frames.values()].find((x) => x.frame.contentWindow === event.source);
   if (!entry) return;
-  const reply = (body) => { if (entry.frame.contentWindow) entry.frame.contentWindow.postMessage({ delphiBridge: 1, id: m.id, ...body }, "*"); };
+  const reply = (body) => { if (entry.frame.contentWindow) entry.frame.contentWindow.postMessage({ vesraBridge: 1, id: m.id, ...body }, "*"); };
   try {
     entry.who = exWho({ extension: entry.who.extension });
     reply({ ok: true, result: (await exBridgeCall(entry, authorize(entry.who, m.method, m.args))) ?? null });
@@ -640,7 +640,7 @@ async function exBridgeCall(entry, call) {
     case "runView": return EXT().runView(call.id, call.args);
     case "runCommand": return exRunCommand(call.id, call.args);
     case "notify": notify(`${entry.who.name}: ${call.message}`); return true;
-    case "openExternal": window.delphi.openExternal(call.url); return true;
+    case "openExternal": window.vesra.openExternal(call.url); return true;
     case "key":
       if (call.key === "k") openPalette();
       else if (call.key === "[") goBack();

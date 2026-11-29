@@ -1,6 +1,6 @@
 # Working in this repository
 
-Delphi is a project tracker with a knowledge graph, kept current by the AI agents
+Vesra is a project tracker with a knowledge graph, kept current by the AI agents
 that use it rather than by hand. It is an Electron app over a SQLite file, plus an
 MCP server that exposes the same store to any agent that speaks MCP.
 
@@ -33,26 +33,36 @@ There is no build step and no bundler. `index.html`, `app.js`, `main.js` and
 `preload.js` are loaded as written, so a change is visible on restart. Electron
 loads all of them at startup, so a renderer change needs a restart, not a reload.
 
+## The Delphi name
+
+Vesra was Delphi until 2.0. Every place the old name still works is marked
+`// legacy: delphi, remove in 2.2`, and `rg -i delphi` should find only those, the
+changelog, the Delphi language, and the tests of the fallbacks. Read environment
+variables through `env()` in `env.js` (`VESRA_` then `DELPHI_`), never from
+`process.env` directly. The data folder is chosen by `agent/locate.js` and copied
+from the old one by `agent/migrate_home.js`; never touch the real `%APPDATA%\Delphi`
+or `%APPDATA%\Vesra` from a test, use a temp folder or `VESRA_HOME`.
+
 ## Shape
 
 | File | Role |
 | --- | --- |
 | `main.js` | Electron main process. Owns settings, the tray, the hotkey, the scheduler and every IPC handler |
-| `preload.js` | The only bridge. Exposes `window.delphi` and unwraps `{ok, data}` so the renderer can await plain values |
-| `app.js` | Renderer. Talks to the main process through `window.delphi` only |
+| `preload.js` | The only bridge. Exposes `window.vesra` and unwraps `{ok, data}` so the renderer can await plain values |
+| `app.js` | Renderer. Talks to the main process through `window.vesra` only |
 | `index.html` | All styling. Design tokens at the top, components below |
 | `pads.js` | The scratchpad grammar. Pure text in, text out, no database and no dependencies |
-| `ai.js` | Talking to a model directly, for Delphi's own chat |
+| `ai.js` | Talking to a model directly, for Vesra's own chat |
 | `harness.js` | Running somebody else's agent CLI as a session. Templates, parsers, MCP wiring |
 | `agent/mcp_server.js` | JSON-RPC 2.0 MCP server over stdio, no dependencies |
 | `agent/schema_later.js` | Columns and tables added after a database was made. Run by the app and the server alike |
 | `agent/second_opinion.js` | Running another agent's CLI read only and waiting for its answer, for the `second_opinion` tool. Copilot only for now |
 | `agent/binaries.js` | Whether an agent's command is the real binary an installer put there, or one a person trusted. Shared by the dispatcher and `second_opinion` |
-| `agent/launch.js` | Splitting a command line, finding a binary, and whether the guard is wired in. Shared by the runner, `delphi chat` and `sheet/run.js` |
+| `agent/launch.js` | Splitting a command line, finding a binary, and whether the guard is wired in. Shared by the runner, `vesra chat` and `sheet/run.js` |
 | `sheet/` | Sheets: the text format, the shared store, the MCP client, `run.js`, `decide.js` and `chat.js` |
-| `sheet/tui/` | The Sheet in a terminal (`delphi open`): keys, screen, clipboard and the view itself |
+| `sheet/tui/` | The Sheet in a terminal (`vesra open`): keys, screen, clipboard and the view itself |
 | `workbench/` | Workbenches: naming, git, setup, the shared store, `keep.js` and the verbs in `workbench.js` |
-| `bin/delphi` | The command line. Drives the MCP server over stdio rather than opening the database |
+| `bin/vesra` | The command line. Drives the MCP server over stdio rather than opening the database |
 | `schema.sql` | The store. Projects hold tasks, notes, pads and links |
 
 ## Things that will catch you out
@@ -73,15 +83,15 @@ only ever ran on one route will break on the other:
   needs sqlite3 3.35 or newer; the server says so on stderr when it finds an
   older one.
 
-`DELPHI_SQLITE_ROUTE=binary` forces the binary route, which is how the tests
+`VESRA_SQLITE_ROUTE=binary` forces the binary route, which is how the tests
 prove both on a machine that always has `node:sqlite`. On the binary route,
 parameters are written into a temporary SQL file rather than bound through
 `.parameter set`, because that is a line-oriented dot command and a note body
 containing a newline breaks it halfway through.
 
 **The database runs in WAL mode.** A write is durable but may still be sitting in
-`delphi.db-wal`. Run `PRAGMA wal_checkpoint(TRUNCATE)` before committing
-`delphi.db`, or the committed copy will be missing recent rows.
+`vesra.db-wal`. Run `PRAGMA wal_checkpoint(TRUNCATE)` before committing
+`vesra.db`, or the committed copy will be missing recent rows.
 
 **Some modules are shared by the app and the MCP server, and the rest are
 twinned.** The older code the server needs is duplicated from `db.js` on purpose,
@@ -123,11 +133,11 @@ file beside the project's pads.
 so they inherit its never-in-git rule. `/sheets/` is in `.gitignore` anyway, for
 a data folder pointed at the checkout on purpose. `make prune-logs` drops the logs of tasks
 done over 30 days ago, opening the database read-only through `sqlite3`.
-`make cli` links `bin/delphi` onto PATH.
+`make cli` links `bin/vesra` onto PATH.
 
 **A Workbench is a git worktree, and is never called that where a person can
 see it.** One folder and one branch per task, in `<repo>.workbenches/` beside the
-repository (or under `DELPHI_WORKBENCH_DIR`). The verbs are Start, Open, Park,
+repository (or under `VESRA_WORKBENCH_DIR`). The verbs are Start, Open, Park,
 Finish and Discard, and git's own words stay in `workbench/git.js`, which turns
 its errors into sentences. It has nothing to do with the older `workspaces` and
 `project_workspaces` tables, which are folders attached to a project; a
@@ -138,8 +148,8 @@ Finish removes the folder only when nothing is unsaved and nothing is unpushed,
 never forces, never stashes, and always keeps the branch. Files git does not keep
 (an edited `.env`, notes in `build/`) are named first and only go on an explicit
 yes. Discard removes the folder, but `workbench/keep.js` first commits everything
-in it onto a ref no branch points at: `refs/delphi/discarded/<task>-<id>`, and
-`refs/delphi/finished/` for what Finish removed. They are kept 30 days and
+in it onto a ref no branch points at: `refs/vesra/discarded/<task>-<id>`, and
+`refs/vesra/finished/` for what Finish removed. They are kept 30 days and
 expired by housekeeping, and the Sheet entry prints the `git worktree add`
 command that brings one back. A folder git cannot read is Unreadable, never
 Missing, and nothing touches it. A folder deleted by hand is Missing, never
@@ -161,8 +171,8 @@ an edited one alone, by remembering what it last seeded in `seeded_json`. The
 template language is two rules: a nested list is a group that drops out when a
 placeholder in it has no value, and `{mcpFlags}` splices. Both are tested.
 
-**Every harness Delphi launches gets Delphi's MCP server**, scoped to the
-project and named `<harness>:<sessionId>` in `DELPHI_ACTOR`. That attribution is
+**Every harness Vesra launches gets Vesra's MCP server**, scoped to the
+project and named `<harness>:<sessionId>` in `VESRA_ACTOR`. That attribution is
 the point: it is what makes History a log of which agent did what. The server is
 launched as `process.execPath` with `ELECTRON_RUN_AS_NODE=1`, because there is no
 guarantee of a `node` on PATH and Electron in that mode can read inside
@@ -178,23 +188,23 @@ means editing `schema.sql` *and* `widenAuditEntities` in `db.js`, which rebuilds
 the table on an existing database because a CHECK cannot be altered. Sheet and
 Workbench writes are recorded as an `update` on their `task`, which is where
 History shows them anyway, so they needed no widening. Every write through the
-MCP server records an audit row attributed to `DELPHI_ACTOR`, which is what makes
+MCP server records an audit row attributed to `VESRA_ACTOR`, which is what makes
 the History tab worth reading when more than one agent is working.
 
-**Three environment variables say who is calling the server.** `DELPHI_ACTOR`
-names the writer. `DELPHI_AUTHOR_TYPE` (`human`, `agent` or `tool`) says what
+**Three environment variables say who is calling the server.** `VESRA_ACTOR`
+names the writer. `VESRA_AUTHOR_TYPE` (`human`, `agent` or `tool`) says what
 kind, so a person whose username looks like an agent's is still drawn as a
-person; `bin/delphi` defaults the actor to the OS username and the type to
-`human` when neither is set. `DELPHI_CLIENT=delphi-cli` unlocks the Workbench
+person; `bin/vesra` defaults the actor to the OS username and the type to
+`human` when neither is set. `VESRA_CLIENT=vesra-cli` unlocks the Workbench
 tools only the command line uses (park, update, commit, push, recreate and the
 rest), which are left out of `tools/list` and refused without it. That is a
 courtesy, not a boundary: no tool removes a folder with anything in it without
 keeping a copy first, and there is no Discard tool at all.
 
-**The guard blocks `delphi discard` and setting `DELPHI_CLIENT`**, in command
+**The guard blocks `vesra discard` and setting `VESRA_CLIENT`**, in command
 position however they are reached, because both are an agent stepping into a
 person's role. The guard is a Claude Code `PreToolUse` hook, so it cannot see
-commands Copilot or Codex run; that is why `delphi chat --auto` with Copilot needs
+commands Copilot or Codex run; that is why `vesra chat --auto` with Copilot needs
 `--allow-unguarded`. `sheet/run.js` asks it before every `$ ` run, a person's or
 an agent's, and fails closed when python3 or `guard.py` cannot be found.
 
@@ -204,9 +214,9 @@ harness row changed after approval, or whose command is not the agent as an
 installer put it (under the npm global root, Homebrew, or Claude's own install
 folders, in folders nobody else can write) unless a person clicked "Trust this
 command", which stores the real file it resolved to. The guard's database rule
-blocks writing the real `delphi.db` from a shell (sqlite3 without `-readonly`
+blocks writing the real `vesra.db` from a shell (sqlite3 without `-readonly`
 among its options, or an interpreter naming it), and leaves any other
-`delphi.db` alone. These catch accidents, casual edits and an agent doing it in
+`vesra.db` alone. These catch accidents, casual edits and an agent doing it in
 passing. They do not stop a determined process running as the same user, which
 can write those folders and that file; copying the database, editing the copy
 and copying it back, or a script file that opens it, are out of scope.
@@ -214,10 +224,10 @@ and copying it back, or a script file that opens it, are out of scope.
 **Approving or rejecting a flag happens only in the window.** `flags:approve`
 and `flags:reject` in `main.js` are the one caller of `items/store.js` decide,
 and the only one that passes `via: "window"`, which decide requires. The command
-line cannot tell a person from an agent that sets `DELPHI_ACTOR` and
-`DELPHI_AUTHOR_TYPE` to look like one, and the guard can be spelled around, so
-there is no decide tool in the MCP server and `delphi flags approve` and `reject`
-only say "Approve or reject this in the Delphi window." The guard still blocks
+line cannot tell a person from an agent that sets `VESRA_ACTOR` and
+`VESRA_AUTHOR_TYPE` to look like one, and the guard can be spelled around, so
+there is no decide tool in the MCP server and `vesra flags approve` and `reject`
+only say "Approve or reject this in the Vesra window." The guard still blocks
 those commands, as a courtesy. An Approve names the proposal entry the person
 saw (`entryId`), and decide refuses with code `STALE` when a newer one exists.
 
@@ -235,19 +245,19 @@ a server missing `agent/directives.js`.
 `tools/package_test.js` reads the real `app.asar` and follows every require and
 `<script src>` from the app, follows every require from the server and the CLI
 in `Resources/`, starts both, and launches the packaged app with
-`DELPHI_SMOKE=1` against an old database to prove it opens and migrates. The
+`VESRA_SMOKE=1` against an old database to prove it opens and migrates. The
 release workflow runs it on macOS and Windows before anything is published.
 
 **There is one database, and everything finds it the same way.**
-`agent/locate.js` is the only resolver: `DELPHI_DB`, then `DELPHI_DATA_DIR`,
+`agent/locate.js` is the only resolver: `VESRA_DB`, then `VESRA_DATA_DIR`,
 then the per-user data folder, whether the app is packaged or run from the
-checkout. A `delphi.db` beside the source is never opened, only reported, because
+checkout. A `vesra.db` beside the source is never opened, only reported, because
 the app once preferred it when unpackaged while agents used the installed one, and
 each wrote to a database the other never read. Every database carries a `db_id` in
-its `meta` table; agents Delphi launches get it as `DELPHI_DB_ID` and the server
-refuses to start on a mismatch. `whoami` and `delphi doctor` report which database
+its `meta` table; agents Vesra launches get it as `VESRA_DB_ID` and the server
+refuses to start on a mismatch. `whoami` and `vesra doctor` report which database
 is in use. A second copy of the app on the same data folder only brings the first
-forward. `make dev` runs the checkout on a separate database in `~/.delphi-dev`.
+forward. `make dev` runs the checkout on a separate database in `~/.vesra-dev`.
 
 **The job dispatcher refuses more than it runs.** `agent/dispatch.js` runs every
 job (a handoff, a queued task, a person's request) from rows in `handoffs`, which
@@ -276,9 +286,9 @@ whole-body answer unchanged, for clients written against it. A new recall tool
 follows the same rule: the brief answer by default, the full one on request.
 
 **Tests never touch a real database.** Not the one in
-`~/Library/Application Support/Delphi`, not a stray one in the checkout. Each test
-makes a temp directory and sets `DELPHI_DATA_DIR` and `DELPHI_DB` inside it. `test_all.js` sets both to
-a temp folder before each test and strips the `DELPHI_*` variables an agent
+`~/Library/Application Support/Vesra`, not a stray one in the checkout. Each test
+makes a temp directory and sets `VESRA_DATA_DIR` and `VESRA_DB` inside it. `test_all.js` sets both to
+a temp folder before each test and strips the `VESRA_*` variables an agent
 session carries, as a floor under that, not instead of it.
 
 ## Theming

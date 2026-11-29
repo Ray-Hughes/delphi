@@ -4,6 +4,7 @@
 //
 //   ELECTRON_RUN_AS_NODE=1 <electron> tools/memory_audit_test.js
 
+const { env: getEnv } = require("../env");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
@@ -12,7 +13,7 @@ const admin = require("../memory/admin");
 const ops = require("../memory/ops_cli");
 const auditLib = require("../memory/audit");
 
-const root = fs.mkdtempSync(path.join(os.tmpdir(), "delphi-audit-"));
+const root = fs.mkdtempSync(path.join(os.tmpdir(), "vesra-audit-"));
 let failures = 0;
 function check(what, got, want) {
   if (JSON.stringify(got) !== JSON.stringify(want)) {
@@ -32,7 +33,7 @@ let n = 0;
 function bank(toml = VA, opts = {}) {
   const dir = path.join(root, `b${++n}`);
   fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(path.join(dir, "delphi.toml"), toml);
+  fs.writeFileSync(path.join(dir, "vesra.toml"), toml);
   return Object.assign(openMemoryBank(dir, { root, actor: "claude", ...opts }), { dir });
 }
 const rows = (b) => b.store.db.prepare("SELECT rowid AS rid, * FROM memory_audit ORDER BY rowid").all();
@@ -191,9 +192,9 @@ async function filled(toml = VA, opts) {
     reopen.close();
     const bad = run("audit", ["verify"]);
     check("verify exits 1 and names the row", [bad.code, JSON.parse(bad.out).first_broken_row.length > 10], [1, true]);
-    process.env.DELPHI_AUTHOR_TYPE = "agent";
+    process.env.VESRA_AUTHOR_TYPE = "agent";
     throws("an agent's session is refused", () => run("audit", ["verify"]), /agent's session/);
-    delete process.env.DELPHI_AUTHOR_TYPE;
+    delete process.env.VESRA_AUTHOR_TYPE;
   }
 
   console.log("retention rolls old rows into one signed summary and the chain still verifies");

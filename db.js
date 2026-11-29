@@ -180,13 +180,13 @@ function sqlP(query, params = []) {
  */
 function batchP(statements) {
   const conn = open();
-  conn.exec("SAVEPOINT delphi_batch");
+  conn.exec("SAVEPOINT vesra_batch");
   try {
     for (const [query, params] of statements) sqlP(query, params || []);
-    conn.exec("RELEASE delphi_batch");
+    conn.exec("RELEASE vesra_batch");
   } catch (error) {
-    conn.exec("ROLLBACK TO delphi_batch");
-    conn.exec("RELEASE delphi_batch");
+    conn.exec("ROLLBACK TO vesra_batch");
+    conn.exec("RELEASE vesra_batch");
     throw error;
   }
 }
@@ -278,14 +278,14 @@ function record({ action, entity, entityId, summary, label, before, after }) {
 function atomic(fn) {
   return function atomically(...args) {
     const conn = open();
-    conn.exec("SAVEPOINT delphi_atomic");
+    conn.exec("SAVEPOINT vesra_atomic");
     try {
       const result = fn.apply(this, args);
-      conn.exec("RELEASE delphi_atomic");
+      conn.exec("RELEASE vesra_atomic");
       return result;
     } catch (error) {
-      conn.exec("ROLLBACK TO delphi_atomic");
-      conn.exec("RELEASE delphi_atomic");
+      conn.exec("ROLLBACK TO vesra_atomic");
+      conn.exec("RELEASE vesra_atomic");
       throw error;
     }
   };
@@ -1141,7 +1141,7 @@ function listTasks({ projectId = null, organizerId = null, includeDone = false, 
      LEFT JOIN organizers o ON o.id = t.organizer_id
      ${where}
      ORDER BY
-       -- ELSE is a status a newer Delphi wrote (In review): it reads as in
+       -- ELSE is a status a newer Vesra wrote (In review): it reads as in
        -- progress, so it sorts straight after doing rather than with done.
        CASE t.status WHEN 'doing' THEN 0 WHEN 'blocked' THEN 2 WHEN 'todo' THEN 3 WHEN 'done' THEN 4 ELSE 1 END,
        CASE t.priority WHEN 'high' THEN 0 WHEN 'med' THEN 1 ELSE 2 END,
@@ -1383,7 +1383,7 @@ function claimNext({ queue = "ready", agent, minutes = LEASE_MINUTES, projectId 
            -- Blocked work is not available work. Something outside this task is
            -- being waited on, and handing it to an agent produces an agent that
            -- discovers it is blocked and hands it straight back. Named rather
-           -- than excluded, so a status a newer Delphi wrote (In review) is
+           -- than excluded, so a status a newer Vesra wrote (In review) is
            -- never handed out by this one.
            AND status IN ('todo', 'doing')
            AND (claimed_by IS NULL OR claim_expires < datetime('now'))
@@ -2338,7 +2338,7 @@ function createExternalComment({ taskId, externalKey, body, author = "you" }) {
  * Rewrites an imported comment whose text changed upstream.
  *
  * No audit row: a comment edited in Jira is not a change anyone made here, and
- * the History tab is for things that happened in Delphi.
+ * the History tab is for things that happened in Vesra.
  */
 function updateExternalComment(id, body) {
   run("UPDATE comments SET body = :body, updated_at = datetime('now') WHERE id = :id",

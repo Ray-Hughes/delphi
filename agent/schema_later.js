@@ -57,7 +57,7 @@ const LATER_COLUMNS = [
   ["sessions", "cwd", "TEXT"],
   ["sessions", "run_state", "TEXT NOT NULL DEFAULT 'idle'"],
   ["sessions", "last_run_at", "TEXT"],
-  // What this row looked like when Delphi last seeded it, so seedHarnesses can
+  // What this row looked like when Vesra last seeded it, so seedHarnesses can
   // tell a definition nobody has touched from one somebody has edited.
   ["harnesses", "seeded_json", "TEXT"],
   // Alerts grew a second job. A reminder is a person being nudged about a task;
@@ -84,7 +84,7 @@ const LATER_COLUMNS = [
   ["repos", "base_branch", "TEXT"],
   ["repos", "setup_cmd", "TEXT"],
   ["repos", "copy_files", "TEXT"],
-  // 1 when setup_cmd holds what Delphi detected from the lock files, 0 once a
+  // 1 when setup_cmd holds what Vesra detected from the lock files, 0 once a
   // person has set it, so Settings can say which it is showing.
   ["repos", "setup_cmd_detected", "INTEGER NOT NULL DEFAULT 0"],
   // A Finish or Discard in progress (state 'closing'). See schema.sql.
@@ -397,7 +397,7 @@ function allColumns(query) {
  * stderr and keeps serving, since an agent that cannot start at all is worse
  * than one that is missing a column it may never touch.
  *
- * The later tables are only created in a file that already holds Delphi's
+ * The later tables are only created in a file that already holds Vesra's
  * tables. A server pointed at an empty or mistaken path should not leave a lone
  * workbenches table in it; schema.sql creates it with everything else when the
  * app first opens the file.

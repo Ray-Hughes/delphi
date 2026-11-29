@@ -12,6 +12,7 @@
  * otherwise. The caller decides what a failure means, as in git.js.
  */
 
+const { env: getEnv } = require("../env");
 const fs = require("fs");
 const path = require("path");
 const { execFileSync, spawn } = require("child_process");
@@ -557,7 +558,7 @@ async function deleteBranch(repo, branch, expected) {
 /**
  * The host's "compare and open a pull request" page, built from the remote URL.
  * Known hosts only: a guessed URL on an unknown host is a 404 that looks like
- * Delphi's fault. GitHub Enterprise and self-hosted GitLab are recognised by
+ * Vesra's fault. GitHub Enterprise and self-hosted GitLab are recognised by
  * name, which is how they are almost always named.
  */
 function compareUrl(remote, base, branch) {
@@ -591,9 +592,9 @@ function compareUrl(remote, base, branch) {
 
 let ghCache = null;
 
-/** Whether the GitHub CLI is installed and signed in. DELPHI_GH=none says it is not. */
+/** Whether the GitHub CLI is installed and signed in. VESRA_GH=none says it is not. */
 function gh() {
-  if (process.env.DELPHI_GH === "none") return { available: false, authed: false, path: null };
+  if (getEnv("GH") === "none") return { available: false, authed: false, path: null };
   if (ghCache) return ghCache;
   const candidates = ["/opt/homebrew/bin/gh", "/usr/local/bin/gh", "/usr/bin/gh",
     ...(process.env.PATH || "").split(path.delimiter).filter(Boolean).map((d) => path.join(d, process.platform === "win32" ? "gh.exe" : "gh"))];
@@ -656,9 +657,9 @@ const PLAIN = [
   [/could not resolve host|unable to access|network is unreachable|connection (?:refused|timed out)|could not read from remote/i,
     () => "Could not reach the remote. Check the network or VPN and try again."],
   [/failed to (?:delete|remove|unlink) '([^']+)': (?:Permission denied|Operation not permitted|Directory not empty)|\bE(?:ACCES|PERM)\b/i,
-    (m) => `Delphi could not remove ${m[1] ? m[1] : "part of the folder"}: something in it is read-only or still in use. Nothing was lost.`],
+    (m) => `Vesra could not remove ${m[1] ? m[1] : "part of the folder"}: something in it is read-only or still in use. Nothing was lost.`],
   [/open\("([^"]+)"\): Permission denied|could not open directory '([^']+)'|unable to (?:index|read|stat) file '?([^'\n]+)/i,
-    (m) => `Delphi cannot read ${(m[1] || m[2] || m[3] || "a file").trim()} in this folder (its permissions do not allow it), so nothing was changed.`],
+    (m) => `Vesra cannot read ${(m[1] || m[2] || m[3] || "a file").trim()} in this folder (its permissions do not allow it), so nothing was changed.`],
   [/permission denied|authentication failed|could not read username|403/i,
     () => "The remote refused your credentials. Sign in to git for this remote and try again."],
   [/\[rejected\]|non-fast-forward|fetch first|updates were rejected/i,
@@ -666,7 +667,7 @@ const PLAIN = [
   [/couldn't find remote ref|invalid refspec|not a valid object name|unknown revision/i,
     () => "That branch does not exist on the remote."],
   [/contains modified or untracked files/i, () => "The folder still has changes in it, so it was left in place."],
-  [/git was not found/i, () => "git is not installed, or Delphi cannot find it. Install git and try again."],
+  [/git was not found/i, () => "git is not installed, or Vesra cannot find it. Install git and try again."],
 ];
 
 /**

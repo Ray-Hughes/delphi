@@ -7,23 +7,24 @@
 // tested is exactly what an agent sees: the tool list and its directives, the
 // shapes that come back, the errors in words, and the audit rows the History
 // tab will show. Run once on node:sqlite and once on the sqlite3 binary
-// (DELPHI_SQLITE_ROUTE=binary), because the server substitutes literals on the
+// (VESRA_SQLITE_ROUTE=binary), because the server substitutes literals on the
 // second and a shape that differs between them is the bug a shared store is
 // there to prevent.
 
+const { env: getEnv } = require("../env");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
 
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), "delphi-mcp-sheet-"));
-process.env.DELPHI_DATA_DIR = dir;
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), "vesra-mcp-sheet-"));
+process.env.VESRA_DATA_DIR = dir;
 // An agent session carries the id of its own database, and every server this
 // starts would inherit it and refuse the temp one.
-delete process.env.DELPHI_DB_ID;
-process.env.DELPHI_DB = path.join(dir, "delphi.db");
-for (const real of [path.join(os.homedir(), "va", "delphi", "delphi.db"),
-                    path.join(os.homedir(), "Library", "Application Support", "Delphi", "delphi.db")]) {
-  if (path.resolve(process.env.DELPHI_DB) === real) { console.error("refusing to run against a real database"); process.exit(1); }
+delete process.env.VESRA_DB_ID;
+process.env.VESRA_DB = path.join(dir, "vesra.db");
+for (const real of [path.join(os.homedir(), "va", "vesra", "vesra.db"),
+                    path.join(os.homedir(), "Library", "Application Support", "Vesra", "vesra.db")]) {
+  if (path.resolve(getEnv("DB")) === real) { console.error("refusing to run against a real database"); process.exit(1); }
 }
 
 const db = require("../db");
@@ -72,7 +73,7 @@ delete process.env.ELECTRON_RUN_AS_NODE;
 
 async function route(name, env) {
   section(`${name}: the tool list`);
-  const client = openServer({ actor: "claude-code:9", env: { DELPHI_AUTHOR_TYPE: "agent", ...env }, clientName: "test", warn: () => {} });
+  const client = openServer({ actor: "claude-code:9", env: { VESRA_AUTHOR_TYPE: "agent", ...env }, clientName: "test", warn: () => {} });
   await client.start();
   try {
     const listed = (await client.request("tools/list", {})).tools;
@@ -306,7 +307,7 @@ function splitWrite(env) {
   const { spawn } = require("child_process");
   return new Promise((resolve) => {
     const child = spawn(process.execPath, [path.join(__dirname, "..", "agent", "mcp_server.js")], {
-      env: { ...process.env, ELECTRON_RUN_AS_NODE: "1", DELPHI_ACTOR: "split-test", ...env },
+      env: { ...process.env, ELECTRON_RUN_AS_NODE: "1", VESRA_ACTOR: "split-test", ...env },
       stdio: ["pipe", "pipe", "ignore"],
     });
     let out = "";
@@ -329,10 +330,10 @@ function splitWrite(env) {
 
 async function main() {
   await route("node:sqlite", {});
-  await route("sqlite3 binary", { DELPHI_SQLITE_ROUTE: "binary" });
+  await route("sqlite3 binary", { VESRA_SQLITE_ROUTE: "binary" });
 
   section("a multibyte character split across two reads");
-  for (const [name, env] of [["node:sqlite", {}], ["sqlite3 binary", { DELPHI_SQLITE_ROUTE: "binary" }]]) {
+  for (const [name, env] of [["node:sqlite", {}], ["sqlite3 binary", { VESRA_SQLITE_ROUTE: "binary" }]]) {
     const entry = await splitWrite(env);
     check(`${name}: stored whole`, entry && entry.body, "caf\u00e9 \u{1F680} done");
   }

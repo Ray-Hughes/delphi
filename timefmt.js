@@ -22,7 +22,7 @@
 (function (root, factory) {
   const api = factory();
   if (typeof module === "object" && module.exports) module.exports = api;
-  else root.delphiTime = api;
+  else root.vesraTime = api;
 })(typeof self !== "undefined" ? self : this, function () {
   const pad2 = (n) => String(n).padStart(2, "0");
   const DAY_ONLY = /^\d{4}-\d{2}-\d{2}$/;

@@ -137,7 +137,7 @@ function makeEvaluator({ sql, settings = () => ({}) } = {}) {
 
   /**
    * Project names in a person's words. A full name or a key is a match; the
-   * head of a name ("Delphi" of "Delphi: the task system") is a match only if
+   * head of a name ("Vesra" of "Vesra: the task system") is a match only if
    * it names one project, and when it names several it is reported as
    * ambiguous rather than guessed (owner decision D1 is about exactly this).
    */
@@ -190,7 +190,7 @@ function makeEvaluator({ sql, settings = () => ({}) } = {}) {
    * The project a phrase names, after "in", "with", "to" and the like: one
    * project, several (ambiguous, so a person is asked), or none. A phrase is
    * the object of an instruction, so here the first word of a longer name
-   * counts too ("Delphi" for "Delphi tracker"), which would be too loose
+   * counts too ("Vesra" for "Vesra tracker"), which would be too loose
    * against a whole note.
    */
   function resolvePhrase(phrase, all) {
@@ -547,7 +547,7 @@ function makeEvaluator({ sql, settings = () => ({}) } = {}) {
     const item = itemText(flag.entity, flag.entity_id) || { title: flag.label || "", text: "" };
     const evidence = (parseJson(flag.evidence, []) || []).map((c) => (c.type === "text" || c.type === "url" ? `${c.type}: ${clip(c.value, 300)}` : `${c.type} ${c.id}`));
     const head = [
-      "Decide which Delphi project this item belongs in. Answer with JSON only:",
+      "Decide which Vesra project this item belongs in. Answer with JSON only:",
       '{"ops":[{"op":"move|copy|associate","entity":"<entity>","id":<id>,"to":<project id>,"keepInSource":true|false}],"reasoning":"<plain sentences, 600 characters at most>","confidence":0.0}',
       'or {"ask":"<one question for the person>"} when you cannot tell. Never more than 3 ops.',
     ].join("\n");

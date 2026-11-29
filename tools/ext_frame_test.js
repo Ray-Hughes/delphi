@@ -18,7 +18,7 @@ const denied = (method, args, w = who) => { try { frame.authorize(w, method, arg
 t.section("the frame document");
 const page = "<!doctype html><html><head><title>x</title></head><body><script>window.ran = 1</script></body></html>";
 const doc = frame.buildSrcdoc(page, { tokens: { "--bg": "#111", "--ink": "#eee" }, scheme: "dark" });
-t.check("policy, tokens and shim come before the page's own script", doc.indexOf("Content-Security-Policy") < doc.indexOf("window.ran") && doc.indexOf("delphi-host-tokens") < doc.indexOf("window.ran") && doc.indexOf("delphiBridge") < doc.indexOf("window.ran"));
+t.check("policy, tokens and shim come before the page's own script", doc.indexOf("Content-Security-Policy") < doc.indexOf("window.ran") && doc.indexOf("vesra-host-tokens") < doc.indexOf("window.ran") && doc.indexOf("vesraBridge") < doc.indexOf("window.ran"));
 t.check("the policy allows no network", /connect-src 'none'/.test(frame.FRAME_CSP) && /default-src 'none'/.test(frame.FRAME_CSP));
 t.check("tokens are carried with the colour scheme", doc.includes("--bg:#111") && doc.includes("color-scheme:dark"));
 t.check("a value cannot close the rule and add its own", !frame.tokenCss({ "--bg": "red;} body{display:none" }, "light").includes("display:none"));

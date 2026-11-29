@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 // test-runtime: electron-node
 //
-// Proves a packaged Delphi can start: the app itself, its MCP server and its
+// Proves a packaged Vesra can start: the app itself, its MCP server and its
 // command line tool.
 //
 //   node tools/package_test.js                     simulated layout, plus release/ if current
 //   node tools/package_test.js --app PATH.app      also a specific packaged build, strictly
 //   node tools/package_test.js --app release/win-unpacked    the same for Windows or Linux
 //
-// DELPHI_SMOKE_SEED=/path/to/a/copy.db makes the launch tests start from a copy
+// VESRA_SMOKE_SEED=/path/to/a/copy.db makes the launch tests start from a copy
 // of that database rather than tools/fixtures/pre_m0.sql. The file is copied
 // into a temp folder first and never opened where it is.
 //
@@ -42,13 +42,14 @@
 // - models that exclusion for the simulated archive, and reads the real
 //   app.asar of a packaged build, following every require from main.js,
 //   preload.js and db.js inside it;
-// - launches the app with DELPHI_SMOKE=1 (see the top of main.js), from the
+// - launches the app with VESRA_SMOKE=1 (see the top of main.js), from the
 //   checkout always and from a packaged build when there is one, against a
 //   database from before Sheets, and checks it came out migrated.
 //
 // Nothing here touches a real database. Everything is pointed at databases made
-// for the run in temp directories, through DELPHI_DB and DELPHI_DATA_DIR.
+// for the run in temp directories, through VESRA_DB and VESRA_DATA_DIR.
 
+const { env: getEnv } = require("../env");
 const { spawn, spawnSync } = require("child_process");
 const fs = require("fs");
 const os = require("os");
@@ -179,7 +180,7 @@ function copyResources(config, into) {
   for (const { from, to } of config.extraResources) {
     const source = path.join(ROOT, from);
     if (!fs.existsSync(source)) continue;
-    // cpSync keeps the mode, so a lost executable bit on bin/delphi shows here
+    // cpSync keeps the mode, so a lost executable bit on bin/vesra shows here
     // the same way it would in a build.
     fs.cpSync(source, path.join(into, to), { recursive: true });
   }
@@ -259,7 +260,7 @@ async function exerciseServer(resources, binary, extraEnv, label, env) {
   const server = path.join(resources, "agent", "mcp_server.js");
   const { replies, stderr, why } = await runServer({
     binary, args: [server], label,
-    env: { ...env, ...extraEnv, DELPHI_ACTOR: "package_test" },
+    env: { ...env, ...extraEnv, VESRA_ACTOR: "package_test" },
   });
   const context = [why, stderr.trim().split("\n").slice(-6).join("\n")].filter(Boolean).join("\n");
 
@@ -283,24 +284,30 @@ async function exerciseServer(resources, binary, extraEnv, label, env) {
 }
 
 function exerciseCli(resources, binary, extraEnv, label, env) {
-  const cli = path.join(resources, "bin", "delphi");
-  if (!fs.existsSync(cli)) { note(`${label}: no bin/delphi yet, CLI not exercised`); return; }
-  if (process.platform !== "win32") {
-    check(`${label}: bin/delphi is executable`, (fs.statSync(cli).mode & 0o111) === 0o111);
+  // Both command names ship: vesra, and delphi as its alias until 2.2.
+  const outputs = {};
+  for (const name of ["vesra", "delphi"]) { // legacy: delphi, remove in 2.2
+    const cli = path.join(resources, "bin", name);
+    if (!check(`${label}: bin/${name} is there`, fs.existsSync(cli))) continue;
+    if (process.platform !== "win32") {
+      check(`${label}: bin/${name} is executable`, (fs.statSync(cli).mode & 0o111) === 0o111);
+    }
+    const r = spawnSync(binary, [cli, "help"], {
+      env: { ...env, ...extraEnv }, encoding: "utf8", timeout: 20000,
+    });
+    outputs[name] = r.stdout;
+    check(`${label}: ${name} help exits 0 and prints something`,
+          r.status === 0 && r.stdout.trim().length > 0,
+          `exit ${r.status}${r.error ? ` (${r.error.message})` : ""}\n${(r.stderr || "").trim().split("\n").slice(-6).join("\n")}`);
   }
-  const r = spawnSync(binary, [cli, "help"], {
-    env: { ...env, ...extraEnv }, encoding: "utf8", timeout: 20000,
-  });
-  check(`${label}: delphi help exits 0 and prints something`,
-        r.status === 0 && r.stdout.trim().length > 0,
-        `exit ${r.status}${r.error ? ` (${r.error.message})` : ""}\n${(r.stderr || "").trim().split("\n").slice(-6).join("\n")}`);
+  check(`${label}: delphi forwards to vesra, so both print the same help`, outputs.vesra !== undefined && outputs.vesra === outputs.delphi);
 }
 
 // Every relative require reachable from the server and the CLI, resolved inside
 // the copied tree. A file left out of extraResources fails here even when the
 // require is behind a branch the launch never takes.
 function checkResourceRequires(resources, label) {
-  const roots = [path.join(resources, "agent", "mcp_server.js"), path.join(resources, "bin", "delphi")];
+  const roots = [path.join(resources, "agent", "mcp_server.js"), path.join(resources, "bin", "vesra"), path.join(resources, "bin", "delphi")];
   const { files, missing } = walk(roots, resources);
   for (const m of missing) {
     check(`${label}: ${m.from} requires ${m.spec}`, false, "not found under Resources/, so it is missing from extraResources");
@@ -383,8 +390,8 @@ function checkAsar(asarPath, label) {
 // Launching the app
 
 function seedDatabase(dataDir) {
-  const seed = process.env.DELPHI_SMOKE_SEED;
-  const target = path.join(dataDir, "delphi.db");
+  const seed = getEnv("SMOKE_SEED");
+  const target = path.join(dataDir, "vesra.db");
   if (seed) {
     // The write-ahead log is copied with it: recent rows may only be in there.
     for (const suffix of ["", "-wal", "-shm"]) {
@@ -416,22 +423,22 @@ function launcher(binary, args) {
 function smokeLaunch(binary, args, label, env, want) {
   const how = launcher(binary, args);
   if (how.skip) { note(`${label}: launch not tested, ${how.skip}`); return; }
-  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "delphi-smoke-"));
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "vesra-smoke-"));
   try {
     const from = seedDatabase(dataDir);
-    const childEnv = { ...env, DELPHI_SMOKE: "1", DELPHI_DATA_DIR: dataDir };
-    delete childEnv.DELPHI_DB;
+    const childEnv = { ...env, VESRA_SMOKE: "1", VESRA_DATA_DIR: dataDir };
+    delete childEnv.VESRA_DB;
     delete childEnv.ELECTRON_RUN_AS_NODE;
     const started = Date.now();
     const r = spawnSync(how.argv[0], how.argv.slice(1), { env: childEnv, encoding: "utf8", timeout: 120000 });
-    const line = (r.stdout || "").split("\n").find((l) => l.startsWith("delphi-smoke ")) || "";
-    console.log(`  ${line || "(no delphi-smoke line)"}  [${label}, ${((Date.now() - started) / 1000).toFixed(1)}s, from ${from}]`);
-    const okLine = want ? `delphi-smoke ok ${want}` : "delphi-smoke ok ";
+    const line = (r.stdout || "").split("\n").find((l) => l.startsWith("vesra-smoke ")) || "";
+    console.log(`  ${line || "(no vesra-smoke line)"}  [${label}, ${((Date.now() - started) / 1000).toFixed(1)}s, from ${from}]`);
+    const okLine = want ? `vesra-smoke ok ${want}` : "vesra-smoke ok ";
     if (!check(`${label}: the app starts, migrates and loads its window`, r.status === 0 && line.startsWith(okLine),
                `exit ${r.status}${r.signal ? ` on ${r.signal}` : ""}${r.error ? ` (${r.error.message})` : ""}\n${line}\n${(r.stderr || "").trim().split("\n").slice(-8).join("\n")}`)) return;
 
     const { DatabaseSync } = require("node:sqlite");
-    const handle = new DatabaseSync(path.join(dataDir, "delphi.db"), { readOnly: true });
+    const handle = new DatabaseSync(path.join(dataDir, "vesra.db"), { readOnly: true });
     const columnsOf = (table) => new Set(handle.prepare(`PRAGMA table_info(${table})`).all().map((c) => c.name));
     let gaps = 0;
     for (const [table, column] of schemaLater.LATER_COLUMNS) {
@@ -456,7 +463,7 @@ function packagedLayout(appPath) {
   if (appPath.endsWith(".app")) {
     return {
       resources: path.join(appPath, "Contents", "Resources"),
-      binary: path.join(appPath, "Contents", "MacOS", PKG.productName || "Delphi"),
+      binary: path.join(appPath, "Contents", "MacOS", PKG.productName || "Vesra"),
     };
   }
   const exe = process.platform === "win32" ? `${PKG.productName}.exe` : PKG.name;
@@ -489,14 +496,14 @@ function appVersion(resources) {
 }
 
 async function main() {
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "delphi-package-"));
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "vesra-package-"));
   const dataDir = path.join(tmp, "data");
   fs.mkdirSync(dataDir);
-  const dbPath = path.join(dataDir, "delphi.db");
-  const env = { ...process.env, DELPHI_DATA_DIR: dataDir, DELPHI_DB: dbPath };
+  const dbPath = path.join(dataDir, "vesra.db");
+  const env = { ...process.env, VESRA_DATA_DIR: dataDir, VESRA_DB: dbPath };
   delete env.ELECTRON_RUN_AS_NODE;
-  for (const name of ["DELPHI_ACTOR", "DELPHI_SESSION", "DELPHI_PROJECT", "DELPHI_WORKBENCH", "DELPHI_CLIENT", "DELPHI_DB_ID"]) delete env[name];
-  delete process.env.DELPHI_DB_ID;
+  for (const name of ["VESRA_ACTOR", "VESRA_SESSION", "VESRA_PROJECT", "VESRA_WORKBENCH", "VESRA_CLIENT", "VESRA_DB_ID"]) delete env[name];
+  delete process.env.VESRA_DB_ID;
 
   try {
     section("electron-builder.config.js");
@@ -533,10 +540,10 @@ async function main() {
     // A real database, made the way the app makes one, so tools have tables to
     // read. Done after the config checks so a db.js mid-edit fails here, with a
     // message, rather than masking them.
-    // Both, because db.js now honours DELPHI_DB as the server does, and the one
+    // Both, because db.js now honours VESRA_DB as the server does, and the one
     // inherited from the test runner would otherwise win.
-    process.env.DELPHI_DATA_DIR = dataDir;
-    process.env.DELPHI_DB = dbPath;
+    process.env.VESRA_DATA_DIR = dataDir;
+    process.env.VESRA_DB = dbPath;
     try {
       require(path.join(ROOT, "db.js")).handle();
     } catch (error) {
@@ -564,8 +571,8 @@ async function main() {
     if (electron) smokeLaunch(electron, [ROOT], "checkout", env, PKG.version);
 
     section("packaged build");
-    const named = argValue("--app") || process.env.DELPHI_PACKAGED_APP;
-    const appPath = path.resolve(named || path.join(ROOT, "release", `mac-${process.arch}`, "Delphi.app"));
+    const named = argValue("--app") || getEnv("PACKAGED_APP");
+    const appPath = path.resolve(named || path.join(ROOT, "release", `mac-${process.arch}`, "Vesra.app"));
     const layout = packagedLayout(appPath);
     const version = appVersion(layout.resources);
     if (!fs.existsSync(appPath)) {

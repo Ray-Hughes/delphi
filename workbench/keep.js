@@ -6,7 +6,7 @@
  * confirm and the hope that only a person would reach it. Hope is not a
  * boundary: an agent with a shell can reach anything a person can. So the
  * folder is copied into the repository first, as a commit that no branch
- * points at, under refs/delphi/discarded/<task>-<id>. Reaching Discard then
+ * points at, under refs/vesra/discarded/<task>-<id>. Reaching Discard then
  * costs nothing that cannot be got back for KEEP_DAYS.
  *
  * The copy is made with a temporary index and commit-tree, which touch
@@ -26,13 +26,13 @@
  * The same rules decide what Finish asks about: an ignored file that is not
  * reproducible, or a copied file (.env) that differs from the main checkout's,
  * is named, and Finish goes ahead only on an explicit "these can go", keeping
- * a copy under refs/delphi/finished/ all the same. That confirmation is a
+ * a copy under refs/vesra/finished/ all the same. That confirmation is a
  * token over the exact list (confirmToken), so a list that changed after the
  * person read it is refused rather than taken as agreed.
  *
  * What cannot be kept refuses outright, before anything is removed: a git
  * repository inside the folder (its history and its uncommitted work are not
- * files a commit can hold), and anything Delphi cannot read. A copy that
+ * files a commit can hold), and anything Vesra cannot read. A copy that
  * turns out to be missing a file it was meant to hold is refused the same
  * way, after write-tree and before the folder goes.
  *
@@ -49,7 +49,9 @@ const TOTAL_MAX = 100 * 1024 * 1024;
 // Entries visited inside ignored folders before giving up counting. A folder
 // past it is reported whole as not kept, rather than walked for minutes.
 const WALK_MAX = 50000;
-const NAMESPACES = { discarded: "refs/delphi/discarded/", finished: "refs/delphi/finished/" };
+// Copies kept by Delphi before 2.0 still expire on their own clock.
+const LEGACY_NAMESPACES = ["refs/delphi/discarded/", "refs/delphi/finished/"]; // legacy: delphi, remove in 2.2
+const NAMESPACES = { discarded: "refs/vesra/discarded/", finished: "refs/vesra/finished/" };
 
 // Folders whose contents a command makes again: installs, caches and test
 // output. Deliberately not build, dist or out: people keep notes and hand
@@ -267,8 +269,8 @@ async function snapshot(git, { repo, folder = null, branch, ref: wanted, keep = 
   const head = folder ? await rev(folder, "HEAD^{commit}") : null;
   const tip = await rev(repo, `refs/heads/${branch}^{commit}`);
   const env = {
-    GIT_AUTHOR_NAME: "Delphi", GIT_AUTHOR_EMAIL: "delphi@localhost",
-    GIT_COMMITTER_NAME: "Delphi", GIT_COMMITTER_EMAIL: "delphi@localhost",
+    GIT_AUTHOR_NAME: "Vesra", GIT_AUTHOR_EMAIL: "vesra@localhost",
+    GIT_COMMITTER_NAME: "Vesra", GIT_COMMITTER_EMAIL: "vesra@localhost",
     GIT_LITERAL_PATHSPECS: "1",
   };
 
@@ -277,7 +279,7 @@ async function snapshot(git, { repo, folder = null, branch, ref: wanted, keep = 
     const indexOut = await git.run(folder, ["rev-parse", "--path-format=absolute", "--git-path", "index"]);
     if (!indexOut.ok) return { ok: false, reason: git.plain(indexOut, "Git cannot read this folder.", { strict: true }) };
     const index = indexOut.stdout.trim();
-    const temp = `${index}.delphi-keep-${process.pid}-${Date.now()}`;
+    const temp = `${index}.vesra-keep-${process.pid}-${Date.now()}`;
     const withIndex = { ...env, GIT_INDEX_FILE: temp };
     try {
       // The real index copied rather than rebuilt, so git trusts its record of
@@ -355,7 +357,7 @@ async function snapshot(git, { repo, folder = null, branch, ref: wanted, keep = 
   if (!made.ok) return { ok: false, reason: git.plain(made, "Could not record the copy.", { strict: true }) };
   const sha = made.stdout.trim();
   // An empty old value: the ref is only created, never moved.
-  const named = await git.run(repo, ["update-ref", "-m", "delphi: kept before removing a Workbench", ref, sha, ""], { write: true });
+  const named = await git.run(repo, ["update-ref", "-m", "vesra: kept before removing a Workbench", ref, sha, ""], { write: true });
   if (!named.ok || await rev(repo, ref) !== sha) return { ok: false, reason: git.plain(named, "Could not name the copy.", { strict: true }) };
   return { ok: true, ref, sha, head, tip, kept: keep.length };
 }
@@ -367,7 +369,7 @@ async function snapshot(git, { repo, folder = null, branch, ref: wanted, keep = 
  */
 async function expire(git, repo, { days = KEEP_DAYS, now = Date.now() } = {}) {
   const r = await git.run(repo, ["for-each-ref", "--format=%(refname)%00%(objectname)%00%(committerdate:unix)",
-    NAMESPACES.discarded, NAMESPACES.finished]);
+    NAMESPACES.discarded, NAMESPACES.finished, ...LEGACY_NAMESPACES]);
   if (!r.ok) return [];
   const cutoff = now / 1000 - days * 86400;
   const gone = [];
@@ -449,7 +451,7 @@ function readManifest(trash) {
   try { return JSON.parse(fs.readFileSync(`${trash}.json`, "utf8")); } catch { return null; }
 }
 
-/** Every entry in a .trash folder that Delphi made: the folder, its manifest if any, whether it is kept. */
+/** Every entry in a .trash folder that Vesra made: the folder, its manifest if any, whether it is kept. */
 function trashEntries(root) {
   const dir = path.join(root, TRASH);
   let names = [];

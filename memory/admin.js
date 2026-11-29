@@ -3,14 +3,15 @@
 // Nothing in the memory API (memory/bank.js, and the MCP tools built on it) may
 // require this file: an agent that can reach it can switch the protections off.
 // A typed confirmation is required on top, so a script cannot do it by accident
-// either. delphi.toml is rewritten whole, which drops its comments.
+// either. vesra.toml is rewritten whole, which drops its comments.
 
+const { env: getEnv } = require("../env");
 const fs = require("fs");
 const path = require("path");
 const config = require("./config");
 
 function readRaw(dir) {
-  const file = path.join(dir, config.CONFIG_FILE);
+  const file = config.configFile(dir);
   return { file, raw: fs.existsSync(file) ? config.parseToml(fs.readFileSync(file, "utf8")) : {} };
 }
 
@@ -23,7 +24,7 @@ const phrase = (what, value) => `change ${what} to ${value}`;
 
 function record(dir, key, oldValue, newValue, wasAudited) {
   // Lowering the VA profile is logged even though the log stops being mandatory after it.
-  require("./audit").recordAt(dir, { action: "config_change", agent: process.env.DELPHI_ACTOR || "cli", detail: { key, old: oldValue, new: newValue } }, { force: wasAudited });
+  require("./audit").recordAt(dir, { action: "config_change", agent: getEnv("ACTOR") || "cli", detail: { key, old: oldValue, new: newValue } }, { force: wasAudited });
 }
 
 function setProfile(dir, profile, { confirmation } = {}) {

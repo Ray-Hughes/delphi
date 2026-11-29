@@ -1,14 +1,14 @@
 # Working with agents
 
-Delphi is a small MCP server over a SQLite file. Any agent that speaks MCP can read
+Vesra is a small MCP server over a SQLite file. Any agent that speaks MCP can read
 and write it, so two agents working on the same codebase share one memory instead of
 each keeping its own. Neither agent talks to the other. They both talk to this.
 
-For how to work on delphi itself, see `CLAUDE.md`.
+For how to work on vesra itself, see `CLAUDE.md`.
 
 ## Tools
 
-`tools/list` offers 67 tools with every built-in extension on, as `delphi doctor` reports.
+`tools/list` offers 67 tools with every built-in extension on, as `vesra doctor` reports.
 A built-in that is switched off (see Extensions below) takes its tools out of the list, and
 a tool an installed extension adds is appended to it. Older names such as `lock_acquire`,
 `oracle_entities`, `sheet_promote` and `workbench_status` still answer a call but are no
@@ -73,34 +73,34 @@ first, third and fourth.
 | `cache_put` / `cache_get` / `cache_clear` | Short-lived scratch values for this session. Not memory, never searched |
 | `curation_next` / `curation_submit` / `curation_status` | Claim a queued job, submit its strict-schema result, see the counts. Kinds: `extract_entities`, `summarize_session`, `merge_duplicates`, `verify_stale`, `consolidate`, `describe_image`, `transcribe_audio`, `extract_pdf_text`. A result that does not fit is rejected with the field at fault and the job stays yours to retry |
 | `memory_consolidate` | Housekeeping with no model: fold duplicates, decay the unused, re-check every anchor, queue jobs, tune ranking weights from feedback (bounded; `revert_tune` undoes it). `memory_context` queues a `consolidate` job when it is due. Also sweeps footprint wear |
-| `project_activate` | Call first on any task. One compact brief for a project, name or task id: open tasks (doing and blocked first), decisions and gotchas, memories (stale flagged), footprints already verified, curation jobs, locks and workbenches, and a suggested next step. Text within a token budget; `detail: "full"` for JSON. Shell: `delphi activate <project>` |
+| `project_activate` | Call first on any task. One compact brief for a project, name or task id: open tasks (doing and blocked first), decisions and gotchas, memories (stale flagged), footprints already verified, curation jobs, locks and workbenches, and a suggested next step. Text within a token budget; `detail: "full"` for JSON. Shell: `vesra activate <project>` |
 | `footprint_record` | Record a route through finished multi-step work: title, goal, ordered steps (`read_file`, `edit_file`, `run_command`, `query`, `decision`, `tool_call`), anchors fingerprinted now, outcome |
 | `footprint_list` | Footprints for a project or status (`new`, `worn`, `faded`, `overgrown`) with `worn_score` |
 | `footprint_verify` | Check a footprint is still safe: `{safe, reasons, drifted_anchors, suggestion}` where suggestion is `walk`, `re-walk with checks` or `new trek`. Verify before reusing one |
 | `footprint_walk` | Record that you walked it, with `outcome` (`success`, `partial`, `failed`) and notes; `rebaseline: true` accepts the changed anchors |
 | `footprint_forget` | Delete a footprint for good. Needs `approved_by_user: true`, so ask the person first |
 
-The memory tools have the same arguments from the shell: `delphi mem <verb>`
+The memory tools have the same arguments from the shell: `vesra mem <verb>`
 (`remember`, `recall`, `improve`, `forget`, `verify`, `feedback`, `context`,
 `cache-put`, `cache-get`, `cache-clear`, `curation-next`, `curation-submit`,
-`curation-status`, `consolidate`), with JSON out. Writes are attributed to `DELPHI_ACTOR`. The
-network profile and the redaction level change with `delphi mem profile` and
-`delphi mem redaction` only, never through a tool. `delphi audit` and
-`delphi bundle` are CLI only (no MCP tools), and tuned ranking weights live in the
-bundle's `tuning.json`, never in `delphi.toml`. See `docs/memory-bank.md`.
+`curation-status`, `consolidate`), with JSON out. Writes are attributed to `VESRA_ACTOR`. The
+network profile and the redaction level change with `vesra mem profile` and
+`vesra mem redaction` only, never through a tool. `vesra audit` and
+`vesra bundle` are CLI only (no MCP tools), and tuned ranking weights live in the
+bundle's `tuning.json`, never in `vesra.toml`. See `docs/memory-bank.md`.
 
 ### Setting the memory bank up
 
-`delphi setup questions --json` lists the questions (the VA network one first) with
+`vesra setup questions --json` lists the questions (the VA network one first) with
 options and a recommended answer each. Put the answers in a JSON file keyed by
-`key` and run `delphi setup apply answers.json` (`--agent claude` for only Claude
-Code, `--dry-run` to preview). `delphi setup status --json` shows what exists and
-what needs repair. Delphi writes `delphi.toml` in the bundle, registers its server
+`key` and run `vesra setup apply answers.json` (`--agent claude` for only Claude
+Code, `--dry-run` to preview). `vesra setup status --json` shows what exists and
+what needs repair. Vesra writes `vesra.toml` in the bundle, registers its server
 in VS Code (user level, plus `.vscode/mcp.json` in a repo) and in Visual Studio
 (`~/.mcp.json`) every time, and adds a marked, versioned section to
-`.github/copilot-instructions.md` (and a Delphi Curator agent when that is chosen).
-It only adds or updates its own `delphi` entry and marked sections, backs up a file
-before changing it, and is safe to re-run. `delphi doctor` checks each IDE's
+`.github/copilot-instructions.md` (and a Vesra Curator agent when that is chosen).
+It only adds or updates its own `vesra` entry and marked sections, backs up a file
+before changing it, and is safe to re-run. `vesra doctor` checks each IDE's
 registration separately, runs a test remember and recall, and repairs; add `--check`
 to only report.
 
@@ -108,12 +108,12 @@ There is no tool to discard a Workbench, on purpose. See Safety.
 
 ### Extensions
 
-Delphi's features are extensions. Eight ship inside the app (`tasks`, `memory`,
+Vesra's features are extensions. Eight ship inside the app (`tasks`, `memory`,
 `worktrees`, `agent`, `github`, `planner`, `audit`, `text-layer`), and more can be
 installed from a library or a local `.tgz`. Only `tasks` is core and cannot be turned
 off; on a new install the rest start off. Turning one off removes its tools from
 `tools/list` and a call to one is refused with how to turn it on
-(`delphi ext enable <id>`). `delphi ext list|search|install|enable|disable|update|rollback|remove|library`
+(`vesra ext enable <id>`). `vesra ext list|search|install|enable|disable|update|rollback|remove|library`
 manages them, and an installed extension's tools are added to the list and run in its
 own process. The manifest, the `ctx` API, permissions and the installer are in
 `docs/extensions.md`.
@@ -123,7 +123,7 @@ own process. The manifest, the `ctx` API, permissions and the installer are in
 A footprint is a recorded route through finished work, with anchors that go stale as the
 code moves. Call `footprint_verify` before following one, `footprint_walk` after, and
 `footprint_record` when you finish a multi-step job worth repeating. Shell:
-`delphi mem footprint record|list|verify|walk|forget`. The Memory page of the app has a
+`vesra mem footprint record|list|verify|walk|forget`. The Memory page of the app has a
 Footprints tab. See `docs/memory-bank.md`.
 
 ### Memory is brief unless you ask
@@ -135,7 +135,7 @@ text rather than every entry as JSON. Read what you need with `get_note` or
 `get_task`, or pass `detail: "full"` for whole bodies, which is what these tools
 returned before.
 
-Every write is attributed. Set `DELPHI_ACTOR` in the server's environment to name the
+Every write is attributed. Set `VESRA_ACTOR` in the server's environment to name the
 agent, and its changes appear in the History tab labelled with that name. Give each
 agent a different one. That is the only thing making History useful when more than one
 is working.
@@ -143,28 +143,40 @@ is working.
 ## Which database it writes to
 
 The database is in the per-user data directory
-(`~/Library/Application Support/Delphi` on macOS, `%APPDATA%\Delphi` on Windows,
-`$XDG_CONFIG_HOME/Delphi` otherwise), for the installed app and for a checkout alike.
-`agent/locate.js` decides it, and the app, this server and the `delphi` command all
-use it, so they cannot disagree. A checkout's own `delphi.db` is never opened; if one
+(`~/Library/Application Support/Vesra` on macOS, `%APPDATA%\Vesra` on Windows,
+`$XDG_CONFIG_HOME/Vesra` otherwise), for the installed app and for a checkout alike.
+`agent/locate.js` decides it, and the app, this server and the `vesra` command all
+use it, so they cannot disagree. A checkout's own `vesra.db` is never opened; if one
 exists the server says so once on stderr, which your client keeps in its MCP log.
 
-Set `DELPHI_DB` to a file or `DELPHI_DATA_DIR` to a folder to use somewhere else.
+Set `VESRA_DB` to a file or `VESRA_DATA_DIR` to a folder to use somewhere else.
 Call the `whoami` tool to see which database a session is on (path and id), who its
-writes are attributed to, and whether a Delphi app is running to dispatch handoffs.
-`delphi doctor` prints the same and checks the Claude Code, Codex and Copilot configs.
+writes are attributed to, and whether a Vesra app is running to dispatch handoffs.
+`vesra doctor` prints the same and checks the Claude Code, Codex and Copilot configs.
 
-A server the app launches is also given `DELPHI_DB_ID`, and refuses to start if the
-file it opens is a different database, so an agent Delphi starts cannot write to the
+A server the app launches is also given `VESRA_DB_ID`, and refuses to start if the
+file it opens is a different database, so an agent Vesra starts cannot write to the
 wrong one.
+
+## Renamed from Delphi
+
+Vesra was called Delphi before 2.0. The MCP server is now named `vesra`, so its tools
+appear as `mcp__vesra__*`; an editor entry still named `delphi` keeps working until you
+run `vesra setup`, which renames it in VS Code, Visual Studio, Claude Code, Claude
+Desktop and the Copilot CLI (`~/.copilot/mcp-config.json`), keeping a `.bak` of each
+file. The app does the same once on its first 2.0 launch. `VESRA_*` variables are read
+first and `DELPHI_*` after them, with a one-time deprecation note on stderr; the
+`delphi` command forwards to `vesra`. The old names stop working in 2.2. The data
+folder is copied (never moved) from `Delphi` to `Vesra` on first launch;
+`VESRA_HOME` overrides the folder, and `vesra doctor` reports which one is in use.
 
 ## Connecting
 
 **Claude Code** writes to `~/.claude.json`:
 
 ```bash
-claude mcp add delphi --scope user -e DELPHI_ACTOR=claude -- \
-  /absolute/path/to/node /absolute/path/to/delphi/agent/mcp_server.js
+claude mcp add vesra --scope user -e VESRA_ACTOR=claude -- \
+  /absolute/path/to/node /absolute/path/to/vesra/agent/mcp_server.js
 ```
 
 Confirm with `claude mcp list`. Restart afterwards, because servers load at startup.
@@ -177,10 +189,10 @@ manager itself on `PATH`, and an MCP client does not launch with your shell's `P
 ```json
 {
   "servers": {
-    "delphi": {
+    "vesra": {
       "command": "node",
-      "args": ["/Users/YOU/va/delphi/agent/mcp_server.js"],
-      "env": { "DELPHI_ACTOR": "copilot" }
+      "args": ["/Users/YOU/va/vesra/agent/mcp_server.js"],
+      "env": { "VESRA_ACTOR": "copilot" }
     }
   }
 }
@@ -195,7 +207,7 @@ reads as standing instructions. It is written to be pasted as is.
 
 **Tracker**
 
-You have a project tracker available through the delphi MCP tools. Use it without
+You have a project tracker available through the vesra MCP tools. Use it without
 being asked. Keeping it current is part of the work, not an extra step that waits for
 an instruction.
 
@@ -251,7 +263,7 @@ restatements of what the code already says plainly.
 
 A scratchpad is the working document for a piece of work: the plan, what was
 tried, what it did, what is still open. Every agent already keeps one. Until
-these existed it kept it somewhere Delphi could not see, which meant it died
+these existed it kept it somewhere Vesra could not see, which meant it died
 with the session.
 
 `write_scratchpad` puts it in the tracker instead, and `list_scratchpads` is how
@@ -272,7 +284,7 @@ checkbox line is a task:
 a line closes its task; closing the task rewrites the line. So the plan and the
 board cannot drift, and nobody has to file anything twice.
 
-Delphi marks each line it has filed with an `<!--d:123-->` comment. It is
+Vesra marks each line it has filed with an `<!--d:123-->` comment. It is
 invisible when the markdown renders and it is how a line and its task stay the
 same thing across a rewording. Edit around them. If you drop them, lines are
 matched back to their tasks by exact text, which recovers most of it but not a
@@ -341,8 +353,8 @@ reads, and the reason it exists is so an agent arriving cold gets the three thin
 that matter rather than two hundred lines. `sheet_file` is for what outlives the
 task: it makes a project note of the entry and promotes it as well.
 
-A `run` entry you record yourself is a record, not an execution: Delphi does not run
-it. Commands a person runs from a Sheet, or through `delphi run`, are checked by the
+A `run` entry you record yourself is a record, not an execution: Vesra does not run
+it. Commands a person runs from a Sheet, or through `vesra run`, are checked by the
 guard first and their output is kept in a log.
 
 ## Workbenches
@@ -365,11 +377,11 @@ person will Finish it, so do not remove the folder or the branch yourself.
 
 ## Working alongside other agents
 
-Delphi can run Claude Code, Codex and Copilot as tabs in the same project, and
+Vesra can run Claude Code, Codex and Copilot as tabs in the same project, and
 they all speak to this same server. Three tools exist because of that.
 
 `handoff_send` gives a piece of work to another agent: "have Codex review this
-branch". It returns immediately with an id. Delphi runs the request in that
+branch". It returns immediately with an id. Vesra runs the request in that
 agent's own session, keeps the reply, and gives you a fresh turn with the answer
 when it lands. So hand it over and finish your turn. Do not poll, do not sleep,
 do not wait in a loop: your turn ending is the normal and expected thing, and you
@@ -377,7 +389,7 @@ will be woken.
 
 `timer_set` is the same idea for anything else that finishes on its own clock: a
 build, a deploy, a long test run. Start it, set a timer, end your turn. It only
-works from inside a Delphi tab, because there has to be a session to wake.
+works from inside a Vesra tab, because there has to be a session to wake.
 
 `lock_acquire` is a lease on something two of you could collide over: a file, a
 branch, a migration, the dev server. It expires, because an agent that takes one
@@ -385,7 +397,7 @@ and dies must not hold it forever, and you extend it by asking again. Check the
 answer before you carry on: `held: false` means somebody else has it and says
 who and until when.
 
-Delphi stops running handoffs by itself after twelve finish in one project in an
+Vesra stops running handoffs by itself after twelve finish in one project in an
 hour. Two agents that each wake the other are a loop that spends money at machine
 speed with nobody watching, and the limit is the thing that notices.
 
@@ -403,12 +415,12 @@ second_opinion(request, files?, cwd?, task_id?, project?, timeout_seconds?)
 Copilot runs read only. Its command line may carry only a short list of flags, and a
 Copilot command line in Settings that passes anything else is refused rather than
 trimmed. The tools it can see are an allowlist (view and glob, not grep, and
-Delphi's read tools), its built-in and your own MCP servers are switched off, and
+Vesra's read tools), its built-in and your own MCP servers are switched off, and
 write, shell and web fetches are denied by name, because Copilot's saved approvals
 apply in this mode too. It is the same binary check jobs use: Copilot as an
-installer put it, or a command a person trusted in Settings. It does get Delphi's
-own tools, from a server named `delphi_readonly` and started with
-`DELPHI_READ_ONLY=1`, that offers only the tools that read, carries no directives,
+installer put it, or a command a person trusted in Settings. It does get Vesra's
+own tools, from a server named `vesra_readonly` and started with
+`VESRA_READ_ONLY=1`, that offers only the tools that read, carries no directives,
 and writes under its own name in History (`copilot:second-opinion`). So it can read
 the same notes and pads you can, and cannot file work, change a pad, hand off a job
 or ask for a second opinion of its own.
@@ -420,7 +432,7 @@ the project whose folder holds `cwd`. Relative paths in `files` are taken from
 that folder, followed through links, and refused when they land outside those
 folders. A cwd or file in a key folder or named like a key file is refused
 (`.ssh`, `.aws`, `.gnupg`, `.config/gh`, `.netrc`, `.env*`, `*.pem`, `*.key`,
-`id_*`, Keychains, `~/.copilot`, `~/.claude`, Delphi's data folder and its
+`id_*`, Keychains, `~/.copilot`, `~/.claude`, Vesra's data folder and its
 database), and so are the filesystem root, a home folder and anything above one.
 Inside a folder it was let into, Copilot is told to deny reading `.env*`,
 `.netrc`, `*.pem`, `*.key` and `id_*`. Write a diff to a file inside the
@@ -516,8 +528,8 @@ Any other move is refused with the sentence that says so. For those, `flag_item`
 with a note saying where it belongs and why, or `propose_move` with the exact
 operations. Both are records for a person to approve in the app; nothing an agent
 calls applies one, and there is no tool that approves a flag. Approving or
-rejecting one happens only in the Delphi window: `delphi flags approve` and `reject`
-refuse, whatever DELPHI_ACTOR or DELPHI_AUTHOR_TYPE say. `list_flags` shows
+rejecting one happens only in the Vesra window: `vesra flags approve` and `reject`
+refuse, whatever VESRA_ACTOR or VESRA_AUTHOR_TYPE say. `list_flags` shows
 what is already flagged, so check it before flagging the same thing twice.
 
 ## Delegation
@@ -542,7 +554,7 @@ Install it by pointing a `PreToolUse` hook at it in `~/.claude/settings.json`:
     "PreToolUse": [
       {
         "matcher": "Bash|Write|Edit|NotebookEdit",
-        "hooks": [{ "type": "command", "command": "python3 /Users/YOU/va/delphi/agent/guard.py" }]
+        "hooks": [{ "type": "command", "command": "python3 /Users/YOU/va/vesra/agent/guard.py" }]
       }
     ]
   }
@@ -557,10 +569,10 @@ It is a Claude Code hook, so it only sees what Claude Code runs. Copilot and Cod
 not consult it.
 
 **Agents cannot Discard a Workbench.** Throwing an attempt away is a person's call.
-There is no MCP tool for it. `delphi discard` needs a person at a terminal typing the
+There is no MCP tool for it. `vesra discard` needs a person at a terminal typing the
 task's number, and refuses outright in a session that says it is an agent's. The guard
-blocks `delphi discard` however it is reached, and blocks setting `DELPHI_CLIENT`,
-which is how an agent would pretend to be the `delphi` command to reach the tools only
+blocks `vesra discard` however it is reached, and blocks setting `VESRA_CLIENT`,
+which is how an agent would pretend to be the `vesra` command to reach the tools only
 the command line is given. None of these alone is a boundary, and nothing depends on
 them being one: Discard keeps a copy of everything in the folder for 30 days before it
 removes anything. They exist so that an agent which gets that far is told plainly that

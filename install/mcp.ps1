@@ -17,11 +17,11 @@ $Server = Join-Path $AppDir "agent\mcp_server.js"
 
 # An installed copy keeps the server in resources rather than beside the source.
 if (-not (Test-Path $Server)) {
-  $installed = Join-Path $env:LOCALAPPDATA "Programs\Delphi\resources\agent\mcp_server.js"
+  $installed = Join-Path $env:LOCALAPPDATA "Programs\Vesra\resources\agent\mcp_server.js"
   if (Test-Path $installed) { $Server = $installed }
 }
 if (-not (Test-Path $Server)) {
-  Write-Host "  Could not find mcp_server.js. Run this from the Delphi folder." -ForegroundColor Red
+  Write-Host "  Could not find mcp_server.js. Run this from the Vesra folder." -ForegroundColor Red
   exit 1
 }
 
@@ -40,12 +40,12 @@ Write-Host ""
 # --- Claude Code -------------------------------------------------------------
 
 if (Get-Command claude -ErrorAction SilentlyContinue) {
-  claude mcp remove delphi 2>$null | Out-Null
-  claude mcp add delphi --scope user -e DELPHI_ACTOR=claude -- $NodeReal $Server 2>$null | Out-Null
+  claude mcp remove vesra 2>$null | Out-Null
+  claude mcp add vesra --scope user -e VESRA_ACTOR=claude -- $NodeReal $Server 2>$null | Out-Null
   if ($LASTEXITCODE -eq 0) {
     Write-Host "  Claude Code    registered"
   } else {
-    Write-Host "  Claude Code    failed, run: claude mcp add delphi --scope user -- $NodeReal $Server"
+    Write-Host "  Claude Code    failed, run: claude mcp add vesra --scope user -- $NodeReal $Server"
   }
 } else {
   Write-Host "  Claude Code    not installed, skipped"
@@ -69,11 +69,11 @@ foreach ($dir in @("$env:APPDATA\Code\User", "$env:APPDATA\Code - Insiders\User"
   if ($null -eq $config) { $config = @{} }
   if (-not $config.ContainsKey("servers") -or $null -eq $config["servers"]) { $config["servers"] = @{} }
 
-  $config["servers"]["delphi"] = @{
+  $config["servers"]["vesra"] = @{
     type    = "stdio"
     command = $NodeReal
     args    = @($Server)
-    env     = @{ DELPHI_ACTOR = "copilot" }
+    env     = @{ VESRA_ACTOR = "copilot" }
   }
 
   $config | ConvertTo-Json -Depth 10 | Set-Content -Path $target -Encoding UTF8

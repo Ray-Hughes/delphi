@@ -24,7 +24,7 @@
  *   approves it, unless the project opts in to auto-approve. A question the
  *   agent asks on the Sheet (sheet_ask) leaves the job waiting_on_human, and
  *   the answer resumes it.
- * - The log is the task's Sheet, written exactly as `delphi chat` writes it
+ * - The log is the task's Sheet, written exactly as `vesra chat` writes it
  *   (sheet/chat.js): `@` replies, `$` runs finished with their output, `!`
  *   edits, attributed to the job's own actor.
  *
@@ -63,9 +63,9 @@ const ADAPTER_BY_PARSER = {
 // here rather than a hole. Values are checked too, which is what keeps a job
 // that only reads (kind ask, run in the main checkout) read only.
 //
-// Delphi's own MCP wiring ({mcpFlags}) is matched exactly as Delphi made it
+// Vesra's own MCP wiring ({mcpFlags}) is matched exactly as Vesra made it
 // and taken out first; the same flag with any other value is refused.
-const MCP_TOOLS = "mcp__delphi";
+const MCP_TOOLS = ["mcp__vesra", "mcp__delphi"]; // legacy: delphi, remove in 2.2 (an IDE not yet repaired still registers the old name)
 const toolList = (v) => String(v).split(/[\s,]+/).filter(Boolean);
 const anyValue = { value: true, ok: () => true };
 const flag = (ok = () => true) => ({ value: false, ok });
@@ -81,8 +81,8 @@ const POLICY = {
       "--output-format": anyValue, "--include-partial-messages": flag(), "--verbose": flag(),
       "--model": anyValue, "--append-system-prompt": anyValue, "--resume": anyValue,
       "--permission-mode": valued((v, c) => (c.kind === "do" ? ["acceptEdits", "default", "plan"] : ["default", "plan"]).includes(v)),
-      "--allowedtools": valued((v, c) => toolList(v).every((t) => (c.kind === "do" ? ["Bash", MCP_TOOLS] : [MCP_TOOLS]).includes(t))),
-      "--allowed-tools": valued((v, c) => toolList(v).every((t) => (c.kind === "do" ? ["Bash", MCP_TOOLS] : [MCP_TOOLS]).includes(t))),
+      "--allowedtools": valued((v, c) => toolList(v).every((t) => (c.kind === "do" ? ["Bash", ...MCP_TOOLS] : MCP_TOOLS).includes(t))),
+      "--allowed-tools": valued((v, c) => toolList(v).every((t) => (c.kind === "do" ? ["Bash", ...MCP_TOOLS] : MCP_TOOLS).includes(t))),
       "--tools": valued((v, c) => toolList(v).every((t) => (c.kind === "do" ? BUILTIN_TOOLS : READ_TOOLS).includes(t))),
     },
   },
@@ -106,9 +106,9 @@ const POLICY = {
       "--prompt": valued((v, c) => c.prompt != null && v === c.prompt),
       "--output-format": anyValue, "--no-color": flag(), "--model": anyValue, "--session-id": anyValue,
       // Copilot's tools, only where the project said unguarded agents may run,
-      // and only to change code; Delphi's own MCP server, to every job.
+      // and only to change code; Vesra's own MCP server, to every job.
       "--allow-all-tools": flag((_v, c) => c.kind === "do" && c.unguarded),
-      "--allow-tool": valued(oneOf(["delphi"])),
+      "--allow-tool": valued(oneOf(["vesra", "delphi"])) // legacy: delphi, remove in 2.2,
     },
   },
 };
@@ -121,9 +121,9 @@ const clipArg = (t) => { const v = String(t); return v.length > 60 ? `${v.slice(
  */
 function checkArgv(argv, { parser, kind = "ask", unguarded = false, mcpFlags = [], prompt = null, resume = null } = {}) {
   const policy = POLICY[parser];
-  if (!policy) return `Delphi has no list of the flags a job may pass to a ${parser} agent`;
+  if (!policy) return `Vesra has no list of the flags a job may pass to a ${parser} agent`;
   const ctx = { kind, unguarded, prompt, resume };
-  // The exact argv the CLI will get, Delphi's MCP flags in place. They were
+  // The exact argv the CLI will get, Vesra's MCP flags in place. They were
   // once taken out before parsing, which let "--model --mcp-config X
   // --dangerously-skip-permissions" through: the checker read the bypass as
   // --model's value, and the CLI read it as a flag.
@@ -139,7 +139,7 @@ function checkArgv(argv, { parser, kind = "ask", unguarded = false, mcpFlags = [
   }
   for (; i < rest.length; i++) {
     const tok = rest[i];
-    // Delphi's own MCP wiring, accepted only where a flag is expected, once.
+    // Vesra's own MCP wiring, accepted only where a flag is expected, once.
     if (!mcpSeen && mcpAt(i)) { mcpSeen = true; i += mcp.length - 1; continue; }
     // The prompt, last. One that starts with a dash would be read as a flag.
     if (policy.trailingPrompt && i === rest.length - 1 && prompt != null && tok === String(prompt)) {
@@ -241,11 +241,11 @@ function createDispatcher({
   log = (...parts) => console.error(...parts),
 } = {}) {
   if (typeof sql !== "function") throw new Error("createDispatcher needs a sql(query, params) function");
-  const tool = makeSheetStore({ sql, batch, actor: "delphi", authorType: "tool" });
-  // The dispatcher's own History rows are Delphi's, a tool's; a person's
+  const tool = makeSheetStore({ sql, batch, actor: "vesra", authorType: "tool" });
+  // The dispatcher's own History rows are Vesra's, a tool's; a person's
   // approval or reply is written as that person through as.
-  const auditor = makeAuditor({ sql, batch, who: { actor: "delphi", actor_type: "tool" } });
-  const typeOf = (by) => (by === "delphi" ? "tool" : by === "you" ? "human" : fmt.inferAuthorType(by));
+  const auditor = makeAuditor({ sql, batch, who: { actor: "vesra", actor_type: "tool" } });
+  const typeOf = (by) => (by === "vesra" || by === "delphi" /* legacy: delphi, remove in 2.2 */ ? "tool" : by === "you" ? "human" : fmt.inferAuthorType(by));
   const live = new Map();
   let closed = false;
   let ticking = false;
@@ -267,7 +267,7 @@ function createDispatcher({
 
   // A job's own record. Never undone (agent/audit.js BOOKKEEPING), and carries
   // the job's id so its rows can be found by it.
-  function audit(id, summary, label, by = "delphi") {
+  function audit(id, summary, label, by = "vesra") {
     try {
       auditor.run([auditor.statement({ action: "update", entity: "handoff", id: Number(id), summary,
                                        label: label ? String(label).slice(0, 80) : null,
@@ -378,7 +378,7 @@ function createDispatcher({
       return after;
     }
     if (run.state === "running") {
-      throw new Error(`Job ${id} is being run by another Delphi (pid ${run.runner_pid || "?"} on ${run.runner_host || "another machine"}); stop it there.`);
+      throw new Error(`Job ${id} is being run by another Vesra (pid ${run.runner_pid || "?"} on ${run.runner_host || "another machine"}); stop it there.`);
     }
     throw new Error(`Job ${id} has already finished (${run.state}).`);
   }
@@ -503,7 +503,7 @@ function createDispatcher({
   // Recovery and shutdown
 
   /**
-   * Jobs this machine's Delphi was running when it died are failed as
+   * Jobs this machine's Vesra was running when it died are failed as
    * interrupted, with a note, and never run again on their own: rerunning an
    * agent somebody stopped looking at is how work gets done twice.
    */
@@ -520,7 +520,7 @@ function createDispatcher({
       if (raw.runner_host && raw.runner_host !== host) continue;
       const still = raw.agent_pid && isAlive(Number(raw.agent_pid))
         ? ` Its agent process (pid ${raw.agent_pid}) may still be running; it is no longer watched.` : "";
-      const reason = `interrupted: Delphi stopped while this job was running, so it never finished. It is not run again on its own; reply to it to carry on.` +
+      const reason = `interrupted: Vesra stopped while this job was running, so it never finished. It is not run again on its own; reply to it to carry on.` +
         `${run.workbench ? ` Its Workbench at ${run.workbench.path} is left as it was.` : ""}${still}`;
       const after = jobs.update(sql, run.id, { state: "failed", reply: reason }, { from: "running" });
       if (!after) continue;
@@ -536,7 +536,7 @@ function createDispatcher({
    * Stops everything on the way out. The rows are written first, at once,
    * because the process may be gone before the agents have finished dying.
    */
-  function shutdown(reason = "Delphi quit") {
+  function shutdown(reason = "Vesra quit") {
     closed = true;
     for (const entry of live.values()) {
       entry.stopReason = "shutdown";
@@ -607,7 +607,7 @@ function createDispatcher({
       });
       // Which job took it, now that there is one.
       sql("UPDATE audit SET job_id = :p1, summary = :p2 WHERE id = :p3",
-          [run.id, `taken from the ${t.queue} queue as job ${run.id} (by delphi)`, Number(took.id)]);
+          [run.id, `taken from the ${t.queue} queue as job ${run.id} (by vesra)`, Number(took.id)]);
       if (state === "needs_approval") note(t.id, `Job ${run.id}: queued for ${run.harness_label} by ${t.queued_by || "an unknown writer"}, waiting for a person to approve it.`);
       changed(run);
     }
@@ -650,7 +650,7 @@ function createDispatcher({
           }
           const after = jobs.update(sql, row.id, {
             state: "failed",
-            reply: `Delphi stopped this one. ${hourlyLimit} jobs have already finished in this project in the last hour, which usually means agents are handing work back and forth. Nothing is lost: reply to it to run it again.`,
+            reply: `Vesra stopped this one. ${hourlyLimit} jobs have already finished in this project in the last hour, which usually means agents are handing work back and forth. Nothing is lost: reply to it to run it again.`,
           }, { from: "queued" });
           changed(after);
           continue;
@@ -679,7 +679,7 @@ function createDispatcher({
     live.set(claimed.id, entry);
     changed(claimed);
     entry.promise = run(claimed, entry)
-      .catch((error) => end(entry, { state: "failed", reply: `Delphi could not run this job: ${error.message}` }))
+      .catch((error) => end(entry, { state: "failed", reply: `Vesra could not run this job: ${error.message}` }))
       .finally(() => {
         clearTimeout(entry.timer);
         if (live.get(entry.id) === entry) live.delete(entry.id);
@@ -726,8 +726,8 @@ function createDispatcher({
     const stepId = auditor.step();
     auditor.run(auditor.create("task", { summary: `created for job ${job.id}, which had no task`, label: title, stepId },
       [`INSERT INTO tasks (project_id, title, detail, priority, source) VALUES (:p1, :p2, :p3, 'med', :p4)`,
-       [project.id, title, String(job.request), job.requested_by || "delphi"]],
-      [[`INSERT INTO status_events (task_id, status, actor) VALUES (${auditor.createdId("task", stepId)}, 'todo', :p1)`, [job.requested_by || "delphi"]]]));
+       [project.id, title, String(job.request), job.requested_by || "vesra"]],
+      [[`INSERT INTO status_events (task_id, status, actor) VALUES (${auditor.createdId("task", stepId)}, 'todo', :p1)`, [job.requested_by || "vesra"]]]));
     return auditor.created("task", stepId);
   }
 
@@ -755,7 +755,7 @@ function createDispatcher({
 
   function brief({ job, task, project, label, actor, workbench, cwd, followup }) {
     const lines = [
-      `You are ${label}, running job ${job.id} for Delphi on task ${task.id}: ${task.title} (project ${project.name}).`,
+      `You are ${label}, running job ${job.id} for Vesra on task ${task.id}: ${task.title} (project ${project.name}).`,
       `${job.requested_by ? `${job.requested_by} asked for it` : "It was asked for"}${job.approved_by ? `, and ${job.approved_by} approved it` : ""}.`,
       "",
       "## What is asked",
@@ -792,10 +792,10 @@ function createDispatcher({
 
     const row = sql("SELECT * FROM harnesses WHERE key = :p1", [job.harness])[0];
     if (!row || !Number(row.enabled)) {
-      return fail(`There is no agent called "${job.harness}" turned on here. Turn it on in Delphi's Settings, under Agents, then reply to this job.`);
+      return fail(`There is no agent called "${job.harness}" turned on here. Turn it on in Vesra's Settings, under Agents, then reply to this job.`);
     }
     const base = ADAPTER_BY_PARSER[row.parser];
-    if (!base) return fail(`${row.label} speaks a format Delphi cannot follow as a job (${row.parser}). Jobs run Claude Code, Codex or Copilot.`);
+    if (!base) return fail(`${row.label} speaks a format Vesra cannot follow as a job (${row.parser}). Jobs run Claude Code, Codex or Copilot.`);
     const adapter = { ...base, harnessKey: row.key, label: row.label || base.label };
     const label = adapter.label;
     const project = projectRow(job.project_id);
@@ -818,7 +818,7 @@ function createDispatcher({
     let cwd;
     let workbench = null;
     if (job.kind === "do") {
-      if (!benches) return fail("This Delphi cannot start Workbenches, so it cannot run a job that changes code.");
+      if (!benches) return fail("This Vesra cannot start Workbenches, so it cannot run a job that changes code.");
       let made;
       try {
         made = await benches.start(taskId, { runSetup: true, background: false });
@@ -842,25 +842,25 @@ function createDispatcher({
     // Permissions, from the harness row's own template. See harness.js.
     let template;
     try { template = typeof row.args_json === "string" ? JSON.parse(row.args_json) : row.args_json; } catch { template = null; }
-    if (!Array.isArray(template)) return fail(`${label}'s command line in Settings is not a list Delphi can read. Reset it in Settings, under Agents.`);
+    if (!Array.isArray(template)) return fail(`${label}'s command line in Settings is not a list Vesra can read. Reset it in Settings, under Agents.`);
     const text = JSON.stringify(template);
     const values = { jobWrite: job.kind === "do", jobRead: job.kind === "ask", jobUnguarded: false };
     let unguarded = false;
     const allowUnguarded = Number(project.allow_unguarded) === 1;
     // Named exactly as the toggle in the project's settings reads.
-    const setting = `turn on "Allow agents without Delphi's safety guard" in project ${project.name}'s settings`;
+    const setting = `turn on "Allow agents without Vesra's safety guard" in project ${project.name}'s settings`;
     if (job.kind === "do") {
       if (row.parser === "copilot-json") {
         if (!allowUnguarded) {
           return fail(`${label} would change code with nothing watching its commands: agent/guard.py is a Claude Code hook and cannot see ${label}'s. ` +
             `If you accept that, ${setting}, then reply to this job; or hand it to Claude Code or Codex.`);
         }
-        if (!text.includes("{if:jobUnguarded}")) return fail(`${label}'s command line in Settings has no {if:jobUnguarded} group, so Delphi cannot give it tools. Reset it in Settings, under Agents.`);
+        if (!text.includes("{if:jobUnguarded}")) return fail(`${label}'s command line in Settings has no {if:jobUnguarded} group, so Vesra cannot give it tools. Reset it in Settings, under Agents.`);
         unguarded = true;
         values.jobUnguarded = true;
       } else {
         if (!text.includes("{if:jobWrite}")) {
-          return fail(`${label}'s command line in Settings has no {if:jobWrite} group, so Delphi cannot give it tools that stay inside the Workbench. Reset it to the built-in definition in Settings, under Agents, then reply to this job.`);
+          return fail(`${label}'s command line in Settings has no {if:jobWrite} group, so Vesra cannot give it tools that stay inside the Workbench. Reset it to the built-in definition in Settings, under Agents, then reply to this job.`);
         }
         if (row.parser === "claude-stream-json" && !guardStatus(cwd).installed) {
           if (!allowUnguarded) {
@@ -895,7 +895,7 @@ function createDispatcher({
     const turn = (resume, prompt) => runTurn({
       adapter, harness: harnessRow, prompt, cwd, resume, autoAllow: false, values, agentClient: client, taskId,
       projectId: project.id, actor, logDir, dbPath, dbId: id,
-      env: { DELPHI_JOB: String(job.id), DELPHI_PROJECT: String(project.id), ...(dbPath ? { DELPHI_DB: dbPath } : {}), ...(id ? { DELPHI_DB_ID: id } : {}) },
+      env: { VESRA_JOB: String(job.id), VESRA_PROJECT: String(project.id), ...(dbPath ? { VESRA_DB: dbPath } : {}), ...(id ? { VESRA_DB_ID: id } : {}) },
       onStart: (control) => {
         entry.stop = control.stop;
         if (!entry.abandoned) { try { jobs.update(sql, job.id, { agent_pid: control.pid || null }); } catch {} }
@@ -917,7 +917,7 @@ function createDispatcher({
           return `Refusing to start ${label}: its definition in Settings changed after this job was approved, so the approval does not cover what would run now. Ask again to run it as it is.`;
         }
         const why = checkArgv(argv, { parser: row.parser, kind: job.kind, unguarded, ...c });
-        return why ? `Refusing to start ${label} with ${why}: a job passes only flags Delphi knows keep it ${job.kind === "do" ? "inside its Workbench" : "read only"}. Check its command line in Settings, under Agents.` : null;
+        return why ? `Refusing to start ${label} with ${why}: a job passes only flags Vesra knows keep it ${job.kind === "do" ? "inside its Workbench" : "read only"}. Check its command line in Settings, under Agents.` : null;
       },
     });
 
@@ -970,7 +970,7 @@ function createDispatcher({
       return end(entry, { state: "failed", fields, reply: `Stopped after ${minutes} minutes, the longest a job may run (jobTimeoutMinutes in settings).${where}` });
     }
     if (entry.stopReason === "shutdown") {
-      return end(entry, { state: "failed", fields, reply: "interrupted: Delphi quit while this job was running." });
+      return end(entry, { state: "failed", fields, reply: "interrupted: Vesra quit while this job was running." });
     }
     if (!said.length && (result.code !== 0 || errorSeen)) {
       const tail = String(result.stderr || "").trim().split("\n").slice(-4).join("\n");

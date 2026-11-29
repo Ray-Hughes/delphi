@@ -1,9 +1,9 @@
 {
   "servers": {
-    "brain": {
+    "vesra": {
       "command": "node",
       "args": ["${workspaceFolder}/agent/mcp_server.js"],
-      "env": { "DELPHI_ACTOR": "copilot" }
+      "env": { "VESRA_ACTOR": "copilot" }
     }
   }
 }

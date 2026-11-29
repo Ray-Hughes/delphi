@@ -1,5 +1,5 @@
 /**
- * The Sheet in a terminal: `delphi open <task>`.
+ * The Sheet in a terminal: `vesra open <task>`.
  *
  * Built in three layers so that everything a person can do is testable without
  * a terminal:
@@ -33,7 +33,7 @@ const scr = require("./screen");
 const keys = require("./keys");
 
 const POLL_MS = 500;
-// How long a call to Delphi's server may take before the Sheet says so.
+// How long a call to Vesra's server may take before the Sheet says so.
 const CALL_MS = 15000;
 // Bringing in the latest from a remote, which crosses a network.
 const UPDATE_MS = 120000;
@@ -47,7 +47,7 @@ const TAIL_KEEP = 400;
 const LIVE_TAIL_ROWS = 3;
 const OUTPUT_ROWS = 200;
 const STATUSES = ["todo", "doing", "blocked", "done"];
-// A status a newer Delphi wrote (In review) is shown as the one it most nearly
+// A status a newer Vesra wrote (In review) is shown as the one it most nearly
 // is, the way the app shows it, so the two never name the same task differently.
 const statusOf = (s) => (STATUSES.includes(s) ? s : "doing");
 const FILE_KINDS = { d: "decision", g: "gotcha", r: "reference", n: "note" };
@@ -320,7 +320,7 @@ function layout(entries, options = {}) {
  * decision, the command for a run, and for a question its clean line, since
  * the options are not in its body. withOutput adds a run's full output,
  * colour codes stripped. Several entries are clean Sheet text, the same as
- * `delphi cat` in a pipe. logs is { id: text } read by the caller, so this
+ * `vesra cat` in a pipe. logs is { id: text } read by the caller, so this
  * stays pure.
  */
 function yankText(entries, { withOutput = false, logs = {} } = {}) {
@@ -460,7 +460,7 @@ function createSheetApp({ client, resolved, io = {}, paint = null, size = () => 
   const redraw = () => { if (io.redraw) io.redraw(); };
 
   /**
-   * A call to Delphi's server with a time limit. The person is watching the
+   * A call to Vesra's server with a time limit. The person is watching the
    * screen: a server that stopped answering is said in the status line after
    * CALL_MS rather than shown as a Sheet that has frozen. The limit is asked of
    * the client too, so it gives up on the request, and enforced here as well,
@@ -470,7 +470,7 @@ function createSheetApp({ client, resolved, io = {}, paint = null, size = () => 
     let timer;
     const late = new Promise((_, reject) => {
       timer = setTimeout(() => reject(new Error(
-        `Delphi's server did not answer within ${Math.round(ms / 1000)}s (${tool}). Nothing new was saved; try again, or q to leave.`)), ms);
+        `Vesra's server did not answer within ${Math.round(ms / 1000)}s (${tool}). Nothing new was saved; try again, or q to leave.`)), ms);
       if (timer.unref) timer.unref();
     });
     const answer = Promise.resolve().then(() => client.call(tool, args, { timeoutMs: ms + 1000 }));
@@ -588,7 +588,7 @@ function createSheetApp({ client, resolved, io = {}, paint = null, size = () => 
   function plainError(error) {
     const text = String(error && error.message || error);
     if (/^MCP server (exited|stopped reading|could not start)/.test(text)) {
-      return `Delphi's server has stopped (${text}). Nothing new can be saved; q leaves, and delphi open starts it again.`;
+      return `Vesra's server has stopped (${text}). Nothing new can be saved; q leaves, and vesra open starts it again.`;
     }
     return text;
   }
@@ -713,7 +713,7 @@ function createSheetApp({ client, resolved, io = {}, paint = null, size = () => 
   }
 
   async function finishWorkbench() {
-    if (!io.hooks || !io.hooks.finish) { say("Finish from the shell: delphi finish " + state.task.id, "fail"); return; }
+    if (!io.hooks || !io.hooks.finish) { say("Finish from the shell: vesra finish " + state.task.id, "fail"); return; }
     await suspendFor(() => io.hooks.finish(state.task.id));
     await reresolve();
     await poll();
@@ -742,7 +742,7 @@ function createSheetApp({ client, resolved, io = {}, paint = null, size = () => 
         await switchTask(arg);
         return;
       case "work":
-        if (!io.hooks || !io.hooks.work) { say("Start it from the shell: delphi work " + state.task.id, "fail"); return; }
+        if (!io.hooks || !io.hooks.work) { say("Start it from the shell: vesra work " + state.task.id, "fail"); return; }
         await suspendFor(() => io.hooks.work(state.task.id));
         await reresolve();
         await poll();
@@ -1164,7 +1164,7 @@ function createSheetApp({ client, resolved, io = {}, paint = null, size = () => 
       // what it always does; if it does not, the next one leaves.
       stuckCtrlC = true;
       const notice = setTimeout(() => {
-        if (busy && stuckCtrlC) { say("Still waiting on Delphi's server. Ctrl-C again leaves the Sheet.", "running"); redraw(); }
+        if (busy && stuckCtrlC) { say("Still waiting on Vesra's server. Ctrl-C again leaves the Sheet.", "running"); redraw(); }
       }, 300);
       if (notice.unref) notice.unref();
     }
@@ -1352,7 +1352,7 @@ async function openSheet({
   clip = null,
 } = {}) {
   if (!stdin.isTTY || !stdout.isTTY) {
-    throw new Error("delphi open needs a terminal at both ends. To read a Sheet in a pipe, use delphi cat.");
+    throw new Error("vesra open needs a terminal at both ends. To read a Sheet in a pipe, use vesra cat.");
   }
   const resolved = await client.call("sheet_resolve", { task: String(task) });
   const { logPathFor } = require("../run");
@@ -1396,7 +1396,7 @@ async function openSheet({
     let stat;
     try { stat = fs.statSync(file); } catch { return null; }
     // A log older than its entry belongs to an earlier entry that had the
-    // same id, the same rule delphi out applies.
+    // same id, the same rule vesra out applies.
     const created = Date.parse(String(entry.created_at || "").replace(" ", "T") + "Z");
     if (Number.isFinite(created) && stat.mtimeMs < created - 2000) return null;
     let data;
@@ -1428,7 +1428,7 @@ async function openSheet({
     suspend,
     hooks,
     async edit(body, entry) {
-      const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "delphi-edit-")), `entry-${entry.id}.md`);
+      const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "vesra-edit-")), `entry-${entry.id}.md`);
       fs.writeFileSync(file, body == null ? "" : String(body));
       try {
         const r = await spawnWait(editorArgv(), [file]);
@@ -1448,7 +1448,7 @@ async function openSheet({
         // Composed when there is no log, or when the command was several
         // lines and only its first is on the Sheet: the whole of it goes on top.
         const out = log !== null ? log : metaOf(entry).out;
-        tmp = fs.mkdtempSync(path.join(os.tmpdir(), "delphi-out-"));
+        tmp = fs.mkdtempSync(path.join(os.tmpdir(), "vesra-out-"));
         file = path.join(tmp, `entry-${entry.id}.txt`);
         fs.writeFileSync(file, `${script ? `$ ${script}\n\n` : ""}${out ? `${String(out).replace(/\n$/, "")}\n` : "No output was recorded.\n"}`);
       }

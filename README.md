@@ -1,17 +1,19 @@
 <div align="center">
 
-<img src="docs/icon.png" width="132" alt="Delphi" />
+<img src="docs/icon.png" width="132" alt="Vesra" />
 
-<h1>Delphi</h1>
+<h1>Vesra</h1>
+
+*Formerly Delphi.* Version 2.0 is the same app under a new name; it copies your Delphi data across on first launch and leaves the old folder untouched.
 
 ### A project tracker with a knowledge graph, that your AI agents keep current themselves
 
-**The app is Delphi. The thing you ask is the Oracle.**
+**The app is Vesra. The thing you ask is the Oracle.**
 
 <br>
 
-[![Download](https://img.shields.io/badge/download-macOS%20%26%20Windows-0B7285?style=for-the-badge&labelColor=1B2B34)](https://ray-hughes.github.io/delphi/)
-[![CI](https://img.shields.io/github/actions/workflow/status/Ray-Hughes/delphi/ci.yml?branch=main&style=for-the-badge&label=tests&labelColor=1B2B34&logo=githubactions&logoColor=white)](https://github.com/Ray-Hughes/delphi/actions/workflows/ci.yml)
+[![Download](https://img.shields.io/badge/download-macOS%20%26%20Windows-0B7285?style=for-the-badge&labelColor=1B2B34)](https://ray-hughes.github.io/vesra/)
+[![CI](https://img.shields.io/github/actions/workflow/status/Ray-Hughes/vesra/ci.yml?branch=main&style=for-the-badge&label=tests&labelColor=1B2B34&logo=githubactions&logoColor=white)](https://github.com/Ray-Hughes/vesra/actions/workflows/ci.yml)
 [![Licence](https://img.shields.io/badge/licence-MIT-0B7285?style=for-the-badge&labelColor=1B2B34)](#licence)
 [![Data stays local](https://img.shields.io/badge/data-never%20leaves%20your%20machine-1B2B34?style=for-the-badge)](#your-data)
 
@@ -28,7 +30,7 @@
 
 <br><br>
 
-<h2>Delphi is not ready for production as of 11/5/26</h2>
+<h2>Vesra is not ready for production as of 11/5/26</h2>
 
 Projects hold tasks, memory notes and links. Press a key, it appears. Press it again, it is gone.
 Claude Code and GitHub Copilot can both read and write it through MCP, so what one of them
@@ -41,7 +43,7 @@ learns is still there for the next session.
 </div>
 
 > [!TIP]
-> No terminal needed. [Download the installer](https://ray-hughes.github.io/delphi/),
+> No terminal needed. [Download the installer](https://ray-hughes.github.io/vesra/),
 > open it, and connect your AI agent afterwards with one command.
 
 ---
@@ -51,7 +53,7 @@ learns is still there for the next session.
 Two problems, one tool.
 
 **Flat task lists stop working.** Past thirty items, nothing tells you which entries belong to the
-same piece of work. Delphi makes the project the unit: each one holds its own tasks, its own
+same piece of work. Vesra makes the project the unit: each one holds its own tasks, its own
 notes, and links to the pull requests and tickets that go with it.
 
 **Agents forget.** Every session an AI agent works out the same things again: why an approach was
@@ -66,14 +68,14 @@ want to finish. Collapsing the two is how trackers turn into junk drawers.
 
 ## Install
 
-**[Download for macOS or Windows](https://ray-hughes.github.io/delphi/)**, or take
+**[Download for macOS or Windows](https://ray-hughes.github.io/vesra/)**, or take
 a file directly:
 
 | | | |
 | --- | --- | --- |
-| **macOS**, Apple Silicon | [Delphi-mac-arm64.dmg](https://github.com/Ray-Hughes/delphi/releases/latest/download/Delphi-mac-arm64.dmg) | Any Mac since 2020 |
-| **macOS**, Intel | [Delphi-mac-x64.dmg](https://github.com/Ray-Hughes/delphi/releases/latest/download/Delphi-mac-x64.dmg) | |
-| **Windows** | [Delphi-Setup.exe](https://github.com/Ray-Hughes/delphi/releases/latest/download/Delphi-Setup.exe) | 64 bit, Windows 10 or 11 |
+| **macOS**, Apple Silicon | [Vesra-mac-arm64.dmg](https://github.com/Ray-Hughes/vesra/releases/latest/download/Vesra-mac-arm64.dmg) | Any Mac since 2020 |
+| **macOS**, Intel | [Vesra-mac-x64.dmg](https://github.com/Ray-Hughes/vesra/releases/latest/download/Vesra-mac-x64.dmg) | |
+| **Windows** | [Vesra-Setup.exe](https://github.com/Ray-Hughes/vesra/releases/latest/download/Vesra-Setup.exe) | 64 bit, Windows 10 or 11 |
 
 Nothing else is needed to run it. Node is required only to connect an AI agent,
 because your editor launches the MCP server with its own Node rather than with
@@ -81,20 +83,20 @@ the app.
 
 ### The first launch will stop you once
 
-Delphi is not signed with a paid developer certificate yet, so both systems ask
+Vesra is not signed with a paid developer certificate yet, so both systems ask
 before running it the first time. This is expected and it happens once.
 
-**macOS.** Drag Delphi into Applications and open it. macOS says it could not
+**macOS.** Drag Vesra into Applications and open it. macOS says it could not
 verify the app is free of malware. Click **Done**, not Move to Trash: that button
 is the highlighted one and it deletes the app. Then open **System Settings**,
-**Privacy and Security**, scroll to Security where it now says Delphi was
+**Privacy and Security**, scroll to Security where it now says Vesra was
 blocked, and click **Open Anyway**. It opens normally from then on.
 
 One line does the same thing, by clearing the quarantine flag rather than
 approving it:
 
 ```bash
-xattr -dr com.apple.quarantine /Applications/Delphi.app
+xattr -dr com.apple.quarantine /Applications/Vesra.app
 ```
 
 Older advice for unsigned apps is to right click and choose Open. Apple removed
@@ -118,7 +120,7 @@ To change the shortcut, open **Settings**, go to **Keyboard shortcuts**, click t
 recorder and press the combination you want. It registers immediately and tells
 you if another application already owns it.
 
-By default Delphi is an ordinary window. Turn on **panel mode** in Settings, or
+By default Vesra is an ordinary window. Turn on **panel mode** in Settings, or
 in **View**, and it floats above your work and vanishes when you click away.
 
 ### From source
@@ -127,8 +129,8 @@ For running the development copy, which is also the only way to get the
 `make` targets and the Desktop launcher.
 
 ```bash
-git clone https://github.com/Ray-Hughes/delphi.git ~/delphi
-cd ~/delphi
+git clone https://github.com/Ray-Hughes/vesra.git ~/vesra
+cd ~/vesra
 make setup     # dependencies, AI agents, Desktop icon
 make start
 ```
@@ -136,7 +138,7 @@ make start
 A checkout uses the same database as an installed copy (see [Your data](#your-data)),
 and only one app runs per database: with the installed app open, `make start`
 brings it forward instead of starting a second. `make dev` runs the checkout on
-a separate database in `~/.delphi-dev`, beside the installed one.
+a separate database in `~/.vesra-dev`, beside the installed one.
 
 | Command | What it does |
 | --- | --- |
@@ -151,9 +153,9 @@ a separate database in `~/.delphi-dev`, beside the installed one.
 | `make doctor` | Check the pieces are wired up |
 | `make setup` | First run: dependencies, agents and Desktop icon |
 | `make mcp` | Connect the Oracle to Claude Code and Copilot |
-| `make desktop` | Put a Delphi icon on the Desktop |
+| `make desktop` | Put a Vesra icon on the Desktop |
 | `make test` | Every test, as CI runs them (`npm test`) |
-| `make cli` | Put the `delphi` command on your PATH |
+| `make cli` | Put the `vesra` command on your PATH |
 | `make prune-logs` | Delete run logs for tasks done over 30 days ago |
 
 Building the installers yourself needs `npm run dist:mac` or `npm run dist:win`.
@@ -163,8 +165,8 @@ Wine, and a dmg cannot be made anywhere but macOS.
 ### Opening it at login
 
 **macOS**: System Settings, then General, then Login Items, then **+**, and
-choose Delphi. **Windows**: press <kbd>Win</kbd>+<kbd>R</kbd>, run
-`shell:startup`, and put a shortcut to Delphi in the folder that opens.
+choose Vesra. **Windows**: press <kbd>Win</kbd>+<kbd>R</kbd>, run
+`shell:startup`, and put a shortcut to Vesra in the folder that opens.
 
 ---
 
@@ -219,7 +221,7 @@ new project, back and forward, the shortcut sheet, and theme, density and accent
 What it cannot match it offers to ask the Oracle.
 
 **Customizations** is the folded section at the foot of the sidebar. It counts
-what Delphi has been given to work with, each a doorway to where it is set up:
+what Vesra has been given to work with, each a doorway to where it is set up:
 Agents, Extensions, Memory, Workbenches and Projects.
 
 **Settings** is one full width page. A list of sections on the left follows your
@@ -231,28 +233,28 @@ straight to any section.
 
 ### Other agents, as tabs
 
-The **Chat** tab has a strip across the top: Delphi's own chat, then one tab for
+The **Chat** tab has a strip across the top: Vesra's own chat, then one tab for
 each coding agent installed on this machine, then a terminal. Claude Code,
 Codex, GitHub Copilot, and anything else you add.
 
 Each tab is a session. It runs in the project's folder, its turns are stored the
 way every other conversation is, and it is resumed by the agent's own session id
-rather than by replaying the transcript. Delphi never holds a credential for any
-of them: each signs in its own way and Delphi only runs the binary.
+rather than by replaying the transcript. Vesra never holds a credential for any
+of them: each signs in its own way and Vesra only runs the binary.
 
 The reason to run them here rather than in four terminal windows is that each
-one is handed Delphi's own MCP server on the way in, scoped to the project it is
+one is handed Vesra's own MCP server on the way in, scoped to the project it is
 working on and named after the tab it is running as. So Codex can read the plan
 Claude wrote, file what it found, and every write it makes says Codex made it.
 The **Activity** tab becomes a log of which agent did what.
 
 They are configured in **Settings**, then **AI and agents**, where the command line for
 each is an editable row. These CLIs move fast, so when one renames a flag the fix
-is an edit there rather than waiting for a new version of Delphi. The same screen
+is an edit there rather than waiting for a new version of Vesra. The same screen
 is how you add one that is not built in.
 
 What this is not: a terminal. Each agent runs in its headless mode, which is what
-lets Delphi see the individual tool calls and replies rather than a wall of
+lets Vesra see the individual tool calls and replies rather than a wall of
 bytes. The cost is that slash commands, permission prompts and full-screen
 interfaces are not available in a tab. For those, use a real terminal.
 
@@ -276,7 +278,7 @@ checkbox line in a pad is a real task:
 line and the task closes; close the task on the board and the line ticks. So
 nobody files anything twice, and the plan and the board cannot drift apart.
 
-Delphi writes an `<!--d:123-->` marker into each line it has filed. It is
+Vesra writes an `<!--d:123-->` marker into each line it has filed. It is
 invisible when the markdown renders and it is what keeps a line and its task the
 same thing after somebody rewords one of them.
 
@@ -325,33 +327,33 @@ agent's, and a refused one is recorded with the reason and never run. There is
 no override: if the guard blocks something that genuinely needs doing, run it
 yourself in a normal terminal.
 
-### The delphi command
+### The vesra command
 
-The same Sheets from a shell. `make cli` puts `delphi` on your PATH as a link
+The same Sheets from a shell. `make cli` puts `vesra` on your PATH as a link
 into the checkout, so a `git pull` updates it. It talks to the MCP server rather
 than the database, so it follows the same rules and leaves the same History.
 
 ```bash
-delphi cat 42                       # the Sheet, clean when piped
-delphi cat 42 --ledger              # only what was promoted
-delphi say 42 "the retry storm starts at 09:00"
-delphi note 42 "deployed to staging" --promote
-delphi run 42 -- npm test           # run it, record it, keep the log
-delphi out 807                      # that run's full output
-delphi ask 42 "retry or drop?" "retry" "drop to the DLQ"
-delphi decide 809 b --why "the alarm pages someone"
-delphi promote 806
-delphi file 806 gotcha --title "visibility timeout"
+vesra cat 42                       # the Sheet, clean when piped
+vesra cat 42 --ledger              # only what was promoted
+vesra say 42 "the retry storm starts at 09:00"
+vesra note 42 "deployed to staging" --promote
+vesra run 42 -- npm test           # run it, record it, keep the log
+vesra out 807                      # that run's full output
+vesra ask 42 "retry or drop?" "retry" "drop to the DLQ"
+vesra decide 809 b --why "the alarm pages someone"
+vesra promote 806
+vesra file 806 gotcha --title "visibility timeout"
 ```
 
 A task is its id, its legacy id (`T-17`) or its ticket ref (`ABC-1234`), and an
-entry is its id, which `delphi cat` shows at a terminal. Writes are attributed
-to `DELPHI_ACTOR`, or your username when that is not set. `delphi help` lists
-everything and `delphi help <command>` explains one.
+entry is its id, which `vesra cat` shows at a terminal. Writes are attributed
+to `VESRA_ACTOR`, or your username when that is not set. `vesra help` lists
+everything and `vesra help <command>` explains one.
 
 ### The Sheet in a terminal
 
-`delphi open 42` is the Sheet full screen and live, so you can work a task
+`vesra open 42` is the Sheet full screen and live, so you can work a task
 without the app. You start in **Type** mode, where what you type is added:
 
 | Typed | Becomes |
@@ -384,20 +386,20 @@ without the app. You start in **Type** mode, where what you type is added:
 Copying works over SSH as well, through the terminal's own clipboard escape,
 with `pbcopy` and its relatives too whenever one is there.
 
-### delphi chat
+### vesra chat
 
-`delphi chat 42` puts Claude Code or Copilot on a task's Sheet. You type, the
+`vesra chat 42` puts Claude Code or Copilot on a task's Sheet. You type, the
 agent takes a turn, and what it says, the commands it runs and the files it edits
 are written onto the Sheet as it goes, under its own name. A later
-`delphi chat 42` picks the same conversation up.
+`vesra chat 42` picks the same conversation up.
 
 ```bash
-delphi chat 42                            # Claude Code, asks for each line
-delphi chat 42 --agent copilot "why is the DLQ filling?"
-delphi chat 42 --auto                     # may run commands and edit files
+vesra chat 42                            # Claude Code, asks for each line
+vesra chat 42 --agent copilot "why is the DLQ filling?"
+vesra chat 42 --auto                     # may run commands and edit files
 ```
 
-Without `--auto`, Claude Code can only talk and use Delphi's tools, and Copilot
+Without `--auto`, Claude Code can only talk and use Vesra's tools, and Copilot
 asks before each tool. `--auto` lets the agent act without asking, and for Claude
 Code it needs the guard installed. The guard is a Claude Code hook and cannot see
 Copilot's commands, so Copilot with `--auto` also needs `--allow-unguarded`,
@@ -430,18 +432,18 @@ that it is told can go. Copies are kept for 30 days, and the Sheet records the
 one command that brings one back as a fresh folder:
 
 ```bash
-git -C ~/src/app worktree add -b ray/42-dlq-recovered ~/src/app.workbenches/42-dlq refs/delphi/discarded/42-7
+git -C ~/src/app worktree add -b ray/42-dlq-recovered ~/src/app.workbenches/42-dlq refs/vesra/discarded/42-7
 ```
 
 The folders live beside the repository, in `<repo>.workbenches/`, or wherever
-`DELPHI_WORKBENCH_DIR` says. A folder deleted by hand shows as **Missing**, with
+`VESRA_WORKBENCH_DIR` says. A folder deleted by hand shows as **Missing**, with
 **Recreate** and **Forget**. **Show advanced** shows the real branch, path and
 git commands, for anyone who wants to learn what is underneath: it is a git
-worktree, and nothing else in Delphi calls it that.
+worktree, and nothing else in Vesra calls it that.
 
-From a shell: `delphi work 42` opens a shell in the task's folder, starting one
-if needed. `delphi benches`, `delphi status 42`, `delphi update 42`,
-`delphi park 42`, `delphi finish 42` and `delphi discard 42` do the rest. The
+From a shell: `vesra work 42` opens a shell in the task's folder, starting one
+if needed. `vesra benches`, `vesra status 42`, `vesra update 42`,
+`vesra park 42`, `vesra finish 42` and `vesra discard 42` do the rest. The
 queue runner gives each task its own Workbench with `--workbenches`, which is
 off by default and is what makes `--concurrency` above 1 safe in one repository.
 
@@ -476,15 +478,15 @@ calls, and no model needed.
 - **Redaction** by level, and a VA protected profile that refuses SSNs, claim and file
   numbers, ICNs, EDIPIs and dates of birth and keeps the audit log on.
 - **A curation queue**: judgment calls become jobs your own Copilot or Claude does, so
-  Delphi adds no AI of its own.
+  Vesra adds no AI of its own.
 - **An audit log** (a hash chain that never holds content), and **bundle export and
   import** to share a project's memories.
 - **Multimodal**: text, code, text based PDFs, images and audio.
-- **MCP tools and the `delphi mem` command**, set up with `delphi setup` and checked
-  with `delphi doctor`. Nothing needs administrator rights.
+- **MCP tools and the `vesra mem` command**, set up with `vesra setup` and checked
+  with `vesra doctor`. Nothing needs administrator rights.
 - **Footprints and `project_activate`**: a footprint is a route an agent took through
   finished work, with anchors that wear as the code moves. `project_activate` (or
-  `delphi activate <project>`) is the first call on a task: one brief of the open
+  `vesra activate <project>`) is the first call on a task: one brief of the open
   tasks, decisions, memories and verified footprints inside a token budget.
 
 Setup for Copilot and Claude, the profiles, the CLI reference and the limits are in
@@ -498,12 +500,12 @@ commit, a lockfile, a task status) fingerprinted when it was recorded. Its
 ago, and how many anchors have drifted, and its status is `new`, `worn`, `faded` or
 `overgrown`. `footprint_verify` answers `walk`, `re-walk with checks` or
 `new trek` before an agent follows one; `footprint_walk` records the outcome. Shell:
-`delphi mem footprint record|list|verify|walk|forget`. `memory_forget` and
+`vesra mem footprint record|list|verify|walk|forget`. `memory_forget` and
 `footprint_forget` need `approved_by_user`.
 
 ```bash
-delphi activate delphi              # the project brief, as text
-delphi activate delphi --detail full --budget 1500
+vesra activate vesra              # the project brief, as text
+vesra activate vesra --detail full --budget 1500
 ```
 
 #### The memory console
@@ -528,15 +530,15 @@ changing the profile or redaction level means typing the phrase the dialog shows
 
 ## Extensions
 
-Delphi's features are extensions. Eight ship inside the app and more can be
+Vesra's features are extensions. Eight ship inside the app and more can be
 installed from a library or a local file. Each describes itself with a
-`delphi-extension.json` manifest and is switched on and off the same way, from the
+`vesra-extension.json` manifest and is switched on and off the same way, from the
 **Extensions** page or the command line.
 
 | Built-in | Default | Owns |
 | --- | --- | --- |
 | Tasks | on, core | projects, tasks, notes, Sheets, scratchpads, the Oracle, flags |
-| Memory | off | the `memory_*`, `cache_*` and `curation_*` tools; `delphi mem`, `audit`, `bundle` |
+| Memory | off | the `memory_*`, `cache_*` and `curation_*` tools; `vesra mem`, `audit`, `bundle` |
 | Worktree Manager | off | the `workbench_*` tools and the Workbench commands |
 | Agent Connection (Copilot) | off | handoffs, `second_opinion`, `list_agents` |
 | GitHub Connection | off | the GitHub host setting |
@@ -549,11 +551,11 @@ was working stays on. Turning a built-in off removes its tools from the MCP serv
 and its views from the app.
 
 ```bash
-delphi ext list                       # what is installed and what is on
-delphi ext search [text]              # browse the library
-delphi ext install <id|./file.tgz>    # shows permissions and the SHA-256, then asks
-delphi ext enable <id>   |  delphi ext disable <id>
-delphi ext update [id]   |  delphi ext rollback <id>  |  delphi ext remove <id>
+vesra ext list                       # what is installed and what is on
+vesra ext search [text]              # browse the library
+vesra ext install <id|./file.tgz>    # shows permissions and the SHA-256, then asks
+vesra ext enable <id>   |  vesra ext disable <id>
+vesra ext update [id]   |  vesra ext rollback <id>  |  vesra ext remove <id>
 ```
 
 The installer checks the package's SHA-256, unpacks it without running `npm`, shows
@@ -567,7 +569,7 @@ documented in [docs/extensions.md](docs/extensions.md).
 
 ## Connecting an AI agent
 
-Delphi ships an MCP server. Any agent that speaks MCP can use it, and several agents can share
+Vesra ships an MCP server. Any agent that speaks MCP can use it, and several agents can share
 one store, because none of them talk to each other; they all talk to this.
 
 One command connects both, and skips whichever you do not have installed:
@@ -592,11 +594,11 @@ the single most common reason people think the connection failed.
 **Claude Code** is registered through the CLI, which writes to `~/.claude.json`:
 
 ```bash
-claude mcp add delphi --scope user -e DELPHI_ACTOR=claude -- \
-  /absolute/path/to/node /absolute/path/to/delphi/agent/mcp_server.js
+claude mcp add vesra --scope user -e VESRA_ACTOR=claude -- \
+  /absolute/path/to/node /absolute/path/to/vesra/agent/mcp_server.js
 ```
 
-Confirm with `claude mcp list`; it should report `delphi ... ✔ Connected`.
+Confirm with `claude mcp list`; it should report `vesra ... ✔ Connected`.
 
 **GitHub Copilot in VS Code** is registered at user level, in
 `~/Library/Application Support/Code/User/mcp.json`, so Copilot can reach the
@@ -605,11 +607,11 @@ tracker from any project rather than only from this folder:
 ```json
 {
   "servers": {
-    "delphi": {
+    "vesra": {
       "type": "stdio",
       "command": "/absolute/path/to/node",
-      "args": ["/absolute/path/to/delphi/agent/mcp_server.js"],
-      "env": { "DELPHI_ACTOR": "copilot" }
+      "args": ["/absolute/path/to/vesra/agent/mcp_server.js"],
+      "env": { "VESRA_ACTOR": "copilot" }
     }
   }
 }
@@ -628,7 +630,7 @@ servers with your shell's `PATH`. `make mcp` resolves the real binary for you.
 
 </details>
 
-Give each agent a different `DELPHI_ACTOR`. That name appears against every change it makes, which is
+Give each agent a different `VESRA_ACTOR`. That name appears against every change it makes, which is
 what makes the History tab readable when more than one agent is working.
 
 ### Making the agent do it unprompted
@@ -641,7 +643,7 @@ tasks and findings as it goes rather than waiting to be asked.
 
 ### Available tools
 
-`tools/list` offers 67 tools with every built-in extension on (`delphi doctor` prints
+`tools/list` offers 67 tools with every built-in extension on (`vesra doctor` prints
 the same number). A disabled built-in's tools drop out of the list, and an installed
 extension's tools are added to it.
 
@@ -681,7 +683,7 @@ extension's tools are added to it.
 | `workbench_finish` | Put a Workbench away once its work is committed and pushed |
 | `workbench_list` | The live Workbenches, with their status |
 | `memory_context` | A short brief of what the memory bank knows, for a task |
-| `project_activate` | Call first on a task: one brief of a project's open tasks, decisions, memories, verified footprints, locks and a suggested next step. Also `delphi activate <project>` |
+| `project_activate` | Call first on a task: one brief of a project's open tasks, decisions, memories, verified footprints, locks and a suggested next step. Also `vesra activate <project>` |
 | `footprint_record` / `footprint_list` / `footprint_verify` / `footprint_walk` / `footprint_forget` | Record a route through finished work, list them, check one is still safe, record walking it, and delete one (needs `approved_by_user`) |
 | `memory_remember` / `memory_recall` | Store a memory, and search them by keyword, vector, graph or hybrid |
 | `memory_improve` / `memory_forget` | Correct a memory by superseding it, and remove one for good (needs `approved_by_user`) |
@@ -743,7 +745,7 @@ prompts are disabled, because that is the case it exists for.
     "PreToolUse": [
       {
         "matcher": "Bash|Write|Edit|NotebookEdit",
-        "hooks": [{ "type": "command", "command": "python3 /absolute/path/to/delphi/agent/guard.py" }]
+        "hooks": [{ "type": "command", "command": "python3 /absolute/path/to/vesra/agent/guard.py" }]
       }
     ]
   }
@@ -754,8 +756,8 @@ It stops recursive deletes of root and home paths, deletes of unexpanded variabl
 `.git`, `git clean` without a dry run, force pushes without `--force-with-lease`, repository deletion,
 `DROP TABLE`, `DELETE FROM` with no `WHERE`, namespace deletion, untargeted `terraform destroy`,
 piping a download into a shell, and disk-level commands. It also refuses edits to its own hook
-configuration, `delphi discard` (throwing a Workbench away is a person's call), and setting
-`DELPHI_CLIENT`, which is how an agent would pretend to be the `delphi` command to reach the tools
+configuration, `vesra discard` (throwing a Workbench away is a person's call), and setting
+`VESRA_CLIENT`, which is how an agent would pretend to be the `vesra` command to reach the tools
 only it is given.
 
 It is a Claude Code hook, so it sees the commands Claude Code runs and nothing else. Copilot and
@@ -782,33 +784,33 @@ terminal.
 
 ## Your data
 
-One SQLite file, `delphi.db`. Nothing is sent anywhere.
+One SQLite file, `vesra.db`. Nothing is sent anywhere.
 
-It lives in the per-user data folder, whether Delphi was installed or is run from
-a checkout, and the app, every agent and the `delphi` command all find it by the
+It lives in the per-user data folder, whether Vesra was installed or is run from
+a checkout, and the app, every agent and the `vesra` command all find it by the
 same rule (`agent/locate.js`):
 
 | | Database and settings | Markdown vault |
 | --- | --- | --- |
-| **macOS** | `~/Library/Application Support/Delphi` | `~/Documents/Delphi` |
-| **Windows** | `%APPDATA%\Delphi` | `Documents\Delphi` |
-| **Linux** | `$XDG_CONFIG_HOME/Delphi` | `~/Documents/Delphi` |
+| **macOS** | `~/Library/Application Support/Vesra` | `~/Documents/Vesra` |
+| **Windows** | `%APPDATA%\Vesra` | `Documents\Vesra` |
+| **Linux** | `$XDG_CONFIG_HOME/Vesra` | `~/Documents/Vesra` |
 
 **Help**, then **Show Data Folder** opens it. Settings shows the path and the
-database's id, the same id an agent's `whoami` and `delphi doctor` print, so
+database's id, the same id an agent's `whoami` and `vesra doctor` print, so
 you can check everything is looking at one file. A checkout used to keep its own
-database beside the source; one that still has a `delphi.db` there is told, once,
+database beside the source; one that still has a `vesra.db` there is told, once,
 that it is ignored, and it is never opened. The first time an installed copy
 starts with no database it looks for a pre-installer one in the usual places and
 brings it across, and never over one that exists.
 
-Set `DELPHI_DATA_DIR` (a folder) or `DELPHI_DB` (a file) to use somewhere else.
-`make dev` runs the checkout's app on `~/.delphi-dev` that way. Only one app runs
+Set `VESRA_DATA_DIR` (a folder) or `VESRA_DB` (a file) to use somewhere else.
+`make dev` runs the checkout's app on `~/.vesra-dev` that way. Only one app runs
 per database: a second launch brings the first forward and quits.
 
 Back up from **File**, then **Back Up Database**. That runs `VACUUM INTO` rather
 than copying the file, which matters: the database uses write-ahead logging, so
-recent rows can still be sitting in `delphi.db-wal` and a plain copy produces a
+recent rows can still be sitting in `vesra.db-wal` and a plain copy produces a
 backup quietly missing the last session.
 
 ```bash
@@ -816,22 +818,22 @@ make backup     # from a checkout; uses sqlite3 .backup, safe while the app runs
 ```
 
 The database is deliberately not tracked in git. It holds your work, not code,
-and a populated `delphi.db` in a shared repository publishes every note in it.
+and a populated `vesra.db` in a shared repository publishes every note in it.
 Clone the repository to share the app; the schema is created on first run, so a
 colleague starts with an empty tracker.
 
 > [!WARNING]
 > Naming the database in `.gitignore` does nothing if git is already tracking it.
-> That happened here. The file was renamed from `brain.db` to `delphi.db`, the
+> That happened here. The file was renamed from `brain.db` to `vesra.db`, the
 > ignore rule was updated but the tracked file was never removed, and the database
 > rode along in eleven commits before anyone noticed. If you cloned or forked an
 > older copy, check with `git ls-files | grep '\.db'` and untrack it with
-> `git rm --cached delphi.db delphi.db-wal delphi.db-shm`.
+> `git rm --cached vesra.db vesra.db-wal vesra.db-shm`.
 
 Keep anything private in the database rather than in a file beside it. The database
 is untracked; a markdown file next to it is not.
 
-The database uses write-ahead logging, so either quit the application first or copy `delphi.db-wal`
+The database uses write-ahead logging, so either quit the application first or copy `vesra.db-wal`
 alongside it.
 
 Command output from Sheet runs is kept as log files in a `sheets/` folder
@@ -865,10 +867,10 @@ reverse any change rather than only the most recent one.
 | `agent/queue_runner.js` | Works the queue unattended, one agent run per task |
 | `agent/guard.py` | Destructive command guard |
 | `pads.js` | The scratchpad grammar, shared by the app and the server |
-| `sheet/` | Sheets: the text format, the store, running commands, questions, and `delphi chat` |
-| `sheet/tui/` | The Sheet in a terminal, for `delphi open` |
+| `sheet/` | Sheets: the text format, the store, running commands, questions, and `vesra chat` |
+| `sheet/tui/` | The Sheet in a terminal, for `vesra open` |
 | `workbench/` | Workbenches: names, git, setup, the store, and keeping a copy before anything goes |
-| `bin/delphi` | The command line |
+| `bin/vesra` | The command line |
 | `install/mcp.sh`, `install/mcp.ps1` | Connects the server to Claude Code and Copilot |
 | `install/desktop.sh` | Builds the Desktop launcher for a checkout |
 | `electron-builder.config.js` | How the installers are packaged, and what is copied outside the archive |
@@ -893,7 +895,7 @@ running a query, so the rules about what a valid entry is cannot drift between t
 Working today: projects, tasks, memory notes with markdown rendering, links, search,
 project dashboards with linked repositories, local vector search over project material,
 history with undo, light, dark and system themes (and Windows High Contrast), the MCP server and the safety guard, Sheets in the
-app and the terminal, the `delphi` command, Workbenches, and the local memory bank. Signed
+app and the terminal, the `vesra` command, Workbenches, and the local memory bank. Signed
 installers for macOS and Windows are the next thing, rather than a certificate being
 in place already.
 
@@ -907,7 +909,7 @@ on both sides: one command it must block, and one nearby command it must not.
 CI runs `npm test`, which is every test in `tools/` and `agent/` including one that starts the MCP
 server from a copy of the packaged layout, then the guard suite on its own, a syntax check of every
 script, and a check that fails if a database file is ever tracked.
-That last check exists because a populated `delphi.db` reached a public repository once, through a
+That last check exists because a populated `vesra.db` reached a public repository once, through a
 `.gitignore` that still named the file by its old name.
 
 ## Licence

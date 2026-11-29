@@ -1,27 +1,32 @@
 #!/usr/bin/env node
 // test-runtime: node
-// End to end with the PR Review scaffold (../delphi-pr-review-seed): build its
+// End to end with the PR Review scaffold (../vesra-pr-review-seed, or its old
+// name ../delphi-pr-review-seed, which still ships delphi-extension.json): build its
 // package, install it from a local file through the real installer and the
-// delphi command line into a throwaway data dir, activate it, call its MCP
+// vesra command line into a throwaway data dir, activate it, call its MCP
 // tool and CLI subcommand, disable it and remove it. No network.
 
+const { env: getEnv } = require("../env");
 const fs = require("node:fs");
 const path = require("node:path");
 const { spawnSync } = require("node:child_process");
 const t = require("./ext_helpers");
 const { openServer } = require("../sheet/client");
 
-const SEED = path.resolve(process.env.DELPHI_PR_REVIEW_SEED || path.join(__dirname, "..", "..", "delphi-pr-review-seed"));
+const seedDirs = ["vesra-pr-review-seed", "delphi-pr-review-seed"]; // legacy: delphi, remove in 2.2
+const SEED = path.resolve(getEnv("PR_REVIEW_SEED")
+  || seedDirs.map((n) => path.join(__dirname, "..", "..", n)).find((d) => fs.existsSync(path.join(d, "scripts", "pack.js")))
+  || path.join(__dirname, "..", "..", seedDirs[0]));
 if (!fs.existsSync(path.join(SEED, "scripts", "pack.js"))) {
-  console.log(`skipped: the fixture is not at ${SEED} (set DELPHI_PR_REVIEW_SEED)`);
+  console.log(`skipped: the fixture is not at ${SEED} (set VESRA_PR_REVIEW_SEED)`);
   process.exit(0);
 }
 
 const box = t.sandbox();
-const delphi = (...args) => {
-  const r = spawnSync(process.execPath, [path.join(__dirname, "..", "bin", "delphi"), ...args], {
+const vesra = (...args) => {
+  const r = spawnSync(process.execPath, [path.join(__dirname, "..", "bin", "vesra"), ...args], {
     encoding: "utf8", timeout: 60000,
-    env: { ...box.env, DELPHI_DB: path.join(box.env.DELPHI_DATA_DIR, "delphi.db"), DELPHI_EXT_DEFAULTS: "", NODE_NO_WARNINGS: "1" },
+    env: { ...box.env, VESRA_DB: path.join(getEnv("DATA_DIR", box.env), "vesra.db"), VESRA_EXT_DEFAULTS: "", NODE_NO_WARNINGS: "1" },
   });
   return { code: r.status, out: r.stdout || "", err: r.stderr || "" };
 };
@@ -53,7 +58,7 @@ const delphi = (...args) => {
   t.section("MCP tool through the server");
   const server = openServer({
     command: process.execPath, clientName: "ext-e2e", timeoutMs: 30000,
-    env: { DELPHI_DATA_DIR: box.env.DELPHI_DATA_DIR, DELPHI_DB: path.join(box.env.DELPHI_DATA_DIR, "delphi.db"), DELPHI_EXTENSIONS_DIR: box.env.DELPHI_EXTENSIONS_DIR, DELPHI_EXT_DEFAULTS: "" },
+    env: { VESRA_DATA_DIR: getEnv("DATA_DIR", box.env), VESRA_DB: path.join(getEnv("DATA_DIR", box.env), "vesra.db"), VESRA_EXTENSIONS_DIR: getEnv("EXTENSIONS_DIR", box.env), VESRA_EXT_DEFAULTS: "" },
   });
   await server.start();
   const listed = (await server.request("tools/list", {})).tools.find((x) => x.name === "pr_review_status");
@@ -62,37 +67,38 @@ const delphi = (...args) => {
   t.check("calling it returns its status", status.extension === "pr-review" && status.version === "0.2.0" && status.reviews === 0 && status.autoPost === false, JSON.stringify(status));
 
   t.section("CLI subcommand");
-  const bad = delphi("review", "not-a-url");
-  t.check("delphi review validates its argument", bad.code === 1 && /Usage: delphi review/.test(bad.err), bad.err);
-  const good = delphi("review", "https://github.com/octo/repo/pull/12");
-  t.check("delphi review runs in the extension", good.code === 0 && /queued/.test(good.out), good.out + good.err);
+  const bad = vesra("review", "not-a-url");
+  // legacy: delphi, remove in 2.2 (the seed package still prints its old name)
+  t.check("vesra review validates its argument", bad.code === 1 && /Usage: (vesra|delphi) review/.test(bad.err), bad.err);
+  const good = vesra("review", "https://github.com/octo/repo/pull/12");
+  t.check("vesra review runs in the extension", good.code === 0 && /queued/.test(good.out), good.out + good.err);
   t.check("and its state was kept in the extension's storage", (await server.call("pr_review_status", {})).reviews === 1);
 
   t.section("disable");
-  const off = delphi("ext", "disable", "pr-review");
-  t.check("delphi ext disable switches it off", off.code === 0, off.err);
+  const off = vesra("ext", "disable", "pr-review");
+  t.check("vesra ext disable switches it off", off.code === 0, off.err);
   t.check("its tool leaves the server", !(await server.request("tools/list", {})).tools.some((x) => x.name === "pr_review_status"));
   await host.reconcile();
   t.check("its view and command leave the registry", !host.contributions().views.some((v) => v.id === "pr-review.main"));
-  const gone = delphi("review", "https://github.com/octo/repo/pull/12");
+  const gone = vesra("review", "https://github.com/octo/repo/pull/12");
   t.check("its CLI subcommand is gone", gone.code === 1 && /no command 'review'/.test(gone.err));
   server.close();
 
   t.section("remove");
-  const removed = delphi("ext", "remove", "pr-review");
-  t.check("delphi ext remove uninstalls it", removed.code === 0 && !fs.existsSync(path.join(box.dirs.extensionsDir, "pr-review")), removed.err);
+  const removed = vesra("ext", "remove", "pr-review");
+  t.check("vesra ext remove uninstalls it", removed.code === 0 && !fs.existsSync(path.join(box.dirs.extensionsDir, "pr-review")), removed.err);
   t.check("its data went with it", !fs.existsSync(path.join(box.dirs.storageRoot, "pr-review")));
-  t.check("it is no longer listed", !delphi("ext", "list").out.includes("pr-review"));
+  t.check("it is no longer listed", !vesra("ext", "list").out.includes("pr-review"));
 
   t.section("install by command line");
-  const viaCli = delphi("ext", "install", tgz, "--yes", "--with-requires");
-  t.check("delphi ext install ./file.tgz --yes works", viaCli.code === 0 && /Installed pr-review 0\.2\.0/.test(viaCli.out), viaCli.err);
-  const mismatch = delphi("ext", "install", tgz, "--yes", "--sha256", "0".repeat(64));
+  const viaCli = vesra("ext", "install", tgz, "--yes", "--with-requires");
+  t.check("vesra ext install ./file.tgz --yes works", viaCli.code === 0 && /Installed pr-review 0\.2\.0/.test(viaCli.out), viaCli.err);
+  const mismatch = vesra("ext", "install", tgz, "--yes", "--sha256", "0".repeat(64));
   t.check("a wrong --sha256 is refused", mismatch.code === 1 && /checksum/.test(mismatch.err));
-  const noYes = delphi("ext", "install", tgz);
+  const noYes = vesra("ext", "install", tgz);
   t.check("without --yes and no terminal nothing is installed", noYes.code === 1 && /not confirmed/.test(noYes.err), noYes.err);
-  t.check("delphi ext list shows it on", /pr-review\s+PR Review Assistant\s+0\.2\.0\s+installed\s+on/.test(delphi("ext", "list").out));
-  delphi("ext", "remove", "pr-review");
+  t.check("vesra ext list shows it on", /pr-review\s+PR Review Assistant\s+0\.2\.0\s+installed\s+on/.test(vesra("ext", "list").out));
+  vesra("ext", "remove", "pr-review");
 
   await host.shutdown();
   box.cleanup();

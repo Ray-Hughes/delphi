@@ -11,18 +11,19 @@
 // port, one that answers, one that is closed and one that never answers, so
 // nothing here needs a model installed.
 
+const { env: getEnv } = require("../env");
 const fs = require("fs");
 const http = require("http");
 const os = require("os");
 const path = require("path");
 
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), "delphi-memory-"));
-process.env.DELPHI_DATA_DIR = dir;
-delete process.env.DELPHI_DB_ID;
-process.env.DELPHI_DB = path.join(dir, "delphi.db");
-for (const real of [path.join(os.homedir(), "va", "delphi", "delphi.db"),
-                    path.join(os.homedir(), "Library", "Application Support", "Delphi", "delphi.db")]) {
-  if (path.resolve(process.env.DELPHI_DB) === real) { console.error("refusing to run against a real database"); process.exit(1); }
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), "vesra-memory-"));
+process.env.VESRA_DATA_DIR = dir;
+delete process.env.VESRA_DB_ID;
+process.env.VESRA_DB = path.join(dir, "vesra.db");
+for (const real of [path.join(os.homedir(), "va", "vesra", "vesra.db"),
+                    path.join(os.homedir(), "Library", "Application Support", "Vesra", "vesra.db")]) {
+  if (path.resolve(getEnv("DB")) === real) { console.error("refusing to run against a real database"); process.exit(1); }
 }
 
 const db = require("../db");
@@ -51,8 +52,8 @@ const vocab = oracle.learnVocabulary({
     { key: "offerworks", name: "Offerworks" },
     { key: "ssnr-mpi", name: "SSNR / MPI Person Update" },
     { key: "general", name: "General" },
-    { key: "delphi-tasks", name: "Delphi: the task system" },
-    { key: "delphi-queue", name: "Delphi: the agent queue" },
+    { key: "vesra-tasks", name: "Vesra: the task system" },
+    { key: "vesra-queue", name: "Vesra: the agent queue" },
   ],
   repos: ["offerworks", "billing-service"],
   people: ["claude-code:42", "ray", "app", "codex"],
@@ -60,7 +61,7 @@ const vocab = oracle.learnVocabulary({
     "We chose Stripe for billing in Offerworks. The board shows it.",
     "Deploy Offerworks with Kamal; Stripe webhooks land in billing-service.",
     "Stripe Checkout is wired. Call add_correlation before retrying, see `parse_response`.",
-    "add_correlation failed again in Delphi, so parse_response logs the body.",
+    "add_correlation failed again in Vesra, so parse_response logs the body.",
     "In general the Board view is fine. CASEFLOW SUCCESS and VBMS FAIL lines are logs.",
     "Ask @ray about Stripe. Claude Code filed this; codex reviewed it. SHA-256 is not a ticket, APPEALS-1234 is.",
     "the board, the board, and a board again",
@@ -71,7 +72,7 @@ const found = (text) => oracle.extract(text, vocab).map((e) => `${e.kind}:${e.na
 
 check("a project with a one-word name is found by name", found("Notes from Offerworks today"), ["project:Offerworks"]);
 check("its folder is the project, not a second thing", found("cd ~/projects/offerworks"), ["project:Offerworks"]);
-check("two projects with one head are one entity", found("Delphi needs a Today view"), ["project:Delphi"]);
+check("two projects with one head are one entity", found("Vesra needs a Today view"), ["project:Vesra"]);
 check("an acronym in a project's name finds the project", found("the SSNR fix"), ["project:SSNR / MPI Person Update"]);
 check("a slug key finds the project", found("filed under ssnr-mpi"), ["project:SSNR / MPI Person Update"]);
 check("a project named with an ordinary word is not matched in prose", found("in general it works"), []);
@@ -283,7 +284,7 @@ db.handle().exec("PRAGMA wal_checkpoint(TRUNCATE)");
 async function route(name, env) {
   const closed = await new Promise((resolve) => { const s = http.createServer().listen(0, "127.0.0.1", () => { const p = s.address().port; s.close(() => resolve(p)); }); });
   const client = openServer({ actor: "claude-code:9", clientName: "test", warn: () => {},
-    env: { DELPHI_AUTHOR_TYPE: "agent", DELPHI_OLLAMA: `http://127.0.0.1:${closed}`, ...env } });
+    env: { VESRA_AUTHOR_TYPE: "agent", VESRA_OLLAMA: `http://127.0.0.1:${closed}`, ...env } });
   await client.start();
   try {
     section(`${name}: the default stays inside the budget`);
@@ -362,7 +363,7 @@ async function route(name, env) {
   section(`${name}: ranking with a model`);
   const fake = await fakeOllama("answer");
   const withModel = openServer({ actor: "claude-code:9", clientName: "test", warn: () => {},
-    env: { DELPHI_AUTHOR_TYPE: "agent", DELPHI_OLLAMA: `http://127.0.0.1:${fake.address().port}`, ...env } });
+    env: { VESRA_AUTHOR_TYPE: "agent", VESRA_OLLAMA: `http://127.0.0.1:${fake.address().port}`, ...env } });
   await withModel.start();
   try {
     const sem = await withModel.call("oracle_ask", { question: "what are the subscription options" });
@@ -377,7 +378,7 @@ async function route(name, env) {
 
   const hung = await fakeOllama("hang");
   const slow = openServer({ actor: "claude-code:9", clientName: "test", warn: () => {},
-    env: { DELPHI_AUTHOR_TYPE: "agent", DELPHI_OLLAMA: `http://127.0.0.1:${hung.address().port}`, DELPHI_EMBED_TIMEOUT_MS: "300", ...env } });
+    env: { VESRA_AUTHOR_TYPE: "agent", VESRA_OLLAMA: `http://127.0.0.1:${hung.address().port}`, VESRA_EMBED_TIMEOUT_MS: "300", ...env } });
   await slow.start();
   try {
     const t0 = Date.now();
@@ -396,7 +397,7 @@ async function route(name, env) {
 (async () => {
   await rebuildChecks();
   await route("node:sqlite", {});
-  await route("sqlite3 binary", { DELPHI_SQLITE_ROUTE: "binary" });
+  await route("sqlite3 binary", { VESRA_SQLITE_ROUTE: "binary" });
   console.log(`\n${checks - failures}/${checks} checks passed`);
   fs.rmSync(dir, { recursive: true, force: true });
   process.exit(failures ? 1 : 0);

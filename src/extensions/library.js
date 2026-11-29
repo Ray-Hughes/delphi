@@ -3,7 +3,7 @@
  * shape, filter and search it, pick a release, download the asset.
  *
  * The registry URL is a setting. It may be https (the default is the GitHub
- * Pages site of ray-hughes/delphi-extensions), a file:// URL, or a plain path,
+ * Pages site of ray-hughes/vesra-extensions), a file:// URL, or a plain path,
  * so a team can host a fork anywhere, and so a package can be brought over by
  * hand. http is accepted for loopback only. Nothing here sends any identifier
  * of the user or the machine: a download is a plain GET.
@@ -40,7 +40,8 @@ function validateRegistry(raw) {
         if (!semver.valid(version)) problems.push(`${at}.releases has "${version}", which is not a version`);
         if (!r || typeof r.asset !== "string" || !r.asset) problems.push(`${at}.releases.${version}.asset is missing`);
         if (!r || typeof r.sha256 !== "string" || !SHA256.test(r.sha256)) problems.push(`${at}.releases.${version}.sha256 must be 64 hex characters`);
-        if (r && r.delphi !== undefined && !semver.validRange(r.delphi)) problems.push(`${at}.releases.${version}.delphi is not a version range`);
+        if (r && r.vesra !== undefined && !semver.validRange(r.vesra)) problems.push(`${at}.releases.${version}.vesra is not a version range`);
+        if (r && r.vesra === undefined && r.delphi !== undefined && !semver.validRange(r.delphi)) problems.push(`${at}.releases.${version}.delphi is not a version range`); // legacy: delphi, remove in 2.2
       }
       if (e.latest !== undefined && !e.releases[e.latest]) problems.push(`${at}.latest ${e.latest} has no release`);
     }
@@ -54,7 +55,7 @@ function validateRegistry(raw) {
       repo: e.repo || null,
       author: e.author || null,
       latest: e.latest || Object.keys(e.releases).sort(semver.compare).pop(),
-      releases: e.releases,
+      releases: Object.fromEntries(Object.entries(e.releases).map(([v, r]) => [v, r.vesra === undefined && r.delphi !== undefined ? { ...r, vesra: r.delphi, legacyEngine: true } : r])), // legacy: delphi, remove in 2.2
       vaApproved: e.vaApproved === true,
     })),
   };
@@ -76,7 +77,7 @@ async function readBytes(location, { fetchImpl, maxBytes = MAX_ASSET, timeoutMs 
   if (u.protocol !== "https:" && !(u.protocol === "http:" && LOOPBACK.has(u.hostname))) throw new LibraryError(`Only https is used for the library (${u.protocol}//${u.hostname}).`, "BAD_URL");
   const impl = fetchImpl || globalThis.fetch;
   let response;
-  try { response = await impl(u.href, { redirect: "follow", signal: AbortSignal.timeout(timeoutMs), headers: { "user-agent": "delphi-extension-installer" } }); }
+  try { response = await impl(u.href, { redirect: "follow", signal: AbortSignal.timeout(timeoutMs), headers: { "user-agent": "vesra-extension-installer" } }); }
   catch (error) { throw new LibraryError(`Could not reach ${u.host}: ${error.message}`, "UNREACHABLE"); }
   if (!response.ok) throw new LibraryError(`${u.host} answered ${response.status} for ${u.pathname}.`, "UNREACHABLE");
   const bytes = Buffer.from(await response.arrayBuffer());
@@ -110,15 +111,15 @@ function search(entries, text) {
 
 /**
  * Picks the release to install. Without a version, the latest; refused with the
- * reason when it does not work with this Delphi, naming the newest that does.
+ * reason when it does not work with this Vesra, naming the newest that does.
  */
 function pickRelease(entry, { version, appVersion } = {}) {
   const wanted = version || entry.latest;
   const release = entry.releases[wanted];
   if (!release) throw new LibraryError(`${entry.id} has no release ${wanted}. Available: ${Object.keys(entry.releases).sort(semver.compare).join(", ")}.`, "NO_RELEASE");
-  if (appVersion && release.delphi && !semver.satisfies(appVersion, release.delphi)) {
-    const better = Object.keys(entry.releases).sort(semver.compare).reverse().find((v) => !entry.releases[v].delphi || semver.satisfies(appVersion, entry.releases[v].delphi));
-    throw new LibraryError(`${entry.name} ${wanted} works with Delphi ${release.delphi}, and this is Delphi ${appVersion}.${better ? ` Version ${better} works with this Delphi: install it with --version ${better}.` : ""}`, "INCOMPATIBLE");
+  if (appVersion && release.vesra && !semver.engineOk(appVersion, release.vesra, release.legacyEngine)) {
+    const better = Object.keys(entry.releases).sort(semver.compare).reverse().find((v) => !entry.releases[v].vesra || semver.engineOk(appVersion, entry.releases[v].vesra, entry.releases[v].legacyEngine));
+    throw new LibraryError(`${entry.name} ${wanted} works with Vesra ${release.vesra}, and this is Vesra ${appVersion}.${better ? ` Version ${better} works with this Vesra: install it with --version ${better}.` : ""}`, "INCOMPATIBLE");
   }
   return { version: wanted, release };
 }

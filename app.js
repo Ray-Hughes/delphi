@@ -1,4 +1,4 @@
-// Renderer. Talks to the main process through window.delphi only.
+// Renderer. Talks to the main process through window.vesra only.
 
 // Last segment of a folder path, whichever separator the platform uses.
 const baseName = (p) => String(p || "").trim().replace(/[\\/]+$/, "").split(/[\\/]/).pop();
@@ -36,7 +36,7 @@ const state = {
   // Which half of the pane is showing. Not a view of its own: the chat and the
   // terminal are two faces of the same place, which is why Cmd+J flips between
   // them rather than navigating anywhere.
-  // Which face of the pane is showing. "chat" is Delphi's own, "terminal" is the
+  // Which face of the pane is showing. "chat" is Vesra's own, "terminal" is the
   // command runner, and "h:<key>" is somebody else's agent running as a tab.
   pane: "chat",          // chat | terminal | h:claude-code | h:codex | ...
   // The registry, with whether each one is actually installed. Asked at boot for
@@ -114,7 +114,7 @@ const state = {
   pinned: [],
   // settings.hiddenFromActive as [{ id, at }]. See sidebarGroups.
   hidden: [],
-  restOpen: (() => { try { return localStorage.getItem("delphi.sidebar.moreOpen") === "1"; } catch { return false; } })(),
+  restOpen: (() => { try { return localStorage.getItem("vesra.sidebar.moreOpen") === "1"; } catch { return false; } })(),
   // The project whose whole session list is unfolded, if any. A project id
   // rather than a flag, so moving to another project folds its list again.
   sessionsAllFor: null,
@@ -188,12 +188,12 @@ const safeColour = (value, fallback = "var(--ink-faint)") => {
 // Every stamp and day in this file goes through timefmt.js: stamps from the
 // store are UTC, a due date is a day on the local calendar, and parsing either
 // by hand is how "today" came to start at eight in the evening.
-const TIME = window.delphiTime;
+const TIME = window.vesraTime;
 const today = () => TIME.localDay();
 const isOverdue = (t) => t.status !== "done" && TIME.dueState(t.due) === "overdue";
 
 /**
- * The status this version knows how to draw. A newer Delphi adds statuses
+ * The status this version knows how to draw. A newer Vesra adds statuses
  * (In review), and a person who downgrades keeps that database; a task this
  * version cannot name is shown as in progress, because that is what it most
  * nearly is, and it then still appears in a column instead of in none. Only
@@ -326,7 +326,7 @@ function askText({ title, label, value = "", placeholder = "", confirmLabel = "C
       const browse = el("button", { className: "btn", textContent: "Choose folder…", type: "button" });
       browse.onclick = async () => {
         try {
-          const picked = await window.delphi.dialog.pickFolder(title);
+          const picked = await window.vesra.dialog.pickFolder(title);
           if (!picked) return;          // cancelled in the native dialog
           input.value = picked;
           error.style.display = "none";
@@ -396,7 +396,7 @@ async function chooseTheme(value, { announce = false } = {}) {
     const now = t.value === "system" ? (window.matchMedia("(prefers-color-scheme: dark)").matches ? ", dark right now" : ", Paper right now") : "";
     notify(`Theme: ${t.label}${now}`);
   }
-  try { await window.delphi.settings.set({ theme: state.theme }); } catch {}
+  try { await window.vesra.settings.set({ theme: state.theme }); } catch {}
 }
 
 /** System, then Paper, then Dark, then round again. */
@@ -483,7 +483,7 @@ function inlineMarkdown(text) {
       // rather than navigating this window.
       link.onclick = (e) => {
         e.preventDefault();
-        if (/^https?:\/\//i.test(href)) window.delphi.openExternal(href);
+        if (/^https?:\/\//i.test(href)) window.vesra.openExternal(href);
       };
       out.push(link);
     }
@@ -609,11 +609,11 @@ const ago = (stamp) => TIME.ago(stamp);
 // ---------------------------------------------------------------------------
 
 async function refresh() {
-  state.projects = await window.delphi.projects.list();
-  state.workspaces = await window.delphi.workspaces.list();
+  state.projects = await window.vesra.projects.list();
+  state.workspaces = await window.vesra.workspaces.list();
   // One call per workspace rather than a new IPC, because there are a handful of
   // workspaces and the tree has to know which project sits under which.
-  const members = await Promise.all(state.workspaces.map((w) => window.delphi.workspaces.projects(w.id)));
+  const members = await Promise.all(state.workspaces.map((w) => window.vesra.workspaces.projects(w.id)));
   state.wsMembers = new Map(state.workspaces.map((w, i) => [w.id, members[i].map((p) => p.id)]));
   state.wsHome = new Map();
   state.workspaces.forEach((w, i) => {
@@ -628,7 +628,7 @@ async function refresh() {
   state.alerts = await loadAlerts();
 
   if (state.query) {
-    const { tasks, notes } = await window.delphi.search(state.query);
+    const { tasks, notes } = await window.vesra.search(state.query);
     state.tasks = tasks;
     state.notes = notes;
     state.links = [];
@@ -642,9 +642,9 @@ async function refresh() {
     // the Oracle tab is ready rather than loading when it is opened.
     try {
       state.oracleError = null;
-      state.provider = await window.delphi.oracle.provider();
-      state.oracleHits = await window.delphi.oracle.nearest(state.query, { limit: 10 });
-      const ctx = await window.delphi.oracle.context(state.query.split(/\s+/)[0]);
+      state.provider = await window.vesra.oracle.provider();
+      state.oracleHits = await window.vesra.oracle.nearest(state.query, { limit: 10 });
+      const ctx = await window.vesra.oracle.context(state.query.split(/\s+/)[0]);
       state.oracleEntities = ctx ? ctx.related : [];
     } catch (error) {
       // The Oracle is an enhancement, so plain search must survive losing it.
@@ -655,7 +655,7 @@ async function refresh() {
       state.oracleError = String(error.message || error);
     }
   } else {
-    state.allTasks = await window.delphi.tasks.list({
+    state.allTasks = await window.vesra.tasks.list({
       projectId: state.projectId,
       includeDone: true,
     });
@@ -663,20 +663,20 @@ async function refresh() {
       ? state.allTasks
       : state.allTasks.filter((t) => t.status !== "done");
     if (state.projectId) {
-      state.notes = await window.delphi.notes.list(state.projectId);
-      state.pads = await window.delphi.pads.list(state.projectId);
+      state.notes = await window.vesra.notes.list(state.projectId);
+      state.pads = await window.vesra.pads.list(state.projectId);
       // Landing on the most recently written pad rather than on nothing, which is
       // what makes opening the tab feel like picking the work back up.
       if (!state.pads.some((p) => p.id === state.padId)) {
         state.padId = state.pads.length ? state.pads[0].id : null;
         state.padDraft = null;
       }
-      state.padDetail = state.padId ? await window.delphi.pads.tasks(state.padId) : null;
-      state.links = await window.delphi.links.list(state.projectId);
-      state.repos = await window.delphi.repos.list(state.projectId);
-      state.sessions = await window.delphi.sessions.list(state.projectId);
-      state.archivedSessions = await window.delphi.sessions.archived(state.projectId);
-      state.organizers = await window.delphi.organizers.list(state.projectId);
+      state.padDetail = state.padId ? await window.vesra.pads.tasks(state.padId) : null;
+      state.links = await window.vesra.links.list(state.projectId);
+      state.repos = await window.vesra.repos.list(state.projectId);
+      state.sessions = await window.vesra.sessions.list(state.projectId);
+      state.archivedSessions = await window.vesra.sessions.archived(state.projectId);
+      state.organizers = await window.vesra.organizers.list(state.projectId);
     } else {
       state.notes = [];
       state.pads = [];
@@ -692,8 +692,8 @@ async function refresh() {
   }
   state.everyTask = !state.query && !state.projectId
     ? state.allTasks
-    : await window.delphi.tasks.list({ projectId: null, includeDone: true });
-  try { state.runs = await window.delphi.runs.list({ limit: 300 }); } catch { state.runs = []; }
+    : await window.vesra.tasks.list({ projectId: null, includeDone: true });
+  try { state.runs = await window.vesra.runs.list({ limit: 300 }); } catch { state.runs = []; }
   render();
   reloadFlags();
 }
@@ -799,10 +799,10 @@ function goForward() {
   return true;
 }
 
-// The words for an agent, as the person picked it. Null is Delphi's own chat,
+// The words for an agent, as the person picked it. Null is Vesra's own chat,
 // which drives no CLI and so has no harness row to borrow a label from.
 function sessionAgent(sn) {
-  if (!sn.harness) return "Delphi chat";
+  if (!sn.harness) return "Vesra chat";
   const h = state.harnesses.find((x) => x.key === sn.harness);
   return h ? h.label : sn.harness;
 }
@@ -838,7 +838,7 @@ function sessionLastActive(sn) {
 // open project and the rest of the sidebar and a long column pushes it away.
 const SESSIONS_SHOWN = 3;
 
-const SESSION_HELP = "A conversation with Delphi's chat or with Claude Code, Codex or Copilot, working in this project's folder. " +
+const SESSION_HELP = "A conversation with Vesra's chat or with Claude Code, Codex or Copilot, working in this project's folder. " +
   "Everything it changes is recorded under its name.";
 
 /**
@@ -964,7 +964,7 @@ function sessionKids() {
 
 /** Puts an archived session back in the list, and focus on it, where it now is. */
 async function restoreSession(session) {
-  try { await window.delphi.sessions.restore(session.id); } catch (error) { alert(error.message); return; }
+  try { await window.vesra.sessions.restore(session.id); } catch (error) { alert(error.message); return; }
   // The last one out folds the archive, so the next archive starts folded.
   if ((state.archivedSessions || []).length <= 1) state.archivedOpenFor = null;
   await refresh();
@@ -1000,7 +1000,7 @@ async function renameSession(session) {
     confirmLabel: "Rename",
   });
   if (!title) return;
-  await window.delphi.sessions.update(session.id, { title });
+  await window.vesra.sessions.update(session.id, { title });
   await refresh();
 }
 
@@ -1025,7 +1025,7 @@ function focusSessions() {
  * database with its messages, and History keeps its name.
  */
 async function archiveSession(session) {
-  try { await window.delphi.sessions.archive(session.id); } catch (error) { alert(error.message); return; }
+  try { await window.vesra.sessions.archive(session.id); } catch (error) { alert(error.message); return; }
   dropOpenSession(session);
   await refresh();
   focusSessions();
@@ -1034,7 +1034,7 @@ async function archiveSession(session) {
 /**
  * Deletes a session and its messages, after asking.
  *
- * Only ever offered for one that changed nothing in Delphi (see sessionMenu),
+ * Only ever offered for one that changed nothing in Vesra (see sessionMenu),
  * and main.js refuses the rest anyway, so the question here is only about the
  * conversation itself.
  */
@@ -1046,7 +1046,7 @@ async function deleteSession(session) {
     "This cannot be undone. Nothing on disk is touched."
   );
   if (!ok) return;
-  try { await window.delphi.sessions.remove(session.id); } catch (error) { alert(error.message); return; }
+  try { await window.vesra.sessions.remove(session.id); } catch (error) { alert(error.message); return; }
   dropOpenSession(session);
   await refresh();
   focusSessions();
@@ -1063,7 +1063,7 @@ async function paintGit(box, folder) {
   if (!folder) return;
   let g;
   try {
-    g = await window.delphi.git.status(folder);
+    g = await window.vesra.git.status(folder);
   } catch {
     return;
   }
@@ -1102,7 +1102,7 @@ async function paintGit(box, folder) {
       });
       if (!message) return;
       try {
-        const made = await window.delphi.git.commit(folder, message, { all: true });
+        const made = await window.vesra.git.commit(folder, message, { all: true });
         await paintGit(box, folder);
         state.termLines.push({ kind: "meta", text: `committed ${made.short} ${made.subject}` });
       } catch (error) {
@@ -1132,7 +1132,7 @@ async function paintGit(box, folder) {
  */
 async function sessionMenu(session, button, fromKeyboard = false, x = null, y = null) {
   let changed = 0;
-  try { changed = await window.delphi.sessions.changes(session.id); } catch { changed = 1; }
+  try { changed = await window.vesra.sessions.changes(session.id); } catch { changed = 1; }
   const items = [
     { label: "Rename", run: async () => renameSession(session) },
     { label: "Archive", run: async () => archiveSession(session) },
@@ -1589,7 +1589,7 @@ async function renderOverview(root) {
     });
     if (!path) return;
     const name = baseName(path);
-    await window.delphi.repos.create({
+    await window.vesra.repos.create({
       projectId: project.id, name, path: path.trim(),
       isPrimary: state.repos.length === 0 ? 1 : 0,
     });
@@ -1617,14 +1617,14 @@ async function renderOverview(root) {
         acts));
       if (!r.is_primary) {
         const mk = el("button", { className: "btn sm", textContent: "Make primary" });
-        mk.onclick = async () => { await window.delphi.repos.setPrimary(r.id); refresh(); };
+        mk.onclick = async () => { await window.vesra.repos.setPrimary(r.id); refresh(); };
         acts.append(mk);
       }
       const wbSet = el("button", { className: "btn sm", textContent: "Workbench settings" });
       wbSet.onclick = async () => { if (await repoWorkbenchSettings(r)) refresh(); };
       acts.append(wbSet);
       const rm = el("button", { className: "btn sm", textContent: "Remove" });
-      rm.onclick = async () => { await window.delphi.repos.remove(r.id); refresh(); };
+      rm.onclick = async () => { await window.vesra.repos.remove(r.id); refresh(); };
       acts.append(rm);
       flush.append(row);
     });
@@ -1636,7 +1636,7 @@ async function renderOverview(root) {
   // The tasks with a folder and branch of their own, and how each one stands.
   // Each row opens its task, which is where the verbs are.
   let benches = [];
-  try { benches = await window.delphi.workbench.list({ projectId: project.id }); } catch (error) { console.error("workbench list", error); }
+  try { benches = await window.vesra.workbench.list({ projectId: project.id }); } catch (error) { console.error("workbench list", error); }
   const benchCard = card("Workbenches");
   if (!benches.length) {
     benchCard.body.append(emptyState("No Workbenches yet", "Start one from a task."));
@@ -1682,7 +1682,7 @@ async function renderOverview(root) {
       const row = el("div", { className: "list-row" });
       row.append(el("span", { className: "kind", textContent: l.kind }));
       const a = el("a", { href: "#", className: "grow", textContent: l.label });
-      a.onclick = (e) => { e.preventDefault(); window.delphi.openExternal(l.url); };
+      a.onclick = (e) => { e.preventDefault(); window.vesra.openExternal(l.url); };
       row.append(a);
       flush.append(row);
     });
@@ -1695,7 +1695,7 @@ async function renderOverview(root) {
   // because it is not a place you go, it is a thing you notice: most of the time
   // there is nothing in it, and when there is, it is either running or waiting
   // for somebody to read the answer.
-  const handoffs = await window.delphi.handoffs.list({ projectId: project.id, limit: 8 })
+  const handoffs = await window.vesra.handoffs.list({ projectId: project.id, limit: 8 })
     .catch(() => []);
   if (handoffs.length) {
     const hCard = card("Between agents");
@@ -1722,7 +1722,7 @@ async function renderOverview(root) {
       }
       if (h.status === "queued" || h.status === "running") {
         const stop = el("button", { className: "btn sm", textContent: "Cancel" });
-        stop.onclick = async () => { await window.delphi.handoffs.cancel(h.id); refresh(); };
+        stop.onclick = async () => { await window.vesra.handoffs.cancel(h.id); refresh(); };
         row.append(stop);
       }
       hCard.body.append(row);
@@ -1815,7 +1815,7 @@ async function archiveProject(project) {
   );
   if (!ok) return false;
 
-  await window.delphi.projects.update(project.id, { status: "archived" });
+  await window.vesra.projects.update(project.id, { status: "archived" });
   if (leaving) {
     state.projectId = null;
     state.view = "settings";
@@ -1868,11 +1868,11 @@ function renderWorkspaceSettings(root) {
     const now = live();
     if (!value) { nameInput.value = now.name; return; }
     if (value === now.name) return;
-    await window.delphi.workspaces.update(now.id, { name: value });
+    await window.vesra.workspaces.update(now.id, { name: value });
     await refresh();
   };
   root.append(settingSection("Name",
-    "What this folder is called here. The folder on disk keeps its own name; this is only what Delphi shows.",
+    "What this folder is called here. The folder on disk keeps its own name; this is only what Vesra shows.",
     el("div", { className: "row" }, nameInput)));
 
   // --- icon ----------------------------------------------------------------
@@ -1890,7 +1890,7 @@ function renderWorkspaceSettings(root) {
       textContent: railLetter(now.name),
     });
     letter.onclick = async () => {
-      await window.delphi.workspaces.update(now.id, { icon: null });
+      await window.vesra.workspaces.update(now.id, { icon: null });
       await refresh();
     };
     grid.append(letter);
@@ -1903,7 +1903,7 @@ function renderWorkspaceSettings(root) {
         title: icon,
       });
       opt.onclick = async () => {
-        await window.delphi.workspaces.update(now.id, { icon });
+        await window.vesra.workspaces.update(now.id, { icon });
         await refresh();
       };
       grid.append(opt);
@@ -1920,12 +1920,12 @@ function renderWorkspaceSettings(root) {
   folderRow.append(el("span", { className: "mono grow", textContent: now.path, title: now.path }));
   const there = el("span", { className: "hint", textContent: "checking…" });
   folderRow.append(there);
-  window.delphi.fs.folderExists(now.path).then((ok) => {
+  window.vesra.fs.folderExists(now.path).then((ok) => {
     there.className = ok ? "ok-msg" : "err-msg";
     there.textContent = ok ? "found" : "missing";
   }).catch(() => { there.textContent = ""; });
   const reveal = el("button", { className: "btn sm", textContent: "Reveal" });
-  reveal.onclick = () => window.delphi.fs.reveal(now.path);
+  reveal.onclick = () => window.vesra.fs.reveal(now.path);
   folderRow.append(reveal);
   root.append(settingSection("Folder",
     "Where this workspace is on disk. It is fixed: a workspace is its folder, so pointing it somewhere else would make it a different workspace.",
@@ -1951,12 +1951,12 @@ function renderWorkspaceSettings(root) {
     // Worth spelling out. "Remove" beside a folder reads as deleting one, and
     // this deletes nothing on disk and keeps every project that used it.
     const ok = confirm(
-      `Remove ${live().name} from Delphi?\n\n` +
+      `Remove ${live().name} from Vesra?\n\n` +
       "The folder on disk is not touched, and projects that also live in other " +
-      "workspaces keep working. Only the link from Delphi to this folder goes."
+      "workspaces keep working. Only the link from Vesra to this folder goes."
     );
     if (!ok) return;
-    await window.delphi.workspaces.remove(live().id);
+    await window.vesra.workspaces.remove(live().id);
     await zoomOut();
   };
   root.append(settingSection("Remove",
@@ -1976,7 +1976,7 @@ function renderProjectSettings(root) {
     const live = currentProject();
     if (!live) return;
     try {
-      await window.delphi.projects.update(live.id, fields);
+      await window.vesra.projects.update(live.id, fields);
     } catch (error) {
       // Only failures say anything. A success repaints this pane, so a "Saved"
       // written here would be discarded in the same frame; the new name in the
@@ -2024,7 +2024,7 @@ function renderProjectSettings(root) {
   const folderPick = el("button", { className: "btn", type: "button", textContent: "Choose folder…" });
   folderPick.onclick = async () => {
     try {
-      const picked = await window.delphi.dialog.pickFolder("The project's folder");
+      const picked = await window.vesra.dialog.pickFolder("The project's folder");
       if (!picked) return;
       folderInput.value = picked;
       save({ path: picked }, folderMsg);
@@ -2046,7 +2046,7 @@ function renderProjectSettings(root) {
     wsRow.textContent = "";
     const live = currentProject();
     if (!live) return;
-    const linked = await window.delphi.workspaces.forProject(live.id);
+    const linked = await window.vesra.workspaces.forProject(live.id);
 
     if (!linked.length) {
       wsRow.append(el("span", { className: "hint", textContent: "Not in any workspace yet." }));
@@ -2060,7 +2060,7 @@ function renderProjectSettings(root) {
       // Left click promotes, so the folder a session defaults to can be changed
       // without a menu. The x removes the link and never the folder.
       chip.onclick = async () => {
-        await window.delphi.workspaces.link(live.id, w.id, { primary: true });
+        await window.vesra.workspaces.link(live.id, w.id, { primary: true });
         await paintWorkspaces();
         await refresh();
       };
@@ -2069,7 +2069,7 @@ function renderProjectSettings(root) {
       const drop = el("button", { className: "chip-x", textContent: "×", title: "Remove from this workspace" });
       drop.onclick = async (e) => {
         e.stopPropagation();
-        await window.delphi.workspaces.unlink(live.id, w.id);
+        await window.vesra.workspaces.unlink(live.id, w.id);
         await paintWorkspaces();
         await refresh();
       };
@@ -2085,7 +2085,7 @@ function renderProjectSettings(root) {
         rowMenu(e.clientX, e.clientY, available.map((w) => ({
           label: w.name,
           run: async () => {
-            await window.delphi.workspaces.link(live.id, w.id, { primary: linked.length === 0 });
+            await window.vesra.workspaces.link(live.id, w.id, { primary: linked.length === 0 });
             await paintWorkspaces();
             await refresh();
           },
@@ -2237,8 +2237,8 @@ function renderProjectSettings(root) {
   perms.append(
     permRow("auto_approve", "Let agents start work without asking",
       "Off: when an agent hands work to another agent here, it waits in Needs you until you approve it.",
-      "On: an agent can set other agents working in this project, and you see it in Runs rather than being asked. Delphi still stops a project that runs away with itself after 12 jobs in an hour."),
-    permRow("allow_unguarded", "Allow agents without Delphi's safety guard",
+      "On: an agent can set other agents working in this project, and you see it in Runs rather than being asked. Vesra still stops a project that runs away with itself after 12 jobs in an hour."),
+    permRow("allow_unguarded", "Allow agents without Vesra's safety guard",
       "Off: an agent changes code here only with something checking its commands first: Claude Code with agent/guard.py installed, or Codex in its sandbox. Copilot is refused.",
       "On: Copilot, and Claude Code without the guard, may run commands that nothing checks first, so an irreversible one (a force push, a deleted folder) would not be stopped. Each run still works only in its own Workbench.",
       { title: "Allow agents without the safety guard?",
@@ -2275,17 +2275,17 @@ async function destroyProject(project, onError = (error) => alert(error.message)
   // Counted when the delete is asked for rather than when the pane was drawn. An
   // agent adds tasks while a settings pane sits open, and a confirmation quoting
   // numbers from ten minutes ago is worse than one quoting none.
-  let counts = await window.delphi.projects.contents(project.id);
+  let counts = await window.vesra.projects.contents(project.id);
   // Items other projects still show go first, or not at all (owner decision
   // D7): a delete would take them from those projects too.
   if (counts.shared_out) {
     if (!(await rehomeBeforeDelete(project, counts))) return false;
-    counts = await window.delphi.projects.contents(project.id);
+    counts = await window.vesra.projects.contents(project.id);
   }
   const choice = await confirmDestroy({ project, counts });
   if (!choice) return false;
   try {
-    const r = await window.delphi.projects.remove(project.id, { tasks: choice.tasks });
+    const r = await window.vesra.projects.remove(project.id, { tasks: choice.tasks });
     if (state.projectId === project.id) {
       state.projectId = null;
       state.view = "new";
@@ -2434,7 +2434,7 @@ function confirmDestroy({ project, counts }) {
 function projectMenu(p, x, y, button = null, fromKeyboard = false) {
   const set = async (fields) => {
     try {
-      await window.delphi.projects.update(p.id, fields);
+      await window.vesra.projects.update(p.id, fields);
     } catch (error) {
       // No message line to write into: the menu is gone by the time this runs.
       alert(error.message);
@@ -2524,7 +2524,7 @@ function workspaceChoices(p) {
     label: `Put in ${w.name}`,
     run: async () => {
       try {
-        await window.delphi.workspaces.link(p.id, w.id, { primary: inside.length === 0 });
+        await window.vesra.workspaces.link(p.id, w.id, { primary: inside.length === 0 });
       } catch (error) { alert(error.message); return; }
       await refresh();
     },
@@ -2540,7 +2540,7 @@ function workspaceChoices(p) {
 // ---------------------------------------------------------------------------
 
 async function renderWhatsNew(root) {
-  const items = await window.delphi.recent(10);
+  const items = await window.vesra.recent(10);
   // The sweep's way in, on the page All work opens to. On demand only: it
   // flags what looks misfiled and moves nothing.
   root.append(el("div", { className: "add-row" },
@@ -2769,13 +2769,13 @@ const mindMap = {
  * says so rather than passing itself off as the whole thing.
  */
 async function loadGraphData() {
-  if (window.delphi.oracle.graph) {
-    const data = await window.delphi.oracle.graph({ limit: 250 });
+  if (window.vesra.oracle.graph) {
+    const data = await window.vesra.oracle.graph({ limit: 250 });
     return { nodes: data.nodes, edges: data.edges, total: data.total, partial: false };
   }
 
-  const { top } = await window.delphi.oracle.stats();
-  const seeds = await Promise.all(top.map((t) => window.delphi.oracle.context(t.name).catch(() => null)));
+  const { top } = await window.vesra.oracle.stats();
+  const seeds = await Promise.all(top.map((t) => window.vesra.oracle.context(t.name).catch(() => null)));
 
   const nodes = new Map();
   const edges = [];
@@ -2976,7 +2976,7 @@ async function renderMindMap(root) {
   rebuild.onclick = async () => {
     rebuild.disabled = true;
     try {
-      await window.delphi.oracle.rebuild();
+      await window.vesra.oracle.rebuild();
       mindMap.data = null;
       mindMap.error = null;
       mindMap.selected = null;
@@ -3108,7 +3108,7 @@ async function renderMindMap(root) {
     requestDraw();
     const token = name;
     try {
-      const ctx = await window.delphi.oracle.context(name);
+      const ctx = await window.vesra.oracle.context(name);
       if (mindMap.selected !== token) return;   // a second click landed while this was in flight
       mindMap.context = ctx;
     } catch (error) {
@@ -3479,7 +3479,7 @@ function paintPanel(panel, select) {
     if (view === "tasks") return openTaskSheet(r.id);
     const project = state.projects.find((p) => p.name === r.project);
     try {
-      const notes = project ? await window.delphi.notes.list(project.id) : [];
+      const notes = project ? await window.vesra.notes.list(project.id) : [];
       const note = (notes || []).find((n) => n.id === r.id);
       if (note) return openNoteSheet(note);
     } catch {}
@@ -3569,7 +3569,7 @@ async function setTaskViewMode(mode) {
   const project = currentProject();
   if (!project) return;
   project.task_view = mode;           // so the repaint below is immediate
-  await window.delphi.projects.update(project.id, { task_view: mode });
+  await window.vesra.projects.update(project.id, { task_view: mode });
   refresh();
 }
 
@@ -3620,7 +3620,7 @@ const VIEWS = [
   {
     id: "form", group: "more", glyph: "form", name: "Form",
     desc: "A form that files whatever it collects as a task.",
-    why: "Nothing can post into Delphi from outside it. Work arrives from agents over MCP.",
+    why: "Nothing can post into Vesra from outside it. Work arrives from agents over MCP.",
   },
   {
     id: "workload", group: "more", glyph: "bars", name: "Workload",
@@ -3630,7 +3630,7 @@ const VIEWS = [
   {
     id: "team", group: "more", glyph: "people", name: "Team",
     desc: "One lane per person, so a standup reads itself.",
-    why: "Needs people. Delphi stores an assignee name and nothing behind it.",
+    why: "Needs people. Vesra stores an assignee name and nothing behind it.",
   },
   {
     id: "mindmap", group: "more", glyph: "mind", name: "Mind Map", tab: "graph",
@@ -4089,8 +4089,8 @@ function statusColumn(group, { board = false } = {}) {
     let title = add.value.trim();
     let priority = "med";
     if (title.startsWith("!")) { priority = "high"; title = title.slice(1).trim(); }
-    const created = await window.delphi.tasks.create({ projectId: state.projectId, title, priority });
-    if (group.status !== "todo") await window.delphi.tasks.update(created.id, { status: group.status });
+    const created = await window.vesra.tasks.create({ projectId: state.projectId, title, priority });
+    if (group.status !== "todo") await window.vesra.tasks.update(created.id, { status: group.status });
     add.value = "";
     refresh();
   };
@@ -4109,7 +4109,7 @@ function statusColumn(group, { board = false } = {}) {
       // Dropping a card back where it came from is not a status change, and
       // recording one would put a meaningless entry on the timeline.
       if (!moved || moved.status === group.status) return;
-      await window.delphi.tasks.update(id, { status: group.status });
+      await window.vesra.tasks.update(id, { status: group.status });
       refresh();
     };
   }
@@ -4206,7 +4206,7 @@ const dayOrder = (a, b) =>
 async function setDue(id, due) {
   const moved = state.tasks.find((t) => t.id === id);
   if (!moved || (moved.due ? moved.due.slice(0, 10) : null) === due) return;
-  await window.delphi.tasks.update(id, { due });
+  await window.vesra.tasks.update(id, { due });
   refresh();
 }
 
@@ -4253,7 +4253,7 @@ function calendarDay(iso, tasks, month) {
       let title = field.value.trim();
       let priority = "med";
       if (title.startsWith("!")) { priority = "high"; title = title.slice(1).trim(); }
-      await window.delphi.tasks.create({ projectId: state.projectId, title, priority, due: iso });
+      await window.vesra.tasks.create({ projectId: state.projectId, title, priority, due: iso });
       refresh();
     };
     field.onblur = () => field.remove();
@@ -4381,7 +4381,7 @@ function taskComposer() {
     let priority = "med";
     if (title.startsWith("!")) { priority = "high"; title = title.slice(1).trim(); }
     const ref = (title.match(/\b([A-Z][A-Z0-9]+-\d+)\b/) || [])[1] || null;
-    await window.delphi.tasks.create({ projectId: state.projectId, title, priority, ref });
+    await window.vesra.tasks.create({ projectId: state.projectId, title, priority, ref });
     input.value = "";
     refresh();
   };
@@ -4443,15 +4443,15 @@ function paintBulkBar() {
 
   bar.append(
     button("Done", "Mark every selected task done",
-      () => act((id) => window.delphi.tasks.update(id, { status: "done" }))),
+      () => act((id) => window.vesra.tasks.update(id, { status: "done" }))),
     button("Start", "Move every selected task to in progress",
-      () => act((id) => window.delphi.tasks.update(id, { status: "doing" }))),
+      () => act((id) => window.vesra.tasks.update(id, { status: "doing" }))),
     button("Queue", "Send every selected task to the agent queue",
-      () => act((id) => window.delphi.tasks.queue(id, "ready"))),
+      () => act((id) => window.vesra.tasks.queue(id, "ready"))),
     button("Delete", "Delete every selected task",
       async () => {
         const n = selected.size;
-        await act((id) => window.delphi.tasks.remove(id));
+        await act((id) => window.vesra.tasks.remove(id));
         setTimeout(() => alert(`${n} ${n === 1 ? "task" : "tasks"} deleted. Restore from this project's History tab.`), 30);
       }, true)
   );
@@ -4509,7 +4509,7 @@ function taskTableRow(t) {
   status.onclick = (e) => e.stopPropagation();
   status.onchange = async (e) => {
     e.stopPropagation();
-    await window.delphi.tasks.update(t.id, { status: status.value });
+    await window.vesra.tasks.update(t.id, { status: status.value });
     refresh();
   };
   statusCell.append(status);
@@ -4766,7 +4766,7 @@ const STATUS_WORD = { todo: "To do", doing: "In progress", blocked: "Blocked", d
  * of the way; anything that changes the task happens in the task.
  */
 async function quickLook(taskId) {
-  const detail = await window.delphi.tasks.detail(taskId);
+  const detail = await window.vesra.tasks.detail(taskId);
   if (!detail) return;
   const t = detail.task;
 
@@ -4825,7 +4825,7 @@ async function quickLook(taskId) {
 /** The menu a task row offers, used by right click and by the row's own button. */
 function taskMenu(t, x, y, { after = null } = {}) {
   const repaint = async () => { refresh(); if (after) await after(); };
-  const set = async (fields) => { await window.delphi.tasks.update(t.id, fields); await repaint(); };
+  const set = async (fields) => { await window.vesra.tasks.update(t.id, fields); await repaint(); };
 
   // Moving goes through the picker, which asks the store for a plan first: a
   // task carries its subtasks, its Sheet and maybe a Workbench, and a bare
@@ -4849,8 +4849,8 @@ function taskMenu(t, x, y, { after = null } = {}) {
       : [{ label: "Block", run: () => set({ status: "blocked" }) }]),
     "-",
     ...(t.queue
-      ? [{ label: "Take out of the agent queue", run: async () => { await window.delphi.tasks.queue(t.id, null); await repaint(); } }]
-      : [{ label: "Send to the agent queue", run: async () => { await window.delphi.tasks.queue(t.id, "ready"); await repaint(); } }]),
+      ? [{ label: "Take out of the agent queue", run: async () => { await window.vesra.tasks.queue(t.id, null); await repaint(); } }]
+      : [{ label: "Send to the agent queue", run: async () => { await window.vesra.tasks.queue(t.id, "ready"); await repaint(); } }]),
     "-",
     ...epicMenuItems(t, repaint),
     ...moves,
@@ -4979,7 +4979,7 @@ function epicComposer(o) {
     let priority = "med";
     if (title.startsWith("!")) { priority = "high"; title = title.slice(1).trim(); }
     const ref = (title.match(/\b([A-Z][A-Z0-9]+-\d+)\b/) || [])[1] || null;
-    await window.delphi.tasks.create({
+    await window.vesra.tasks.create({
       projectId: state.projectId, title, priority, ref, organizerId: o.id,
     });
     add.value = "";
@@ -4996,7 +4996,7 @@ function epicMenu(o, x, y) {
       confirmLabel: "Rename",
     });
     if (!name || name.trim() === o.name) return;
-    await window.delphi.organizers.update(o.id, { name: name.trim() });
+    await window.vesra.organizers.update(o.id, { name: name.trim() });
     refresh();
   };
   const describe = async () => {
@@ -5008,7 +5008,7 @@ function epicMenu(o, x, y) {
       allowEmpty: true,
     });
     if (summary === null) return;
-    await window.delphi.organizers.update(o.id, { summary: summary.trim() || null });
+    await window.vesra.organizers.update(o.id, { summary: summary.trim() || null });
     refresh();
   };
   const remove = async () => {
@@ -5019,7 +5019,7 @@ function epicMenu(o, x, y) {
       ? `Delete the epic “${o.name}”?\n\nIts ${plural(o.total_count, "task", "tasks")} stay in the project and stop being grouped. The epic itself cannot be restored.`
       : `Delete the epic “${o.name}”?\n\nIt cannot be restored.`;
     if (!confirm(warning)) return;
-    await window.delphi.organizers.remove(o.id);
+    await window.vesra.organizers.remove(o.id);
     collapsedEpics.delete(o.id);
     if (state.epicFilter === o.id) state.epicFilter = null;
     refresh();
@@ -5106,7 +5106,7 @@ function newEpicButton() {
       label: "Epics group a project's tasks. Nothing moves until you put something in one.",
     });
     if (!name) return;
-    await window.delphi.organizers.create({ projectId: state.projectId, name: name.trim() });
+    await window.vesra.organizers.create({ projectId: state.projectId, name: name.trim() });
     refresh();
   };
   return b;
@@ -5121,7 +5121,7 @@ function newEpicButton() {
 function epicMenuItems(t, repaint = refresh) {
   if (!state.organizers.length || t.parent_id) return [];
   const set = async (organizerId) => {
-    await window.delphi.tasks.update(t.id, { organizer_id: organizerId });
+    await window.vesra.tasks.update(t.id, { organizer_id: organizerId });
     await repaint();
   };
   const items = state.organizers
@@ -5151,7 +5151,7 @@ function taskRow(t) {
     // Started before the animation, not after. What is being waited on is the
     // celebration, not the write: closing the window part way through has to
     // still leave the task done.
-    const saved = window.delphi.tasks.update(t.id, { status: completing ? "done" : "todo" });
+    const saved = window.vesra.tasks.update(t.id, { status: completing ? "done" : "todo" });
 
     if (!completing) {
       await saved;
@@ -5253,7 +5253,7 @@ function renderPads(root) {
   const title = el("input", { className: "field", placeholder: "New pad title, then Enter" });
   title.onkeydown = async (e) => {
     if (e.key !== "Enter" || !title.value.trim()) return;
-    const pad = await window.delphi.pads.create({ projectId: state.projectId, title: title.value.trim(), author: "you" });
+    const pad = await window.vesra.pads.create({ projectId: state.projectId, title: title.value.trim(), author: "you" });
     state.padId = pad.id;
     state.padDraft = null;
     title.value = "";
@@ -5309,7 +5309,7 @@ function padPane() {
   const name = el("input", { className: "pad-title", value: pad.title });
   name.onblur = async () => {
     if (name.value.trim() && name.value !== pad.title) {
-      await window.delphi.pads.write(pad.id, { title: name.value.trim() });
+      await window.vesra.pads.write(pad.id, { title: name.value.trim() });
       refresh();
     }
   };
@@ -5333,7 +5333,7 @@ function padPane() {
     title: "Whether checkbox lines in this pad become tasks",
   });
   derive.onclick = async () => {
-    await window.delphi.pads.write(pad.id, { derives_tasks: pad.derives_tasks ? 0 : 1 });
+    await window.vesra.pads.write(pad.id, { derives_tasks: pad.derives_tasks ? 0 : 1 });
     refresh();
   };
   head.append(derive);
@@ -5359,7 +5359,7 @@ function padPane() {
       if (state.padDraft == null || state.padDraft === pad.body) return;
       const body = state.padDraft;
       state.padDraft = null;
-      await window.delphi.pads.write(pad.id, { body, author: "you" });
+      await window.vesra.pads.write(pad.id, { body, author: "you" });
       refresh();
     };
     pane.append(box);
@@ -5443,7 +5443,7 @@ function padLine(entry) {
     // Through the task, not through the pad. updateTask writes the line back, so
     // there is one path that changes a status and one place that decides what a
     // status change means.
-    await window.delphi.tasks.update(task.id, { status: tick.checked ? "done" : "todo" });
+    await window.vesra.tasks.update(task.id, { status: tick.checked ? "done" : "todo" });
     refresh();
   };
   row.append(tick);
@@ -5476,7 +5476,7 @@ function renderNotes(root) {
   const title = el("input", { className: "field", placeholder: "New memory note title, then Enter" });
   title.onkeydown = async (e) => {
     if (e.key !== "Enter" || !title.value.trim()) return;
-    await window.delphi.notes.create({ projectId: state.projectId, title: title.value.trim() });
+    await window.vesra.notes.create({ projectId: state.projectId, title: title.value.trim() });
     title.value = "";
     refresh();
   };
@@ -5505,11 +5505,11 @@ function renderNotes(root) {
 const alsoInCache = new Map();
 const ALSO_IN_MAX = 80;
 async function paintAlsoIn(root, notes) {
-  if (!window.delphi.items) return;
+  if (!window.vesra.items) return;
   for (const n of notes.slice(0, ALSO_IN_MAX)) {
     let also = alsoInCache.get(n.id);
     if (!also) {
-      try { also = ((await window.delphi.items.where("note", n.id)).also) || []; } catch { also = []; }
+      try { also = ((await window.vesra.items.where("note", n.id)).also) || []; } catch { also = []; }
       alsoInCache.set(n.id, also);
     }
     if (!also.length || !root.isConnected) continue;
@@ -5542,7 +5542,7 @@ function noteViewToggle() {
     button.onclick = async () => {
       if (state.noteView === value) return;
       state.noteView = value;
-      try { await window.delphi.settings.set({ noteView: value }); } catch {}
+      try { await window.vesra.settings.set({ noteView: value }); } catch {}
       refresh();
     };
     seg.append(button);
@@ -5556,13 +5556,13 @@ function noteCard(n) {
   const head = el("div", { className: "note-head" });
 
   const pin = el("button", { className: "btn sm", textContent: n.pinned ? "★" : "☆", title: "Pin" });
-  pin.onclick = async () => { await window.delphi.notes.update(n.id, { pinned: n.pinned ? 0 : 1 }); refresh(); };
+  pin.onclick = async () => { await window.vesra.notes.update(n.id, { pinned: n.pinned ? 0 : 1 }); refresh(); };
   head.append(pin);
 
   const titleInput = el("input", { value: n.title });
   titleInput.onblur = async () => {
     if (titleInput.value.trim() && titleInput.value !== n.title) {
-      await window.delphi.notes.update(n.id, { title: titleInput.value.trim() });
+      await window.vesra.notes.update(n.id, { title: titleInput.value.trim() });
       refresh();
     }
   };
@@ -5571,7 +5571,7 @@ function noteCard(n) {
   const kind = el("select", { className: "btn sm" });
   ["note", "decision", "gotcha", "reference", "contact"].forEach((k) =>
     kind.append(el("option", { value: k, textContent: k, selected: k === n.kind })));
-  kind.onchange = async () => { await window.delphi.notes.update(n.id, { kind: kind.value }); refresh(); };
+  kind.onchange = async () => { await window.vesra.notes.update(n.id, { kind: kind.value }); refresh(); };
   head.append(kind);
 
   const expand = el("button", { className: "icon-btn", title: "Full view (Command + Enter while editing)" });
@@ -5649,7 +5649,7 @@ function noteCard(n) {
 
   const save = async () => {
     if (body.value === n.body) return;
-    await window.delphi.notes.update(n.id, { body: body.value });
+    await window.vesra.notes.update(n.id, { body: body.value });
     n.body = body.value;
   };
   body.onblur = save;
@@ -5714,9 +5714,9 @@ let openSheet = null;
  * The editor for one harness definition.
  *
  * This is the escape hatch that makes the registry worth having. When Codex
- * renames a flag between releases, or somebody wants Delphi to drive Aider or
+ * renames a flag between releases, or somebody wants Vesra to drive Aider or
  * Goose or something written this afternoon, the answer is a row here rather
- * than a version of Delphi.
+ * than a version of Vesra.
  *
  * Deliberately plain. The argv is a JSON list and it is shown as one, because
  * anything that hid it behind checkboxes could only express the flags somebody
@@ -5738,15 +5738,15 @@ function formatArgv(list) {
 
 /**
  * Whether jobs may run a harness's command when it is not the agent's own
- * program: a wrapper script, a shim, something on a path Delphi does not
- * recognise. A wrapper can add any flag it likes after every check Delphi
+ * program: a wrapper script, a shim, something on a path Vesra does not
+ * recognise. A wrapper can add any flag it likes after every check Vesra
  * makes, so the dispatcher refuses it until a person trusts that exact
  * command, and refuses again the moment the command changes. Shown under the
  * harness it belongs to, with the path it resolves to, because that file is
  * what is actually being trusted.
  */
 function harnessTrustRow(h, repaint) {
-  if (!h.command || !window.delphi.harnesses.trustCommand) return null;
+  if (!h.command || !window.vesra.harnesses.trustCommand) return null;
   const real = h.real_path || h.realPath || h.path || null;
   const trusted = h.trusted_command && h.trusted_command === h.command;
   const stale = h.trusted_command && h.trusted_command !== h.command;
@@ -5767,7 +5767,7 @@ function harnessTrustRow(h, repaint) {
     if (!trusted) {
       const ok = await wbDialog({
         title: `Trust ${h.label}'s command?`,
-        lead: "Delphi cannot see what a wrapper does. Whatever this file runs, with whatever flags it adds, runs for every job given to this agent, in that job's Workbench, without the checks Delphi makes on the agent's own program.",
+        lead: "Vesra cannot see what a wrapper does. Whatever this file runs, with whatever flags it adds, runs for every job given to this agent, in that job's Workbench, without the checks Vesra makes on the agent's own program.",
         body: [
           el("div", { className: "grp" }, el("div", { className: "grp-h", textContent: "The command" }), el("span", { className: "mono", textContent: h.command })),
           el("div", { className: "grp lost" }, el("div", { className: "grp-h", textContent: "The file it resolves to, which is what you are trusting" }),
@@ -5780,7 +5780,7 @@ function harnessTrustRow(h, repaint) {
       if (!ok) return;
     }
     let saved;
-    try { saved = await window.delphi.harnesses.trustCommand(h.id, !trusted); }
+    try { saved = await window.vesra.harnesses.trustCommand(h.id, !trusted); }
     catch (error) { notifyError(error); return; }
     notify(trusted ? `${h.label}'s command is no longer trusted.` : `${h.label}'s command is trusted.`);
     // Redrawn from the row the store returned, in place: the list behind it
@@ -5829,7 +5829,7 @@ function openHarnessSheet(harness, done) {
 
   const args = field("Arguments",
     "A JSON list. A nested list is a group that drops out when a placeholder in it has no value, so an optional flag and its value stay together. " +
-    "{prompt} {model} {system} {resume} {cwd} are substituted, {mcpFlags} becomes however many arguments this agent needs to be told about Delphi's MCP server, " +
+    "{prompt} {model} {system} {resume} {cwd} are substituted, {mcpFlags} becomes however many arguments this agent needs to be told about Vesra's MCP server, " +
     "and {if:autoAllow} or {ifnot:autoAllow} gate a group.",
     el("textarea", {
       className: "hargs", spellcheck: false,
@@ -5846,7 +5846,7 @@ function openHarnessSheet(harness, done) {
     ["copilot-json", "Copilot JSONL"],
   ]) parser.append(el("option", { value, textContent: text, selected: harness && harness.parser === value }));
 
-  const mcp = field("Delphi's MCP server",
+  const mcp = field("Vesra's MCP server",
     "How this agent is told about the tracker. Without it the tab still works, and the agent cannot see the pads, the board or anything else.",
     el("select", { className: "btn sm" }));
   for (const [value, text] of [
@@ -5871,7 +5871,7 @@ function openHarnessSheet(harness, done) {
     }
     try {
       if (harness) {
-        await window.delphi.harnesses.update(harness.id, {
+        await window.vesra.harnesses.update(harness.id, {
           label: label.value.trim() || harness.label,
           command: command.value.trim(),
           args_json: args.value,
@@ -5879,7 +5879,7 @@ function openHarnessSheet(harness, done) {
           mcp_style: mcp.value,
         });
       } else {
-        await window.delphi.harnesses.create({
+        await window.vesra.harnesses.create({
           key: label.value.trim(),
           label: label.value.trim(),
           command: command.value.trim(),
@@ -5900,7 +5900,7 @@ function openHarnessSheet(harness, done) {
   if (harness && harness.kind === "custom") {
     const remove = el("button", { className: "btn sm", textContent: "Delete" });
     remove.onclick = async () => {
-      await window.delphi.harnesses.remove(harness.id);
+      await window.vesra.harnesses.remove(harness.id);
       shut();
       if (done) done();
     };
@@ -5910,7 +5910,7 @@ function openHarnessSheet(harness, done) {
   // back. Said here rather than left as a missing button.
   if (harness && harness.kind === "builtin") {
     foot.append(el("span", { className: "hint", textContent:
-      "A built-in agent is turned off rather than deleted. Leave it unedited and Delphi keeps its definition current." }));
+      "A built-in agent is turned off rather than deleted. Leave it unedited and Vesra keeps its definition current." }));
   }
   sheet.append(foot);
 
@@ -5996,7 +5996,7 @@ function openNoteSheet(note) {
       if (state.noteView === value) { paint(); return; }
       state.noteView = value;
       for (const b of seg.children) b.setAttribute("aria-pressed", String(b.textContent.toLowerCase().startsWith(value)));
-      try { await window.delphi.settings.set({ noteView: value }); } catch {}
+      try { await window.vesra.settings.set({ noteView: value }); } catch {}
       paint();
     };
     seg.append(button);
@@ -6047,7 +6047,7 @@ async function closeNoteSheet() {
   overlay.remove();
 
   if (Object.keys(updates).length) {
-    await window.delphi.notes.update(note.id, updates);
+    await window.vesra.notes.update(note.id, updates);
     refresh();
   }
 }
@@ -6065,7 +6065,7 @@ function renderLinks(root) {
     const kind = /pull\/\d+|\/pr\//.test(url.value) ? "pr"
       : /jira|atlassian|[A-Z]+-\d+/.test(url.value) ? "jira"
       : /grafana|dashboard|kibana/.test(url.value) ? "dashboard" : "link";
-    await window.delphi.links.create({ projectId: state.projectId, label: label.value.trim(), url: url.value.trim(), kind });
+    await window.vesra.links.create({ projectId: state.projectId, label: label.value.trim(), url: url.value.trim(), kind });
     label.value = url.value = "";
     refresh();
   };
@@ -6080,7 +6080,7 @@ function renderLinks(root) {
     const row = el("div", { className: "list-row" });
     row.append(el("span", { className: "kind", textContent: l.kind }));
     const a = el("a", { href: "#", className: "grow", textContent: l.label });
-    a.onclick = (e) => { e.preventDefault(); window.delphi.openExternal(l.url); };
+    a.onclick = (e) => { e.preventDefault(); window.vesra.openExternal(l.url); };
     row.append(a);
     const item = itemOf("link", l);
     if (item.associated) row.append(fromChip(item));
@@ -6122,20 +6122,20 @@ function auditWho(e) {
 function auditAction(e, label = "undo") {
   if (e.legacy) {
     return el("span", { className: "chip", textContent: "not recorded",
-      title: "Recorded before Delphi kept the previous state, so it cannot be undone automatically." });
+      title: "Recorded before Vesra kept the previous state, so it cannot be undone automatically." });
   }
   // A flag, a job's own row, a Workbench's note: nothing changed to put back.
   if (!e.restorable) return null;
   const b = el("button", { className: "btn sm", textContent: label });
   b.onclick = async () => {
-    try { await window.delphi.audit.undo(e.id); } catch (err) { alert(err.message); }
+    try { await window.vesra.audit.undo(e.id); } catch (err) { alert(err.message); }
     refresh();
   };
   return b;
 }
 
 async function renderActivity(root) {
-  const entries = await window.delphi.audit.project(state.projectId, 200);
+  const entries = await window.vesra.audit.project(state.projectId, 200);
 
   if (!entries.length) {
     root.append(emptyState("Nothing has happened here yet",
@@ -6154,7 +6154,7 @@ async function renderActivity(root) {
       // Oldest first, so anything that depended on something else comes back
       // after the thing it depended on.
       for (const e of [...deletes].reverse()) {
-        try { await window.delphi.audit.undo(e.id); } catch { /* keep going */ }
+        try { await window.vesra.audit.undo(e.id); } catch { /* keep going */ }
       }
       refresh();
     };
@@ -6186,7 +6186,7 @@ async function renderActivity(root) {
     } else if (e.action === "delete") {
       const b = el("button", { className: "btn sm primary", textContent: "restore" });
       b.onclick = async () => {
-        try { await window.delphi.audit.undo(e.id); } catch (err) { alert(err.message); }
+        try { await window.vesra.audit.undo(e.id); } catch (err) { alert(err.message); }
         refresh();
       };
       row.append(b);
@@ -6206,7 +6206,7 @@ async function renderHistory(root) {
     const b = el("button", { className: "btn", textContent: text });
     b.onclick = async () => {
       try {
-        const { undone, stopped } = await window.delphi.audit.undoLast(n);
+        const { undone, stopped } = await window.vesra.audit.undoLast(n);
         // Reported together, because a run that stopped part way did do
         // something and saying only why it stopped reads as though it did not.
         if (stopped) {
@@ -6226,7 +6226,7 @@ async function renderHistory(root) {
   bar.append(undo(1, "Undo last change"), undo(5, "Undo last 5"), msg);
   root.append(bar);
 
-  const entries = await window.delphi.audit.list(200);
+  const entries = await window.vesra.audit.list(200);
   if (!entries.length) {
     root.append(emptyState("Nothing recorded yet", "Every change from here on is logged and reversible."));
     return;
@@ -6335,8 +6335,8 @@ let reminderPrefs = { snoozeMinutes: 10, autoRemindBeforeDueHours: 24 };
  */
 async function loadAlerts() {
   const [alerts, settings] = await Promise.all([
-    window.delphi.alerts.list(),
-    window.delphi.settings.get(),
+    window.vesra.alerts.list(),
+    window.vesra.settings.get(),
   ]);
   reminderPrefs = {
     snoozeMinutes: Number(settings.snoozeMinutes) || 10,
@@ -6377,7 +6377,7 @@ function reminderPresets(task) {
 }
 
 const createAlertAt = (taskId, date, extra = {}) =>
-  window.delphi.alerts.create({ taskId, fireAt: toFireAt(date), ...extra });
+  window.vesra.alerts.create({ taskId, fireAt: toFireAt(date), ...extra });
 
 // ---------------------------------------------------------------------------
 // The chip on the task sheet
@@ -6435,7 +6435,7 @@ function reminderChipSpec({ task, alerts, after, openList }) {
         if (choice === "manage") { openList(); return; }
 
         if (choice === "clear") {
-          for (const a of liveAlerts(alerts)) await window.delphi.alerts.remove(a.id);
+          for (const a of liveAlerts(alerts)) await window.vesra.alerts.remove(a.id);
           await finish();
           return;
         }
@@ -6503,11 +6503,11 @@ function reminderRow(a, { onChange, showTask = true }) {
   if (live) {
     const snooze = el("button", { className: "btn sm", textContent: `Snooze ${reminderPrefs.snoozeMinutes}m` });
     snooze.title = "Put this off. The length is set under Settings, Reminders.";
-    snooze.onclick = async () => { await window.delphi.alerts.snooze(a.id); await onChange(); };
+    snooze.onclick = async () => { await window.vesra.alerts.snooze(a.id); await onChange(); };
 
     const act = el("button", { className: "btn sm", textContent: "Done" });
     act.title = "Close this reminder. It does not complete the task.";
-    act.onclick = async () => { await window.delphi.alerts.act(a.id); await onChange(); };
+    act.onclick = async () => { await window.vesra.alerts.act(a.id); await onChange(); };
 
     actions.append(snooze, act);
   }
@@ -6517,7 +6517,7 @@ function reminderRow(a, { onChange, showTask = true }) {
     actions.append(open);
   }
   const kill = el("button", { className: "ts-kill", textContent: "×", title: "Delete this reminder" });
-  kill.onclick = async () => { await window.delphi.alerts.remove(a.id); await onChange(); };
+  kill.onclick = async () => { await window.vesra.alerts.remove(a.id); await onChange(); };
   actions.append(kill);
   row.append(actions);
 
@@ -6674,7 +6674,7 @@ function remindersSettings(settings) {
     const note = el("span", { className: "hint" });
     input.onchange = async () => {
       try {
-        const updated = await window.delphi.settings.set({ [key]: Number(input.value) });
+        const updated = await window.vesra.settings.set({ [key]: Number(input.value) });
         settings[key] = updated[key];
         note.className = "ok-msg";
         note.textContent = "saved";
@@ -6744,7 +6744,7 @@ function queueRow(t, extra) {
 
 async function renderQueue(root) {
   const project = currentProject();
-  const state_ = await window.delphi.tasks.queueState(QUEUE_NAME, state.projectId);
+  const state_ = await window.vesra.tasks.queueState(QUEUE_NAME, state.projectId);
 
   const bar = el("div", { className: "oracle-bar" });
   bar.append(el("div", { className: "hint grow", textContent: project
@@ -6754,7 +6754,7 @@ async function renderQueue(root) {
   sweep.title = project
     ? "Put any expired claim in this project back in the pool now"
     : "Put any expired claim back in the pool now";
-  sweep.onclick = async () => { await window.delphi.tasks.queueReclaim(QUEUE_NAME, state.projectId); render(); };
+  sweep.onclick = async () => { await window.vesra.tasks.queueReclaim(QUEUE_NAME, state.projectId); render(); };
   bar.append(sweep);
   root.append(bar);
 
@@ -6799,7 +6799,7 @@ async function renderQueue(root) {
     const give = el("button", { className: "row-btn", textContent: "Release" });
     give.title = "Put this back in the pool";
     give.onclick = async () => {
-      await window.delphi.tasks.queueRelease(t.id, "Released by hand from the queue view.");
+      await window.vesra.tasks.queueRelease(t.id, "Released by hand from the queue view.");
       render();
     };
     held.append(queueRow(t, [
@@ -6866,7 +6866,7 @@ async function renderSettings(root) {
   // moves with the layout.
   const bucket = el("div");
   await renderSettingsSections(bucket);
-  const settings = await window.delphi.settings.get();
+  const settings = await window.vesra.settings.get();
   const byTitle = new Map();
   for (const node of [...bucket.children]) {
     const h = node.querySelector(":scope > h3");
@@ -6892,7 +6892,7 @@ async function renderSettings(root) {
         settings[key] = value;
         apply(value);
         for (const x of seg.children) x.setAttribute("aria-pressed", String(x === b));
-        try { await window.delphi.settings.set({ [key]: value }); } catch (error) { notifyError(error); }
+        try { await window.vesra.settings.set({ [key]: value }); } catch (error) { notifyError(error); }
       };
       seg.append(b);
     }
@@ -6912,10 +6912,10 @@ async function renderSettings(root) {
     el("p", { className: "hint", style: "margin:0", textContent: "There is nothing to configure here yet. Which agent a tab starts is set under AI and agents, and what a project may do unattended is set in that project." }));
 
   const guardBox = card("Safety guard",
-    "Delphi checks an agent's commands before they run, so an irreversible one (a force push, a deleted folder) is stopped rather than undone afterwards. Whether an agent may work without that guard is decided per project.");
+    "Vesra checks an agent's commands before they run, so an irreversible one (a force push, a deleted folder) is stopped rather than undone afterwards. Whether an agent may work without that guard is decided per project.");
   const guardList = el("div", { className: "list-box" });
   guardBox.append(guardList);
-  window.delphi.projects.list().then((rows) => {
+  window.vesra.projects.list().then((rows) => {
     const live = rows.filter((p) => p.status !== "archived");
     if (!live.length) { guardList.replaceWith(el("p", { className: "hint", style: "margin:0", textContent: "No projects yet." })); return; }
     for (const p of live) {
@@ -6931,7 +6931,7 @@ async function renderSettings(root) {
   }).catch((error) => guardList.replaceWith(el("p", { className: "err-msg", textContent: String(error.message || error) })));
 
   const extBox = card("Extensions",
-    "Add-ons that contribute pages, tools and panels to Delphi. They are managed on their own screen.");
+    "Add-ons that contribute pages, tools and panels to Vesra. They are managed on their own screen.");
   const extGo = el("button", { className: "btn sm primary", type: "button", textContent: "Open Extensions" });
   extGo.onclick = () => {
     if (HOME_VIEWS.includes("extensions")) goTo({ view: "extensions" });
@@ -6939,10 +6939,10 @@ async function renderSettings(root) {
   };
   extBox.append(el("div", { className: "mc-actions" }, extGo));
 
-  // Integrations: the hosts and the agent that extensions use. Delphi stores the
+  // Integrations: the hosts and the agent that extensions use. Vesra stores the
   // host names and the agent choice, never a token.
   const integrationCards = () => {
-    const ext = window.delphi.extensions;
+    const ext = window.vesra.extensions;
     const setting = async (id, key, value) => { try { await ext.setSetting(id, key, value); } catch (error) { notifyError(error); } };
     const field = (label, value, placeholder, onSave) => {
       const input = el("input", { className: "field", value, placeholder, type: "text" });
@@ -7027,7 +7027,7 @@ async function renderSettings(root) {
     return [gh, ag];
   };
 
-  const about = card("About Delphi", "Version, updates, logs and a read-only health check of this install.");
+  const about = card("About Vesra", "Version, updates, logs and a read-only health check of this install.");
   const aboutDl = el("dl", { className: "kv" });
   about.append(aboutDl);
   const aboutMsg = el("span", { className: "hint" });
@@ -7043,25 +7043,25 @@ async function renderSettings(root) {
     }
     if (info.update) aboutMsg.textContent = `${info.update.tag} is available.`;
   };
-  window.delphi.app.about().then(paintAbout).catch((error) => { aboutMsg.textContent = String(error.message || error); });
+  window.vesra.app.about().then(paintAbout).catch((error) => { aboutMsg.textContent = String(error.message || error); });
   updateBtn.onclick = async () => {
     updateBtn.disabled = true; aboutMsg.textContent = "Checking...";
     try {
-      const r = await window.delphi.app.checkUpdate();
+      const r = await window.vesra.app.checkUpdate();
       aboutMsg.textContent = r.available ? `${r.update.tag} is available.` : "You are on the latest release.";
       if (r.available) {
         const get = el("button", { className: "btn sm", type: "button", textContent: "Download" });
-        get.onclick = () => window.delphi.openExternal(r.update.url);
+        get.onclick = () => window.vesra.openExternal(r.update.url);
         aboutMsg.append(" ", get);
       }
     } catch (error) { aboutMsg.textContent = String(error.message || error); }
     updateBtn.disabled = false;
   };
-  logsBtn.onclick = () => window.delphi.app.openLogs().catch(notifyError);
+  logsBtn.onclick = () => window.vesra.app.openLogs().catch(notifyError);
   doctorBtn.onclick = async () => {
     doctorBtn.disabled = true; doctorOut.hidden = false; doctorOut.textContent = "Running...";
     try {
-      const r = await window.delphi.app.doctor();
+      const r = await window.vesra.app.doctor();
       doctorOut.textContent = r.output.trim() || (r.ok ? "Nothing to report." : `doctor exited with ${r.code}`);
     } catch (error) { doctorOut.textContent = String(error.message || error); }
     doctorBtn.disabled = false;
@@ -7128,7 +7128,7 @@ async function renderSettings(root) {
 }
 
 async function renderSettingsSections(root) {
-  const settings = await window.delphi.settings.get();
+  const settings = await window.vesra.settings.get();
 
   // --- AI ------------------------------------------------------------------
   // Three ways in, and they are not equivalent. A CLI login spends a
@@ -7154,7 +7154,7 @@ async function renderSettingsSections(root) {
       el("span", { textContent: "Checking what this machine can reach" })));
     let providers = [];
     try {
-      providers = await window.delphi.ai.providers(force);
+      providers = await window.vesra.ai.providers(force);
       state.providers = providers;
     } catch (error) {
       providerList.append(el("div", { className: "err-msg", textContent: String(error.message || error) }));
@@ -7208,7 +7208,7 @@ async function renderSettingsSections(root) {
   });
 
   const paintKey = async () => {
-    const has = await window.delphi.ai.hasKey();
+    const has = await window.vesra.ai.hasKey();
     keyField.placeholder = has ? "A key is saved" : "sk-ant-...";
     keyField.value = "";
     clearBtn.style.display = has ? "" : "none";
@@ -7219,7 +7219,7 @@ async function renderSettingsSections(root) {
     const value = keyField.value.trim();
     if (!value) { keyMsg.className = "err-msg"; keyMsg.textContent = "Paste a key first."; return; }
     try {
-      await window.delphi.ai.setKey(value);
+      await window.vesra.ai.setKey(value);
       keyMsg.className = "ok-msg";
       keyMsg.textContent = "Saved, encrypted by the operating system.";
       await paintKey();
@@ -7232,7 +7232,7 @@ async function renderSettingsSections(root) {
 
   const clearBtn = el("button", { className: "btn sm danger", textContent: "Remove" });
   clearBtn.onclick = async () => {
-    await window.delphi.ai.setKey(null);
+    await window.vesra.ai.setKey(null);
     keyMsg.className = "hint";
     keyMsg.textContent = "Key removed.";
     await paintKey();
@@ -7257,7 +7257,7 @@ async function renderSettingsSections(root) {
   const harnessBox = el("div", { className: "setting", id: "settings-agents" });
   harnessBox.append(el("h3", { textContent: "Agents" }));
   harnessBox.append(el("p", {
-    textContent: "The coding agents that can run as a tab inside a project. Each one runs in the project's folder with Delphi's own MCP server attached, so it can read the pads, file tasks, and be seen doing it in History. Delphi never holds their credentials: each signs in its own way and Delphi only runs the binary.",
+    textContent: "The coding agents that can run as a tab inside a project. Each one runs in the project's folder with Vesra's own MCP server attached, so it can read the pads, file tasks, and be seen doing it in History. Vesra never holds their credentials: each signs in its own way and Vesra only runs the binary.",
   }));
 
   const harnessList = el("div", { className: "provider-list" });
@@ -7270,7 +7270,7 @@ async function renderSettingsSections(root) {
       el("span", { textContent: "Looking for the agents on this machine" })));
     let rows = [];
     try {
-      rows = await window.delphi.harnesses.list(force);
+      rows = await window.vesra.harnesses.list(force);
       state.harnesses = rows;
     } catch (error) {
       harnessList.append(el("div", { className: "err-msg", textContent: String(error.message || error) }));
@@ -7292,7 +7292,7 @@ async function renderSettingsSections(root) {
 
       const toggle = el("button", { className: "btn sm", textContent: h.enabled ? "Turn off" : "Turn on" });
       toggle.onclick = async () => {
-        await window.delphi.harnesses.update(h.id, { enabled: h.enabled ? 0 : 1 });
+        await window.vesra.harnesses.update(h.id, { enabled: h.enabled ? 0 : 1 });
         await paintHarnesses();
       };
       row.append(toggle);
@@ -7351,7 +7351,7 @@ async function renderSettingsSections(root) {
     // call would be dropped without an error.
     applyMotion(motionBox.checked);
     try {
-      const updated = await window.delphi.settings.set({ animations: motionBox.checked });
+      const updated = await window.vesra.settings.set({ animations: motionBox.checked });
       Object.assign(settings, updated);
       motionMsg.className = "ok-msg";
       motionMsg.textContent = "Saved";
@@ -7411,7 +7411,7 @@ async function renderSettingsSections(root) {
     const accel = [...parts, key].join("+");
     paint(accel);
     try {
-      await window.delphi.settings.setHotkey(accel);
+      await window.vesra.settings.setHotkey(accel);
       settings.hotkey = accel;
       status.className = "ok-msg";
       status.textContent = `Saved. ${accel} now shows and hides this panel.`;
@@ -7449,7 +7449,7 @@ async function renderSettingsSections(root) {
   box.onchange = async () => {
     try {
       // The window is rebuilt to apply this, so it will flicker once.
-      await window.delphi.settings.set({ panelMode: box.checked });
+      await window.vesra.settings.set({ panelMode: box.checked });
       modeMsg.className = "ok-msg";
       modeMsg.textContent = box.checked ? "Panel mode on" : "Normal window";
     } catch (e) {
@@ -7482,7 +7482,7 @@ async function renderSettingsSections(root) {
     let saved = value || "";
     input.onchange = async () => {
       try {
-        const updated = await window.delphi.settings.set({ [key]: input.value.trim() || null });
+        const updated = await window.vesra.settings.set({ [key]: input.value.trim() || null });
         Object.assign(settings, updated);
         saved = input.value.trim();
         msg.className = "ok-msg";
@@ -7539,10 +7539,10 @@ async function renderSettingsSections(root) {
   const openBtn = el("button", { className: "btn", textContent: "Open the folder" });
   const exportBtn = el("button", { className: "btn", textContent: "Rebuild now" });
   const vmsg = el("span", { className: "hint" });
-  openBtn.onclick = () => window.delphi.vault.reveal();
+  openBtn.onclick = () => window.vesra.vault.reveal();
   exportBtn.onclick = async () => {
     try {
-      const r = await window.delphi.vault.export();
+      const r = await window.vesra.vault.export();
       vmsg.className = "ok-msg";
       vmsg.textContent = `${r.notes} notes across ${r.projects} projects written`;
     } catch (e) { vmsg.className = "err-msg"; vmsg.textContent = e.message; }
@@ -7583,7 +7583,7 @@ async function renderSettingsSections(root) {
 
   const saveScratch = async (fields, msg, node) => {
     try {
-      const updated = await window.delphi.settings.set(fields);
+      const updated = await window.vesra.settings.set(fields);
       Object.assign(settings, updated);
       msg.className = "ok-msg";
       msg.textContent = "Saved";
@@ -7637,7 +7637,7 @@ async function renderSettingsSections(root) {
   let archived = [];
   let archivedError = null;
   try {
-    archived = await window.delphi.projects.archived();
+    archived = await window.vesra.projects.archived();
   } catch (e) {
     // Reported in place rather than allowed to throw. The rest of this page has
     // nothing to do with the archive, and losing every other setting because one
@@ -7672,7 +7672,7 @@ async function renderSettingsSections(root) {
       restore.onclick = async () => {
         restore.disabled = true;
         try {
-          await window.delphi.projects.update(p.id, { status: "active" });
+          await window.vesra.projects.update(p.id, { status: "active" });
         } catch (e) {
           msg.className = "err-msg";
           msg.textContent = e.message;
@@ -7719,7 +7719,7 @@ async function renderSettingsSections(root) {
 async function paintDataInfo(section, dl) {
   let info = null;
   try {
-    const ask = window.delphi.app && window.delphi.app.dataInfo;
+    const ask = window.vesra.app && window.vesra.app.dataInfo;
     info = typeof ask === "function" ? await ask() : null;
   } catch { info = null; }
 
@@ -7749,6 +7749,12 @@ async function paintDataInfo(section, dl) {
   pathRow("Settings", dir ? `${dir.replace(/[\\/]+$/, "")}/settings.json` : null);
   dl.append(el("dt", { textContent: "History" }), el("dd", { textContent: "Every change is recorded and can be reversed." }));
 
+  // The Delphi folder could not be copied, so it is still the live one. Unlike the
+  // notice below this stays until the cause is fixed.
+  if (info && info.migrationNotice) {
+    section.append(el("div", { className: "data-warn", role: "alert" }, el("span", { textContent: info.migrationNotice })));
+  }
+
   // Shown until acknowledged, then not again for that path. A notice on every
   // visit is one people learn to scroll past, which is worse than none. The
   // wording never says delete: the other file holds work this one lacks, and
@@ -7763,7 +7769,7 @@ async function paintDataInfo(section, dl) {
     seen.onclick = async () => {
       seen.disabled = true;
       try {
-        await window.delphi.settings.set({ checkoutNoticeSeen: other });
+        await window.vesra.settings.set({ checkoutNoticeSeen: other });
         note.remove();
       } catch (error) {
         seen.disabled = false;
@@ -7801,14 +7807,14 @@ const STATUSES = [
  *
  * The same test as inferAuthorType in sheet/format.js. Keep the two identical,
  * or the rail and the text format will disagree about who said something. The
- * colon is what an actor launched by Delphi carries (claude-code:12).
+ * colon is what an actor launched by Vesra carries (claude-code:12).
  */
 const isAgent = (name) => /claude|copilot|codex|cursor|agent|gpt|bot|runner|:/i.test(String(name || ""));
 
 /** An entry's author is software. What the writer recorded wins over the name. */
 const entryIsAgent = (entry) => entry.author_type ? entry.author_type !== "human" : isAgent(entry.author);
 
-// The text format's sigils, so the rail reads the way `delphi cat` prints.
+// The text format's sigils, so the rail reads the way `vesra cat` prints.
 const SIGILS = { say: ">", agent: "@", run: "$", ask: "?", decide: "=", note: "!" };
 const KIND_WORD = { say: "said", agent: "agent said", run: "ran", ask: "asked", decide: "decided", note: "note" };
 const NOTE_KINDS = ["decision", "gotcha", "reference", "note"];
@@ -7913,7 +7919,7 @@ function gap(fromIso, toIso) {
 function handoffText(detail) {
   const t = detail.task;
   const lines = [
-    `Delphi task ${t.id}: ${t.title}`,
+    `Vesra task ${t.id}: ${t.title}`,
     detail.project ? `Project: ${detail.project.name}` : null,
     `Status: ${t.status}   Priority: ${t.priority}` +
       (t.due ? `   Due: ${t.due}` : "") +
@@ -7944,7 +7950,7 @@ function handoffText(detail) {
 
   lines.push(
     "",
-    "To act on this through the Delphi MCP server:",
+    "To act on this through the Vesra MCP server:",
     `  update_task(id: ${t.id}, status: "doing")`,
     `  update_task(id: ${t.id}, status: "done")`,
     "  add_note(project, title, body, kind) for anything worth keeping afterwards"
@@ -8177,7 +8183,7 @@ async function wbGuard(taskId, fn) {
 /** Update from base, said in the module's own words whichever way it went. */
 async function wbUpdate(wb) {
   try {
-    const r = await window.delphi.workbench.update(wb.id);
+    const r = await window.vesra.workbench.update(wb.id);
     if (r.ok) notify(`Updated from ${wb.base}. ${r.words}`);
     else notifyError(r.conflict && r.conflict.files && r.conflict.files.length
       ? `${r.words} Clashing: ${r.conflict.files.join(", ")}.` : r.words);
@@ -8198,7 +8204,7 @@ function finishWorkbench(wbId, taskId, opts = {}) {
 
 async function finishFlow(wbId, taskId, { title = "", after = null } = {}) {
   const done = async () => { if (after) await after(); };
-  const wbApi = window.delphi.workbench;
+  const wbApi = window.vesra.workbench;
   try {
     let st = await wbApi.status(wbId, { fresh: true });
 
@@ -8210,7 +8216,7 @@ async function finishFlow(wbId, taskId, { title = "", after = null } = {}) {
       return;
     }
 
-    // A repository inside the folder, or a file Delphi cannot read, stops
+    // A repository inside the folder, or a file Vesra cannot read, stops
     // Finish outright, and asked first: a nested repository looks like an
     // unsaved folder, and committing it would record a link to it and none
     // of its files.
@@ -8288,7 +8294,7 @@ async function finishFlow(wbId, taskId, { title = "", after = null } = {}) {
         // No pull request and no page to open one on: stop here, with the
         // folder still in place, rather than finish as though it had worked.
         if (!made.url) { notifyError(made.reason || "Could not open a pull request."); return; }
-        window.delphi.openExternal(made.url);
+        window.vesra.openExternal(made.url);
         if (made.reason) notify(made.reason);
       }
     }
@@ -8322,7 +8328,7 @@ async function finishFlow(wbId, taskId, { title = "", after = null } = {}) {
         actions: [{ label: "Leave it", value: null }, { label: "Mark done", value: "done", kind: "primary" }],
       });
       if (mark === "done") {
-        await window.delphi.tasks.update(taskId, { status: "done" });
+        await window.vesra.tasks.update(taskId, { status: "done" });
         await done();
       }
     }
@@ -8382,7 +8388,7 @@ async function showBusy(taskId, error) {
   if (!running.length) { notifyError(error); return; }
   let mine = new Set();
   try {
-    const d = await window.delphi.tasks.detail(taskId);
+    const d = await window.vesra.tasks.detail(taskId);
     mine = new Set(((d && d.comments) || []).filter(isRunning).map((c) => c.id));
   } catch {}
   let jump = null;
@@ -8396,7 +8402,7 @@ async function showBusy(taskId, error) {
       const stop = el("button", { className: "ts-linkbtn ts-stop", type: "button", textContent: "Stop" });
       stop.onclick = async () => {
         try {
-          await window.delphi.sheets.interrupt(id);
+          await window.vesra.sheets.interrupt(id);
           stop.textContent = "Stopping";
           stop.disabled = true;
         } catch (e) { notifyError(e); }
@@ -8504,7 +8510,7 @@ function discardWorkbench(wbId, taskId, opts = {}) {
 
 async function discardFlow(wbId, taskId, { after = null } = {}) {
   let plan;
-  try { plan = await window.delphi.workbench.discardPlan(wbId); } catch (error) { notifyError(error); return; }
+  try { plan = await window.vesra.workbench.discardPlan(wbId); } catch (error) { notifyError(error); return; }
   // A folder git cannot read is left alone by Discard, which is right: there
   // is no way to keep a copy of what cannot be read. Said, with nothing to type.
   const blocked = plan.blocked || (plan.unreadable ? { message: plan.unreadable } : null);
@@ -8572,7 +8578,7 @@ async function discardFlow(wbId, taskId, { after = null } = {}) {
   });
   if (choice !== "discard") return;
   try {
-    const r = await window.delphi.workbench.discard(wbId, input.value, plan.confirm ? { confirm: plan.confirm } : {});
+    const r = await window.vesra.workbench.discard(wbId, input.value, plan.confirm ? { confirm: plan.confirm } : {});
     // The Sheet has the same sentence, from the module's own note.
     notify(`Discarded.${keptWords(r)}${cleanupWords(r)}`);
     noticeKept(r);
@@ -8590,7 +8596,7 @@ async function discardFlow(wbId, taskId, { after = null } = {}) {
  * A repository's Workbench settings: where a Workbench branches from, what
  * runs once its folder exists, and which untracked files are copied in.
  *
- * A null base branch or setup command means Delphi works it out at Start, and
+ * A null base branch or setup command means Vesra works it out at Start, and
  * the first Start writes the detected command back here. Each field says which
  * it is showing, so nobody edits a value thinking it was typed by a person.
  */
@@ -8614,9 +8620,9 @@ async function repoWorkbenchSettings(repo) {
           "Where every Workbench branch starts from, and what Update brings in. Empty means detect: origin's default branch, then main, then master."),
         row(setup, "Setup command", repo.setup_cmd == null ? "detected at Start" : Number(repo.setup_cmd_detected) === 1 ? "detected" : null,
           repo.setup_cmd == null
-            ? "Runs in a new Workbench once its folder exists. Delphi looks at the lockfiles at the first Start and writes what it finds here."
+            ? "Runs in a new Workbench once its folder exists. Vesra looks at the lockfiles at the first Start and writes what it finds here."
             : Number(repo.setup_cmd_detected) === 1
-              ? "Runs in a new Workbench once its folder exists. This is what Delphi found; edit it and it is yours. Empty runs nothing."
+              ? "Runs in a new Workbench once its folder exists. This is what Vesra found; edit it and it is yours. Empty runs nothing."
               : "Runs in a new Workbench once its folder exists, as last set. Empty runs nothing."),
         row(copy, "Files to copy", repo.copy_files == null ? "default" : null,
           "Untracked files copied from the main checkout into each new Workbench, comma separated. Never overwrites, and only files inside the repository."),
@@ -8631,7 +8637,7 @@ async function repoWorkbenchSettings(repo) {
     // typed, and leaves "detect at Start" alone when nothing ever was.
     if (!(repo.setup_cmd == null && !values.setup)) fields.setup_cmd = values.setup;
     try {
-      await window.delphi.repos.update(repo.id, fields);
+      await window.vesra.repos.update(repo.id, fields);
       notify(`Workbench settings saved for ${repo.name}.`);
       return true;
     } catch (error) {
@@ -8666,7 +8672,7 @@ function pickRepo(list) {
 
 // Subscribed once, here, because preload has no way to unsubscribe. Starting
 // is remembered per task; an open task panel is told so it can redraw.
-window.delphi.onWorkbenchEvent((e) => {
+window.vesra.onWorkbenchEvent((e) => {
   if (e.phase === "ready" || e.phase === "failed") wbStarting.delete(e.taskId);
   else wbStarting.set(e.taskId, e);
   if (e.phase === "failed") notifyError(e.text);
@@ -8679,12 +8685,12 @@ window.delphi.onWorkbenchEvent((e) => {
 // and stacked they would all be answered by the first keypress. Each waits
 // for the one before it, and is skipped if its Workbench went meanwhile.
 let promptQueue = Promise.resolve();
-window.delphi.onWorkbenchPrompt((p) => {
+window.vesra.onWorkbenchPrompt((p) => {
   promptQueue = promptQueue.then(() => donePrompt(p)).catch((error) => notifyError(error));
 });
 
 async function donePrompt(p) {
-  const still = await window.delphi.workbench.forTask(p.taskId).catch(() => null);
+  const still = await window.vesra.workbench.forTask(p.taskId).catch(() => null);
   if (!still || still.id !== p.workbenchId) return;
   const go = await wbDialog({
     title: "Finish the Workbench too?",
@@ -8804,7 +8810,7 @@ function runPre(b) {
   return b.pre;
 }
 
-window.delphi.onSheetRunOutput(({ entryId, taskId, chunk, chunks, truncated }) => {
+window.vesra.onSheetRunOutput(({ entryId, taskId, chunk, chunks, truncated }) => {
   const b = runBuffer(entryId, taskId);
   // The main process may batch pieces, and may skip some when they come too
   // fast; skipped output is in the log, which is read in full once it ends.
@@ -8827,7 +8833,7 @@ window.delphi.onSheetRunOutput(({ entryId, taskId, chunk, chunks, truncated }) =
   if (!b.frame) b.frame = requestAnimationFrame(() => runFlush(b));
 });
 
-window.delphi.onSheetRunDone(({ entryId, taskId, entry }) => {
+window.vesra.onSheetRunDone(({ entryId, taskId, entry }) => {
   const b = runBuffers.get(entryId);
   if (b) {
     if (b.frame) cancelAnimationFrame(b.frame);
@@ -8856,7 +8862,7 @@ window.delphi.onSheetRunDone(({ entryId, taskId, entry }) => {
 async function openTaskSheet(taskId) {
   if (openSheet) await openSheet.close();
 
-  let detail = await window.delphi.tasks.detail(taskId);
+  let detail = await window.vesra.tasks.detail(taskId);
   if (!detail) return;
 
   let pane = "details";   // details | activity
@@ -8888,13 +8894,13 @@ async function openTaskSheet(taskId) {
   };
 
   const reload = async () => {
-    detail = await window.delphi.tasks.detail(taskId);
+    detail = await window.vesra.tasks.detail(taskId);
     if (!detail) return;
     paintAll();
   };
 
   const write = async (fields, note) => {
-    await window.delphi.tasks.update(taskId, fields);
+    await window.vesra.tasks.update(taskId, fields);
     flash(note);
     await reload();
     refresh();
@@ -8937,7 +8943,7 @@ async function openTaskSheet(taskId) {
       flash(`handed to ${run.harness_label}`);
       // The list is asked for now rather than on the next runs-changed, so
       // the chip is there the moment the dialog closes.
-      try { state.runs = await window.delphi.runs.list({ limit: 300 }); } catch {}
+      try { state.runs = await window.vesra.runs.list({ limit: 300 }); } catch {}
       paintRunsLive();
     };
 
@@ -8955,7 +8961,7 @@ async function openTaskSheet(taskId) {
     del.setAttribute("aria-label", "Delete task");
     del.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M9 7V5h6v2M7 7l1 13h8l1-13"/></svg>';
     del.onclick = async () => {
-      await window.delphi.tasks.remove(taskId);
+      await window.vesra.tasks.remove(taskId);
       await closeSheet();
       // Said at the moment it happens, because that is when someone needs to
       // know it can be taken back.
@@ -9048,7 +9054,7 @@ async function openTaskSheet(taskId) {
   async function wbStartNow() {
     let opts = {};
     try {
-      const list = await window.delphi.workbench.candidates(taskId);
+      const list = await window.vesra.workbench.candidates(taskId);
       if (list.length > 1) {
         const pick = await pickRepo(list);
         if (!pick) return;
@@ -9060,7 +9066,7 @@ async function openTaskSheet(taskId) {
     wbStarting.set(taskId, { phase: "starting", text: "Starting" });
     paintWorkbench();
     try {
-      const made = await window.delphi.workbench.start(taskId, opts);
+      const made = await window.vesra.workbench.start(taskId, opts);
       if (made.warnings && made.warnings.length) notify(made.warnings.join(" "));
     } catch (error) {
       wbStarting.delete(taskId);
@@ -9112,14 +9118,14 @@ async function openTaskSheet(taskId) {
 
   async function wbOpen(wb, target) {
     try {
-      const r = await window.delphi.workbench.open(wb.id, target);
+      const r = await window.vesra.workbench.open(wb.id, target);
       flash(`opened in ${r.via === "folder" ? "the file browser" : r.via}`);
     } catch (error) { notifyError(error); }
   }
 
   async function wbShowAdvanced(wb) {
     try {
-      wbAdv = { id: wb.id, data: await window.delphi.workbench.advanced(wb.id) };
+      wbAdv = { id: wb.id, data: await window.vesra.workbench.advanced(wb.id) };
       wbAdvOpen = true;
     } catch (error) { notifyError(error); return; }
     paintAdvanced();
@@ -9203,7 +9209,7 @@ async function openTaskSheet(taskId) {
     if (look.cls === "missing") {
       wbSlot.append(
         btn("Recreate", "primary", () => wbDo(async () => {
-          await window.delphi.workbench.recreate(wb.id);
+          await window.vesra.workbench.recreate(wb.id);
           flash("folder recreated");
         }), `Puts the folder back at ${wb.path}, on ${wb.branch}`),
         btn("Forget", "", async () => {
@@ -9212,7 +9218,7 @@ async function openTaskSheet(taskId) {
             lead: `The folder is already gone. The branch ${wb.branch} is left exactly as it is.`,
             actions: [{ label: "Cancel", value: null }, { label: "Forget", value: "forget", kind: "primary" }],
           });
-          if (go) wbDo(() => window.delphi.workbench.forget(wb.id));
+          if (go) wbDo(() => window.vesra.workbench.forget(wb.id));
         }));
       return;
     }
@@ -9240,7 +9246,7 @@ async function openTaskSheet(taskId) {
 
     if (parked) {
       wbSlot.append(btn("Resume", "primary", () => wbDo(async () => {
-        await window.delphi.workbench.resume(wb.id);
+        await window.vesra.workbench.resume(wb.id);
         flash("resumed");
       })), split);
     } else {
@@ -9260,9 +9266,9 @@ async function openTaskSheet(taskId) {
       const showing = wbAdv && wbAdv.id === wb.id;
       wbMenu(more, [
         parked
-          ? wbMenuItem("Resume", null, () => wbDo(() => window.delphi.workbench.resume(wb.id)))
+          ? wbMenuItem("Resume", null, () => wbDo(() => window.vesra.workbench.resume(wb.id)))
           : wbMenuItem("Park", null, () => wbDo(async () => {
-              await window.delphi.workbench.park(wb.id);
+              await window.vesra.workbench.park(wb.id);
               flash("parked");
             })),
         wbMenuItem(`Update from ${wb.base}`, null, () => wbDo(() => wbUpdate(wb))),
@@ -9330,7 +9336,7 @@ async function openTaskSheet(taskId) {
     const tw = el("span", { className: "tw", textContent: "▶" });
     tw.setAttribute("aria-hidden", "true");
     adv.append(el("summary", {}, tw, "Workbench, advanced", el("span", { className: "grow" }),
-      el("span", { className: "wb-adv-why", textContent: "What Delphi did, in git's words" })));
+      el("span", { className: "wb-adv-why", textContent: "What Vesra did, in git's words" })));
     const grid = el("div", { className: "wb-adv-grid" });
     for (const [k, v] of [["Branch", a.branch], ["Folder", a.path], ["Based on", a.base], ["Repository", a.repo]]) {
       grid.append(el("span", { className: "k", textContent: k }), el("span", { className: "v", textContent: v || "" }),
@@ -9347,7 +9353,7 @@ async function openTaskSheet(taskId) {
         el("span", { className: "why", textContent: why(cmd) }), copyBtn(cmd, "Copy command")));
     }
     if (a.unmanaged && a.unmanaged.length) {
-      body.append(el("h5", { textContent: "Folders found here that Delphi does not manage" }));
+      body.append(el("h5", { textContent: "Folders found here that Vesra does not manage" }));
       for (const u of a.unmanaged) {
         body.append(el("div", { className: "wb-cmd" }, el("code", { textContent: u.path }),
           el("span", { className: "why", textContent: u.branch || "" })));
@@ -9597,7 +9603,7 @@ async function openTaskSheet(taskId) {
     const add = el("input", { className: "ts-add", placeholder: "＋  Add a subtask" });
     add.onkeydown = async (e) => {
       if (e.key !== "Enter" || !add.value.trim()) return;
-      await window.delphi.tasks.create({ title: add.value.trim(), parentId: taskId });
+      await window.vesra.tasks.create({ title: add.value.trim(), parentId: taskId });
       add.value = "";
       await reload();
       refresh();
@@ -9612,7 +9618,7 @@ async function openTaskSheet(taskId) {
     // Named apart from the sheet's own write(), which takes a note to flash and
     // acts on the parent.
     const save = async (fields) => {
-      await window.delphi.tasks.update(s.id, fields);
+      await window.vesra.tasks.update(s.id, fields);
       await reload();
       refresh();
     };
@@ -9735,7 +9741,7 @@ async function openTaskSheet(taskId) {
 
   async function loadOutput(id) {
     try {
-      const log = await window.delphi.sheets.log(id);
+      const log = await window.vesra.sheets.log(id);
       outputText.set(id, { text: stripAnsi(log.text || ""), truncated: !!log.truncated });
     } catch (error) {
       outputText.set(id, { error: String(error.message || error) });
@@ -9751,7 +9757,7 @@ async function openTaskSheet(taskId) {
         label: kind[0].toUpperCase() + kind.slice(1),
         run: async () => {
           try {
-            await window.delphi.sheets.file(entry.id, kind, null);
+            await window.vesra.sheets.file(entry.id, kind, null);
             flash(`filed as ${kind}`);
           } catch (error) { flash(String(error.message || error)); }
           await reload();
@@ -9806,7 +9812,7 @@ async function openTaskSheet(taskId) {
       promoted ? "minus" : "plus", promoted ? "on" : "");
     pro.setAttribute("aria-pressed", String(promoted));
     pro.onclick = async () => {
-      try { await window.delphi.sheets.promote(entry.id, !promoted); } catch (error) { flash(String(error.message || error)); }
+      try { await window.vesra.sheets.promote(entry.id, !promoted); } catch (error) { flash(String(error.message || error)); }
       await reload();
     };
 
@@ -9823,13 +9829,13 @@ async function openTaskSheet(taskId) {
     const cp = act("copy", copyLabel, "copy");
     cp.onclick = async (e) => {
       try {
-        await window.delphi.sheets.copy(entry.id, { withOutput: entry.kind === "run" && e.shiftKey });
+        await window.vesra.sheets.copy(entry.id, { withOutput: entry.kind === "run" && e.shiftKey });
         railCopied(cp, "Copied");
       } catch (error) { flash(String(error.message || error)); }
     };
 
     const kill = act("delete", "Delete entry", "x", "kill");
-    kill.onclick = async () => { await window.delphi.tasks.uncomment(entry.id); await reload(); };
+    kill.onclick = async () => { await window.vesra.tasks.uncomment(entry.id); await reload(); };
     return acts;
   }
 
@@ -9863,7 +9869,7 @@ async function openTaskSheet(taskId) {
       stop.title = presses ? "It has not stopped. Kill it outright." : "Interrupt it, as Ctrl-C would";
       stop.onclick = async () => {
         try {
-          await window.delphi.sheets.interrupt(entry.id);
+          await window.vesra.sheets.interrupt(entry.id);
           runKills.set(entry.id, presses + 1);
         } catch (error) { notifyError(error); }
         paintRail();
@@ -9937,7 +9943,7 @@ async function openTaskSheet(taskId) {
       } else {
         b.title = `Decide: ${option.label}`;
         b.onclick = async () => {
-          try { await window.delphi.sheets.decide(entry.id, option.key, null); } catch (error) { flash(String(error.message || error)); }
+          try { await window.vesra.sheets.decide(entry.id, option.key, null); } catch (error) { flash(String(error.message || error)); }
           await reload();
         };
       }
@@ -10065,7 +10071,7 @@ async function openTaskSheet(taskId) {
     copyAll.append(tsIcon("copy"));
     copyAll.onclick = async () => {
       try {
-        await window.delphi.sheets.copyAll(taskId, { ledger: railLedger });
+        await window.vesra.sheets.copyAll(taskId, { ledger: railLedger });
         copyAll.classList.add("on");
         copyAll.title = "Copied";
         setTimeout(() => { copyAll.classList.remove("on"); copyAll.title = copyAllLabel; }, 1200);
@@ -10215,13 +10221,13 @@ async function openTaskSheet(taskId) {
         // Resolves once the command has started, or been refused by the
         // guard; its output follows on onSheetRunOutput. Opened straight
         // away, because whoever typed it is waiting to see what it says.
-        const entry = await window.delphi.sheets.run(taskId, c.command);
+        const entry = await window.vesra.sheets.run(taskId, c.command);
         if (entry && entry.id != null) {
           outputOpen.add(entry.id);
           if (isRunning(entry) && !runsEnded.has(entry.id)) runBuffer(entry.id, taskId);
         }
-      } else if (c.kind === "ask") await window.delphi.sheets.ask(taskId, c.question, c.options);
-      else await window.delphi.sheets.append(taskId, { kind: c.kind, body: c.body });
+      } else if (c.kind === "ask") await window.vesra.sheets.ask(taskId, c.question, c.options);
+      else await window.vesra.sheets.append(taskId, { kind: c.kind, body: c.body });
     } catch (error) {
       sending = false;
       senseComposer(String(error.message || error));
@@ -10230,7 +10236,7 @@ async function openTaskSheet(taskId) {
     sending = false;
     composer.value = "";
     senseComposer();
-    detail = await window.delphi.tasks.detail(taskId) || detail;
+    detail = await window.vesra.tasks.detail(taskId) || detail;
     paintAll({ stick: true });
   };
   composer.oninput = () => senseComposer();
@@ -10271,7 +10277,7 @@ async function openTaskSheet(taskId) {
     try {
       do {
         liveAgain = false;
-        const next = await window.delphi.tasks.detail(taskId);
+        const next = await window.vesra.tasks.detail(taskId);
         if (openSheet !== handle) return;
         if (!next) return;
         if (JSON.stringify(next) === JSON.stringify(detail)) continue;
@@ -10308,7 +10314,7 @@ async function openTaskSheet(taskId) {
     if (title.value.trim() && title.value !== detail.task.title) updates.title = title.value.trim();
     overlay.remove();
     if (Object.keys(updates).length) {
-      await window.delphi.tasks.update(taskId, updates);
+      await window.vesra.tasks.update(taskId, updates);
       refresh();
     }
   };
@@ -10365,9 +10371,9 @@ const HOME_PAGES = {
   today: ["Today", "What is due, what needs you, what changed, and what your agents are doing"],
   inbox: ["Needs you", "What waits on you, across all projects: agents paused until you answer, finished runs to review, and proposals about where an item belongs. Answering here clears it everywhere."],
   runs: ["Runs", "Agents working for you, across every project. Each run has its own Workbench and its own live Sheet; open one to watch it."],
-  memory: ["Memory", "What Delphi and your agents remember: the notes you keep, the bank agents write to, and how they connect"],
+  memory: ["Memory", "What Vesra and your agents remember: the notes you keep, the bank agents write to, and how they connect"],
   extensions: ["Extensions", "What is installed and on, the library, and what each extension is allowed to do"],
-  settings: ["Settings", "How Delphi looks, which agents it may run, where it keeps things and what it is allowed to do"],
+  settings: ["Settings", "How Vesra looks, which agents it may run, where it keeps things and what it is allowed to do"],
 };
 const RUN_OPEN = ["queued", "needs_approval", "running", "waiting_on_human"];
 const RUN_WAITING = ["needs_approval", "waiting_on_human"];
@@ -10409,7 +10415,7 @@ async function reloadRuns() {
     do {
       runsAgain = false;
       let next;
-      try { next = await window.delphi.runs.list({ limit: 300 }); } catch { return; }
+      try { next = await window.vesra.runs.list({ limit: 300 }); } catch { return; }
       if (JSON.stringify(next) === JSON.stringify(state.runs)) continue;
       state.runs = next;
       paintRunsLive();
@@ -10750,10 +10756,10 @@ async function limitsDialog() {
   });
   if (!ok) return;
   try {
-    const saved = await window.delphi.settings.set({ jobConcurrency: global, jobHarnessLimits: per });
+    const saved = await window.vesra.settings.set({ jobConcurrency: global, jobHarnessLimits: per });
     const kept = saved && Number(saved.jobConcurrency) === global;
     state.settings = saved || state.settings;
-    if (!kept) notify("Delphi did not keep that: this version does not accept agent limits from the window yet. They can be set in settings.json as jobConcurrency and jobHarnessLimits.", { error: true });
+    if (!kept) notify("Vesra did not keep that: this version does not accept agent limits from the window yet. They can be set in settings.json as jobConcurrency and jobHarnessLimits.", { error: true });
   } catch (error) { notifyError(error); }
   paintRunsLive();
 }
@@ -10776,7 +10782,7 @@ async function stopRun(run) {
   if (stopAsked.has(run.id) && Date.now() - stopAsked.get(run.id) >= KILL_AFTER_MS) {
     // A second stop on a live run is the dispatcher's kill: SIGKILL to the
     // agent's whole process group, no grace period.
-    return runAct(() => window.delphi.runs.stop(run.id));
+    return runAct(() => window.vesra.runs.stop(run.id));
   }
   const label = run.harness_label || run.harness;
   const where = run.workbench && run.workbench.branch ? el("div", { className: "grp" },
@@ -10794,7 +10800,7 @@ async function stopRun(run) {
   // Repainted once the grace period is over, so Stop turns into Kill without
   // anything else having to happen first.
   setTimeout(() => { if (onHomeView()) repaintKeepingFocus(); }, KILL_AFTER_MS + 100);
-  await runAct(() => window.delphi.runs.stop(run.id));
+  await runAct(() => window.vesra.runs.stop(run.id));
 }
 
 function stopButton(run) {
@@ -10878,7 +10884,7 @@ function queuedRow(run, index = 0, queue = []) {
   const s = el("div", { className: "s" }, projectDot(run.project_id), el("span", { textContent: run.project_name || "" }),
     runStateChip(run), el("span", { textContent: whyQueued(run) }));
   const remove = withData(el("button", { className: "ts-linkbtn", type: "button", textContent: "Remove", title: "Take it out of the queue. Nothing has run." }), { act: "remove" });
-  remove.onclick = () => runAct(() => window.delphi.runs.stop(run.id));
+  remove.onclick = () => runAct(() => window.vesra.runs.stop(run.id));
   const acts = el("div", { className: "acts" });
   const lead = [agentAvatar(run.harness, run.harness_label)];
   if (reorderOn() && queue.length > 1) {
@@ -10944,7 +10950,7 @@ function finishedRow(run) {
     // The dispatcher's own way to carry on: a reply queues the job again,
     // resuming the agent's session when it has one.
     const retry = el("button", { className: "ts-linkbtn", type: "button", textContent: "Retry" });
-    retry.onclick = () => runAct(() => window.delphi.runs.reply(run.id, "Try again from where you stopped."));
+    retry.onclick = () => runAct(() => window.vesra.runs.reply(run.id, "Try again from where you stopped."));
     acts.append(retry);
   }
   if (run.review) {
@@ -11010,7 +11016,7 @@ function approvalRow(run) {
     const go = () => {
       const why = field.value.trim();
       send.disabled = true;
-      sendDraft(reasonKey, () => window.delphi.runs.reject(run.id, why || null));
+      sendDraft(reasonKey, () => window.vesra.runs.reject(run.id, why || null));
     };
     send.onclick = go;
     field.onkeydown = (e) => {
@@ -11027,7 +11033,7 @@ function approvalRow(run) {
   // the click is refused rather than approved unseen. Sent once the run
   // carries it; until then the dispatcher compares at spawn as before.
   const seen = run.harness_hash_now || null;
-  approve.onclick = () => { approve.disabled = true; sendDraft(approveKey, () => window.delphi.runs.approve(run.id, seen ? { harnessHash: seen } : {})); };
+  approve.onclick = () => { approve.disabled = true; sendDraft(approveKey, () => window.vesra.runs.approve(run.id, seen ? { harnessHash: seen } : {})); };
   if (runRefused.has(approveKey)) main.append(refusedLine(approveKey));
   const reject = withData(el("button", { className: "btn no", type: "button", textContent: rejecting ? "Cancel" : "Reject" }), { act: "reject" });
   reject.onclick = () => {
@@ -11057,7 +11063,7 @@ async function askFor(run) {
   if (!run.task_id) return null;
   let ask = null;
   try {
-    const read = await window.delphi.sheets.read(run.task_id, { mode: "tail", n: 80 });
+    const read = await window.vesra.sheets.read(run.task_id, { mode: "tail", n: 80 });
     const entries = (read && read.entries) || [];
     const answered = new Set(entries.filter((e) => e.kind === "decide" && e.ref_id).map((e) => e.ref_id));
     ask = [...entries].reverse().find((e) => e.kind === "ask" && !answered.has(e.id) && (!run.actor || e.author === run.actor)) || null;
@@ -11086,7 +11092,7 @@ function questionRow(run) {
 
   const options = ask && ask.meta && Array.isArray(ask.meta.options) ? ask.meta.options : [];
   if (isAnswered(run)) {
-    main.append(el("div", { className: "why", textContent: "Answered. The run carries on the next time Delphi checks, within a minute." }));
+    main.append(el("div", { className: "why", textContent: "Answered. The run carries on the next time Vesra checks, within a minute." }));
     row.append(agentAvatar(run.harness, run.harness_label), main, waitingSide(run, []));
     return row;
   }
@@ -11100,7 +11106,7 @@ function questionRow(run) {
         // Answering on the Sheet is what resumes the job: the dispatcher sees
         // the decision against its agent's question and queues the next turn.
         runAct(async () => {
-          await window.delphi.sheets.decide(ask.id, o.key, null);
+          await window.vesra.sheets.decide(ask.id, o.key, null);
           answeredRuns.set(run.id, run.updated_at);
           paintRunsLive();
         });
@@ -11122,7 +11128,7 @@ function questionRow(run) {
     const text = field.value.trim();
     if (!text) { field.focus(); return; }
     send.disabled = true;
-    sendDraft(replyKey, () => window.delphi.runs.reply(run.id, text));
+    sendDraft(replyKey, () => window.vesra.runs.reply(run.id, text));
   };
   send.onclick = go;
   field.onkeydown = (e) => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); go(); } };
@@ -11165,11 +11171,11 @@ const isToday = (stamp) => TIME.dayOf(stamp) === today();
 async function renderRuns(root) {
   // Arriving on the page refetches the list, which may have drifted while it
   // was not on screen; the skeleton holds the place until it lands.
-  if (state.entering && window.delphi.runs && typeof window.delphi.runs.list === "function") {
+  if (state.entering && window.vesra.runs && typeof window.vesra.runs.list === "function") {
     const loading = plSkeleton("runs");
     root.append(loading);
     try {
-      const next = await window.delphi.runs.list({ limit: 300 });
+      const next = await window.vesra.runs.list({ limit: 300 });
       if (root !== $("content")) return;
       state.runs = next;
       renderSidebar();
@@ -11402,7 +11408,7 @@ function paintTitleLive() {
  */
 async function handToAgent(detail) {
   if (!state.harnesses.length) {
-    try { state.harnesses = await window.delphi.harnesses.list(); } catch {}
+    try { state.harnesses = await window.vesra.harnesses.list(); } catch {}
   }
   const agents = enabledAgents();
   const projectId = detail.project ? detail.project.id : detail.task.project_id;
@@ -11460,7 +11466,7 @@ async function handToAgent(detail) {
       go.disabled = true;
       refusal.hidden = true;
       try {
-        const run = await window.delphi.runs.create({ projectId, harness: picker.value, request: request.value, taskId: detail.task.id, kind });
+        const run = await window.vesra.runs.create({ projectId, harness: picker.value, request: request.value, taskId: detail.task.id, kind });
         state.lastHandAgent = picker.value;
         state.lastHandKind = kind;
         finish(run);
@@ -11597,7 +11603,7 @@ function notifyUndo(text, auditIds, after = null) {
   const ids = (auditIds || []).filter((id) => id != null);
   notifyAction(text, ids.length ? "Undo" : null, async () => {
     try {
-      for (const id of [...ids].reverse()) await window.delphi.audit.undo(id);
+      for (const id of [...ids].reverse()) await window.vesra.audit.undo(id);
       notify("Undone.");
     } catch (error) {
       notifyError(error);
@@ -11724,7 +11730,7 @@ function itemMenu(item, x, y, { after = null, onClose = null, onDelete = null } 
 
 async function dissociateHere(item, projectId, after = null) {
   try {
-    const r = await window.delphi.items.dissociate(item.entity, item.id, projectId);
+    const r = await window.vesra.items.dissociate(item.entity, item.id, projectId);
     notifyUndo(`No longer shown in ${projectNameOf(projectId)}. It still lives in ${item.homeName}.`, [r && r.auditId], after);
   } catch (error) {
     notifyRefusal(error);
@@ -11745,12 +11751,12 @@ async function deleteItem(item, { after = null, onDelete = null } = {}) {
     if (!ok) return;
   }
   try {
-    if (item.entity === "task") await window.delphi.tasks.remove(item.id);
-    else if (item.entity === "note") await window.delphi.notes.remove(item.id);
-    else if (item.entity === "link") await window.delphi.links.remove(item.id);
+    if (item.entity === "task") await window.vesra.tasks.remove(item.id);
+    else if (item.entity === "note") await window.vesra.notes.remove(item.id);
+    else if (item.entity === "link") await window.vesra.links.remove(item.id);
     else if (item.entity === "scratchpad") {
       if (!item.associated && !confirm(`Delete "${item.label}"? The tasks it filed stay on the board.`)) return;
-      await window.delphi.pads.remove(item.id);
+      await window.vesra.pads.remove(item.id);
       if (state.padId === item.id) { state.padId = null; state.padDraft = null; }
     }
   } catch (error) {
@@ -11792,7 +11798,7 @@ async function openItemHome(item, projectId = null) {
 /** Where an item lives, everywhere else it shows, where it was copied from, its copies, and a live flag. */
 async function wherePopover(item, x, y) {
   let w;
-  try { w = await window.delphi.items.where(item.entity, item.id); } catch (error) { notifyError(error); return; }
+  try { w = await window.vesra.items.where(item.entity, item.id); } catch (error) { notifyError(error); return; }
   const line = (label, ...value) => el("div", { className: "wl" }, el("span", { textContent: label }), el("div", { className: "wv" }, ...value));
   const projectLink = (p) => {
     const b = el("button", { className: "ts-linkbtn", type: "button" }, dotFor(p.id, p.colour), ` ${p.name}`);
@@ -11832,7 +11838,7 @@ async function wherePopover(item, x, y) {
  */
 async function openItemPicker(item, mode = "move", { after = null, decide = null, preset = null } = {}) {
   let where;
-  try { where = await window.delphi.items.where(item.entity, item.id); } catch (error) { notifyError(error); return; }
+  try { where = await window.vesra.items.where(item.entity, item.id); } catch (error) { notifyError(error); return; }
   const noun = ITEM_NOUN[item.entity];
   const home = where.home ? where.home.id : item.homeId;
   const homeName = where.home ? where.home.name : item.homeName;
@@ -12009,7 +12015,7 @@ async function openItemPicker(item, mode = "move", { after = null, decide = null
     if (!list2.length) { st.plans = []; paintOpts(); paintSay(); paintOk(); return; }
     let plans;
     try {
-      plans = await Promise.all(list2.map((op) => window.delphi.items.plan(op)));
+      plans = await Promise.all(list2.map((op) => window.vesra.items.plan(op)));
     } catch (error) {
       plans = [{ ok: false, refusals: [String(error.message || error)], notices: [] }];
     }
@@ -12142,10 +12148,10 @@ async function openItemPicker(item, mode = "move", { after = null, decide = null
     for (const op of list2) {
       try {
         let r;
-        if (op.op === "move") r = await window.delphi.items.move(op.entity, op.id, op.to, op.options);
-        else if (op.op === "copy") r = await window.delphi.items.copy(op.entity, op.id, op.to, op.options);
-        else if (op.op === "associate") r = await window.delphi.items.associate(op.entity, op.id, op.to);
-        else r = await window.delphi.items.dissociate(op.entity, op.id, op.to);
+        if (op.op === "move") r = await window.vesra.items.move(op.entity, op.id, op.to, op.options);
+        else if (op.op === "copy") r = await window.vesra.items.copy(op.entity, op.id, op.to, op.options);
+        else if (op.op === "associate") r = await window.vesra.items.associate(op.entity, op.id, op.to);
+        else r = await window.vesra.items.dissociate(op.entity, op.id, op.to);
         if (r && r.auditId != null) auditIds.push(r.auditId);
         done.push(op);
       } catch (error) {
@@ -12378,7 +12384,7 @@ async function openFlagDialog(item, { after = null } = {}) {
     }
     let r;
     try {
-      r = await window.delphi.items.flag(item.entity, item.id, text.value.trim(), evidence, evaluator);
+      r = await window.vesra.items.flag(item.entity, item.id, text.value.trim(), evidence, evaluator);
     } catch (error) {
       sending = false;
       sendBtn.disabled = false;
@@ -12422,14 +12428,14 @@ function flagsChanged() {
 }
 
 async function reloadFlags() {
-  if (!window.delphi.flags) return;
+  if (!window.vesra.flags) return;
   if (flagsBusy) { flagsAgain = true; return; }
   flagsBusy = true;
   try {
     do {
       flagsAgain = false;
       let rows;
-      try { rows = await window.delphi.flags.list({ needsYou: true }); } catch { return; }
+      try { rows = await window.vesra.flags.list({ needsYou: true }); } catch { return; }
       const ids = new Set();
       for (const r of rows) {
         if (r.group) { if (openSweeps.has(r.title)) for (const id of r.ids) ids.add(id); }
@@ -12438,9 +12444,9 @@ async function reloadFlags() {
       const details = new Map();
       await Promise.all([...ids].map(async (id) => {
         try {
-          const d = await window.delphi.flags.get(id);
+          const d = await window.vesra.flags.get(id);
           let where = null;
-          try { where = await window.delphi.items.where(d.flag.entity, d.flag.entity_id); } catch {}
+          try { where = await window.vesra.items.where(d.flag.entity, d.flag.entity_id); } catch {}
           details.set(id, { ...d, where });
         } catch {}
       }));
@@ -12479,7 +12485,7 @@ async function approveFlag(flagId, entryId, chosen, ops, homeName) {
   repaintKeepingFocus();
   let r;
   try {
-    r = await window.delphi.flags.approve(flagId, chosen ? { entryId, ops: chosen } : { entryId });
+    r = await window.vesra.flags.approve(flagId, chosen ? { entryId, ops: chosen } : { entryId });
   } catch (error) {
     flagUi.set(flagId, error && error.code === "STALE" ? { stale: true } : { error: refusalWords(error) });
     flagsSig = "";
@@ -12500,7 +12506,7 @@ async function flagAct(fn) {
   reloadFlags();
 }
 
-/** "Move to Delphi: the task system, and also show it in Offerworks", from a proposal's ops. */
+/** "Move to Vesra: the task system, and also show it in Offerworks", from a proposal's ops. */
 function proposalTitle(ops, homeName) {
   const words = (ops || []).map((o) => {
     const there = projectNameOf(o.to);
@@ -12710,7 +12716,7 @@ function flagCard(row, d) {
       if (!note) { field.focus(); err.hidden = false; err.textContent = "Say why, so the next look does not propose the same thing."; return; }
       send.disabled = true;
       const looked = again.checked;
-      const ok = await sendDraft(rejectKey, () => window.delphi.flags.reject(f.id, { note, reevaluate: looked, entryId: f.proposal_entry_id ?? row.entryId ?? null }));
+      const ok = await sendDraft(rejectKey, () => window.vesra.flags.reject(f.id, { note, reevaluate: looked, entryId: f.proposal_entry_id ?? row.entryId ?? null }));
       if (!ok) return;
       runDrafts.delete(againKey);
       notify(looked ? "Rejected. The Oracle has looked again with your reason." : "Rejected. Nothing was changed.");
@@ -12733,7 +12739,7 @@ function flagCard(row, d) {
       const body = field.value.trim();
       if (!body) { field.focus(); return; }
       send.disabled = true;
-      if (await sendDraft(replyKey, () => window.delphi.flags.reply(f.id, body))) reloadFlags();
+      if (await sendDraft(replyKey, () => window.vesra.flags.reply(f.id, body))) reloadFlags();
     };
     send.onclick = go;
     field.onkeydown = (e) => {
@@ -12765,7 +12771,7 @@ function flagCard(row, d) {
       withData(button("Change it…", "", () => openItemPicker(item, ops[0] ? (ops[0].op === "associate" || ops[0].op === "dissociate" ? "associate" : ops[0].op) : "move", {
         preset: ops,
         decide: async (chosen) => {
-          const r = await window.delphi.flags.approve(f.id, { entryId, ops: chosen });
+          const r = await window.vesra.flags.approve(f.id, { entryId, ops: chosen });
           flagUi.delete(f.id);
           await refresh();
           reloadFlags();
@@ -12775,7 +12781,7 @@ function flagCard(row, d) {
   } else if (kind === "review") {
     acts.append(
       button("Ask the Oracle again", "", () => flagAct(async () => {
-        const r = await window.delphi.flags.evaluate(f.id, { mode: "oracle" });
+        const r = await window.vesra.flags.evaluate(f.id, { mode: "oracle" });
         notify(r && r.flag && r.flag.status === "proposed" ? r.flag.proposal_summary || "The Oracle has a proposal." : "Still no clear home. Say where in a reply, or decide it yourself.");
       })),
       // With no proposal there is no entry to approve against, so the ops
@@ -12784,7 +12790,7 @@ function flagCard(row, d) {
       // record land together, with Undo.
       button("Decide it myself…", "", () => openItemPicker(item, "move", {
         decide: async (chosen) => {
-          const r = await window.delphi.flags.approve(f.id, { ops: chosen });
+          const r = await window.vesra.flags.approve(f.id, { ops: chosen });
           flagUi.delete(f.id);
           await refresh();
           reloadFlags();
@@ -12799,7 +12805,7 @@ function flagCard(row, d) {
     }));
   }
   const withdraw = el("button", { className: "ts-linkbtn", type: "button", textContent: "Withdraw", title: "Close the flag without changing anything" });
-  withdraw.onclick = () => flagAct(async () => { await window.delphi.flags.withdraw(f.id); notify("Withdrawn. Nothing was changed."); });
+  withdraw.onclick = () => flagAct(async () => { await window.vesra.flags.withdraw(f.id); notify("Withdrawn. Nothing was changed."); });
   const open = el("button", { className: "ts-linkbtn", type: "button", textContent: `Open the ${noun}` });
   open.onclick = () => openItemHome(item);
   acts.append(el("span", { className: "grow" }), withdraw, open);
@@ -12842,7 +12848,7 @@ function sweepGroupRow(row) {
     const failed = [];
     let stale = 0;
     for (const { id, entryId } of entries) {
-      try { const r = await window.delphi.flags.approve(id, { entryId }); auditIds.push(...((r && r.auditIds) || [])); }
+      try { const r = await window.vesra.flags.approve(id, { entryId }); auditIds.push(...((r && r.auditIds) || [])); }
       catch (error) {
         if (error && error.code === "STALE") { stale += 1; flagUi.set(id, { stale: true }); }
         else failed.push(`Flag ${id}: ${refusalWords(error)}`);
@@ -12889,7 +12895,7 @@ async function runSweep(projectId = null, button = null) {
   if (button) { button.disabled = true; button.textContent = "Looking…"; }
   let r;
   try {
-    r = await window.delphi.flags.sweep(projectId == null ? {} : { projectId });
+    r = await window.vesra.flags.sweep(projectId == null ? {} : { projectId });
   } catch (error) {
     notifyError(error);
     return;
@@ -12931,9 +12937,9 @@ function sweepButton(projectId = null) {
  * go on.
  */
 async function rehomeBeforeDelete(project, counts) {
-  if (!counts || !counts.shared_out || !window.delphi.items) return true;
+  if (!counts || !counts.shared_out || !window.vesra.items) return true;
   let planned;
-  try { planned = await window.delphi.items.rehomePlan(project.id); } catch (error) { notifyError(error); return false; }
+  try { planned = await window.vesra.items.rehomePlan(project.id); } catch (error) { notifyError(error); return false; }
   const items = (planned && planned.items) || [];
   if (!items.length) return true;
   const ul = el("ul", { className: "rehome-list" });
@@ -12956,7 +12962,7 @@ async function rehomeBeforeDelete(project, counts) {
   });
   if (choice !== "rehome") return false;
   let r;
-  try { r = await window.delphi.items.rehome(project.id); } catch (error) { notifyRefusal(error); return false; }
+  try { r = await window.vesra.items.rehome(project.id); } catch (error) { notifyRefusal(error); return false; }
   await refresh();
   if (r && r.refused && r.refused.length) {
     notify(`${plural(r.moved.length, "item was", "items were")} rehomed, but ${plural(r.refused.length, "was", "were")} refused, so ${project.name} was not deleted. ${r.refused.map((x) => x.reason).join(" ")}`, { error: true });
@@ -12968,8 +12974,8 @@ async function rehomeBeforeDelete(project, counts) {
 // ---------------------------------------------------------------------------
 // Reviewing a finished run, and the order of the queue
 
-const reviewOn = () => Boolean(window.delphi.runs && typeof window.delphi.runs.review === "function");
-const reorderOn = () => Boolean(window.delphi.runs && typeof window.delphi.runs.reorder === "function");
+const reviewOn = () => Boolean(window.vesra.runs && typeof window.vesra.runs.review === "function");
+const reorderOn = () => Boolean(window.vesra.runs && typeof window.vesra.runs.reorder === "function");
 const reviewRuns = () => (reviewOn() ? state.runs.filter((r) => r.needs_review) : []);
 
 /** Accept or Send back, with a note. Sending back needs one: it is the agent's next turn. */
@@ -12999,7 +13005,7 @@ async function reviewRunDialog(run) {
   const text = note.value.trim() || null;
   let r;
   try {
-    r = await window.delphi.runs.review(run.id, { accepted: choice === "accept", note: text });
+    r = await window.vesra.runs.review(run.id, { accepted: choice === "accept", note: text });
   } catch (error) {
     notifyRefusal(error);
     reloadRuns();
@@ -13024,7 +13030,7 @@ async function reviewRunDialog(run) {
   });
   if (!carry) return;
   await runAct(async () => {
-    await window.delphi.runs.create(next.create);
+    await window.vesra.runs.create(next.create);
     notify(`Handed back to ${label}. It starts when a slot is free.`);
   });
 }
@@ -13067,7 +13073,7 @@ const byQueueOrder = (a, b) => {
 };
 
 async function reorderQueue(ids) {
-  await runAct(() => window.delphi.runs.reorder(ids));
+  await runAct(() => window.vesra.runs.reorder(ids));
 }
 
 // Which queued run is being dragged, by id. One at a time, page wide.
@@ -13081,8 +13087,8 @@ let queueDragId = null;
 // handed to the setting once (migratePins) and the local copy is then
 // dropped; until the main process keeps the key, the local copy stays the
 // fallback rather than losing anyone's pins.
-const PIN_KEY = "delphi.pinnedProjects";
-const PIN_MOVED_KEY = "delphi.pinnedProjects.moved";
+const PIN_KEY = "vesra.pinnedProjects";
+const PIN_MOVED_KEY = "vesra.pinnedProjects.moved";
 const cleanPins = (list) => (Array.isArray(list) ? list.map(Number).filter(Number.isInteger) : []);
 const localPins = () => { try { return cleanPins(JSON.parse(localStorage.getItem(PIN_KEY) || "[]")); } catch { return []; } };
 const pinsMoved = () => { try { return localStorage.getItem(PIN_MOVED_KEY) === "1"; } catch { return false; } };
@@ -13106,7 +13112,7 @@ async function migratePins(settings) {
     return;
   }
   try {
-    const saved = await window.delphi.settings.set({ pinnedProjects: local });
+    const saved = await window.vesra.settings.set({ pinnedProjects: local });
     if (saved && Array.isArray(saved.pinnedProjects) && cleanPins(saved.pinnedProjects).join(",") === local.join(",")) {
       state.settings = saved;
       try { localStorage.setItem(PIN_MOVED_KEY, "1"); localStorage.removeItem(PIN_KEY); } catch {}
@@ -13120,7 +13126,7 @@ async function setPinned(projectId, on) {
   if (!pinsMoved()) { try { localStorage.setItem(PIN_KEY, JSON.stringify(next)); } catch {} }
   renderSidebar();
   try {
-    const saved = await window.delphi.settings.set({ pinnedProjects: next });
+    const saved = await window.vesra.settings.set({ pinnedProjects: next });
     if (saved) state.settings = saved;
     if (saved && Array.isArray(saved.pinnedProjects) && cleanPins(saved.pinnedProjects).join(",") === next.join(",") && !pinsMoved()) {
       try { localStorage.setItem(PIN_MOVED_KEY, "1"); localStorage.removeItem(PIN_KEY); } catch {}
@@ -13139,7 +13145,7 @@ async function setHidden(projectId, on) {
   state.hidden = next;
   renderSidebar();
   try {
-    const saved = await window.delphi.settings.set({ hiddenFromActive: next });
+    const saved = await window.vesra.settings.set({ hiddenFromActive: next });
     if (saved) { state.settings = saved; state.hidden = cleanHidden(saved.hiddenFromActive); renderSidebar(); }
   } catch (error) { alert(error.message); }
 }
@@ -13356,7 +13362,7 @@ function paintSidebar() {
     // it to private storage costs nothing worse than a closed fold.
     const toggle = () => {
       state.restOpen = !state.restOpen;
-      try { localStorage.setItem("delphi.sidebar.moreOpen", state.restOpen ? "1" : "0"); } catch {}
+      try { localStorage.setItem("vesra.sidebar.moreOpen", state.restOpen ? "1" : "0"); } catch {}
       renderSidebar();
     };
     fold.onclick = toggle;
@@ -13387,7 +13393,7 @@ function paintSidebar() {
  * the way of the project list.
  */
 function customizations() {
-  const open = state.custOpen === undefined ? (state.custOpen = localStorage.getItem("delphi.sidebar.custOpen") === "1") : state.custOpen;
+  const open = state.custOpen === undefined ? (state.custOpen = localStorage.getItem("vesra.sidebar.custOpen") === "1") : state.custOpen;
   const memoryItems = state.projects.reduce((n, p) => n + (p.note_count || 0), 0);
   const items = [
     ["Agents", enabledAgents().length, "ai", "runs"],
@@ -13401,7 +13407,7 @@ function customizations() {
     el("span", { className: "cust-caret", textContent: open ? "\u25BE" : "\u25B8" }), el("span", { textContent: "Customizations" }));
   head.onclick = () => {
     state.custOpen = !open;
-    try { localStorage.setItem("delphi.sidebar.custOpen", state.custOpen ? "1" : "0"); } catch {}
+    try { localStorage.setItem("vesra.sidebar.custOpen", state.custOpen ? "1" : "0"); } catch {}
     sidebarSig = null;
     renderSidebar();
   };
@@ -13485,7 +13491,7 @@ function renderRail() {
     type: "button",
     title: "Every workspace and project",
   });
-  home.append(el("img", { src: "assets/mark-64.png", width: 26, height: 26, alt: "Delphi" }));
+  home.append(el("img", { src: "assets/mark-64.png", width: 26, height: 26, alt: "Vesra" }));
   home.onclick = () => zoomOut();
   rail.append(home, el("div", { className: "rail-div" }));
 
@@ -13528,7 +13534,7 @@ function renderRail() {
     tile.oncontextmenu = (e) => { e.preventDefault(); workspaceMenu(w, e.clientX, e.clientY); };
     rail.append(tile);
 
-    window.delphi.fs.folderExists(w.path)
+    window.vesra.fs.folderExists(w.path)
       .then((there) => { if (!there) tile.classList.add("lost"); })
       .catch(() => {});
   }
@@ -13675,7 +13681,7 @@ async function reorderWorkspaceTo(movedId, index) {
   // value works until two rows share an order, and then the sequence depends on
   // whatever the database returns second.
   await Promise.all(order.map((id, i) =>
-    window.delphi.workspaces.update(id, { sort_order: (i + 1) * 10 })));
+    window.vesra.workspaces.update(id, { sort_order: (i + 1) * 10 })));
   await refresh();
 }
 
@@ -13684,7 +13690,7 @@ async function zoomInto(workspaceId) {
   mindMap.selected = null;
   mindMap.context = null;
   state.workspaceId = workspaceId;
-  const inside = await window.delphi.workspaces.projects(workspaceId);
+  const inside = await window.vesra.workspaces.projects(workspaceId);
   state.wsProjects = inside;
   // Staying on a project that does not belong to this folder would show its
   // sessions under a workspace they have nothing to do with.
@@ -13713,12 +13719,12 @@ async function zoomOut() {
 
 /** Adds a folder as a workspace. */
 async function addWorkspace() {
-  const folder = await window.delphi.dialog.pickFolder(
+  const folder = await window.vesra.dialog.pickFolder(
     "Choose a folder, or make a new one",
     { defaultPath: lastWorkspaceParent(), buttonLabel: "Use this folder" }
   );
   if (!folder) return;
-  const created = await window.delphi.workspaces.create({ path: folder });
+  const created = await window.vesra.workspaces.create({ path: folder });
   await refresh();
   await zoomInto(created.id);
 }
@@ -13734,7 +13740,7 @@ function lastWorkspaceParent() {
 
 function workspaceMenu(w, x, y) {
   rowMenu(x, y, [
-    { label: "Reveal in Finder", run: async () => window.delphi.fs.reveal(w.path) },
+    { label: "Reveal in Finder", run: async () => window.vesra.fs.reveal(w.path) },
     {
       label: "Rename",
       run: async () => {
@@ -13743,18 +13749,18 @@ function workspaceMenu(w, x, y) {
           value: w.name, confirmLabel: "Rename",
         });
         if (!name) return;
-        await window.delphi.workspaces.update(w.id, { name });
+        await window.vesra.workspaces.update(w.id, { name });
         await refresh();
       },
     },
     "-",
     {
-      label: "Remove from Delphi",
+      label: "Remove from Vesra",
       danger: true,
       run: async () => {
         // Says what it does not do, because "remove" next to a folder reads as
         // deleting one.
-        await window.delphi.workspaces.remove(w.id);
+        await window.vesra.workspaces.remove(w.id);
         if (state.workspaceId === w.id) await zoomOut(); else await refresh();
       },
     },
@@ -13848,7 +13854,7 @@ const currentSession = () => state.sessions.find((x) => x.id === state.sessionId
 async function openSession(id) {
   resetHistory();
   state.sessionId = id;
-  state.messages = id ? await window.delphi.messages.list(id) : [];
+  state.messages = id ? await window.vesra.messages.list(id) : [];
   // The strip follows the session, not the other way around. Picking a Codex
   // conversation out of the sidebar has to land on the Codex tab, or the tab
   // showing and the conversation showing disagree.
@@ -13872,14 +13878,14 @@ async function openHarness(key) {
   if (existing) { await openSession(existing.id); return; }
 
   const harness = state.harnesses.find((h) => h.key === key);
-  const created = await window.delphi.sessions.create({
+  const created = await window.vesra.sessions.create({
     projectId: project.id,
     title: harness ? harness.label : key,
     harness: key,
     workspaceId: state.workspaceId,
     cwd: sessionFolder({ workspace_id: state.workspaceId }),
   });
-  state.sessions = await window.delphi.sessions.list(project.id);
+  state.sessions = await window.vesra.sessions.list(project.id);
   await openSession(created.id);
 }
 
@@ -13905,7 +13911,7 @@ function sessionFolder(session) {
 async function newSession() {
   const project = currentProject();
   if (!project) return;
-  const created = await window.delphi.sessions.create({
+  const created = await window.vesra.sessions.create({
     projectId: project.id,
     // The Boss is the safe default: it plans and asks before it acts, which is
     // the right first behaviour when nobody has chosen anything yet.
@@ -13917,7 +13923,7 @@ async function newSession() {
     // meant, and being in that workspace is them saying so.
     workspaceId: state.workspaceId,
   });
-  state.sessions = await window.delphi.sessions.list(project.id);
+  state.sessions = await window.vesra.sessions.list(project.id);
   await openSession(created.id);
 }
 
@@ -13967,7 +13973,7 @@ async function runCommand(command) {
   render();
 
   try {
-    await window.delphi.term.start({ id: termId(), cwd: folder, command: text });
+    await window.vesra.term.start({ id: termId(), cwd: folder, command: text });
   } catch (error) {
     state.termBusy = false;
     state.termLines.push({ kind: "err", text: String(error.message || error) });
@@ -13977,7 +13983,7 @@ async function runCommand(command) {
 
 // Registered once, at module scope, for the same reason the model stream is.
 let termPaint = null;
-window.delphi.onTermEvent((event) => {
+window.vesra.onTermEvent((event) => {
   if (event.id !== termId()) return;
 
   if (event.type === "output") {
@@ -14075,7 +14081,7 @@ function renderTerminal(wrap) {
       // While something runs, Enter feeds it a line rather than starting a
       // second command on top of the first.
       if (state.termBusy) {
-        window.delphi.term.write(termId(), `${box.value}\n`);
+        window.vesra.term.write(termId(), `${box.value}\n`);
         box.value = "";
         state.termDraft = "";
         return;
@@ -14088,7 +14094,7 @@ function renderTerminal(wrap) {
   if (state.termBusy) {
     const stop = el("button", { className: "term-stop", textContent: "stop" });
     stop.title = "Stop the running command";
-    stop.onclick = () => window.delphi.term.stop(termId());
+    stop.onclick = () => window.vesra.term.stop(termId());
     prompt.append(stop);
   }
 
@@ -14215,13 +14221,13 @@ function renderChat(root) {
 
   const wrap = el("div", { className: "chat" });
 
-  // Faces of one place, so this is a switch rather than navigation. Delphi's own
+  // Faces of one place, so this is a switch rather than navigation. Vesra's own
   // chat, then one tab per agent that is actually installed, then the terminal.
   //
   // A tab is a session. Clicking Codex opens this project's Codex conversation,
   // or starts one, and every one of them runs in the same folder with the same
   // tracker wired in. That is the whole idea: the harnesses are the tabs, and
-  // Delphi is the thing above them.
+  // Vesra is the thing above them.
   const tabs = el("div", { className: "pane-tabs" });
 
   const paneTab = (id, label, { busy = false, on = false, run = null } = {}) => {
@@ -14242,11 +14248,11 @@ function renderChat(root) {
     return t;
   };
 
-  paneTab("chat", "Delphi", {
+  paneTab("chat", "Vesra", {
     on: () => {
       state.pane = "chat";
       // Back to a conversation this tab owns, rather than leaving a Codex
-      // transcript on screen under Delphi's own name.
+      // transcript on screen under Vesra's own name.
       const own = state.sessions.find((x) => !x.harness);
       if (own && own.id !== state.sessionId) { openSession(own.id); return; }
       render();
@@ -14303,7 +14309,7 @@ function renderChat(root) {
   } else if (!state.messages.length) {
     const empty = el("div", { className: "gempty" });
     empty.append(
-      el("div", { className: "ge-k", textContent: "delphi agent" }),
+      el("div", { className: "ge-k", textContent: "vesra agent" }),
       el("div", { className: "ge-t", textContent: "Ask in plain English. The work runs against this project's folder." })
     );
     const cards = el("div", { className: "ge-cards" });
@@ -14409,7 +14415,7 @@ function renderChat(root) {
   // Every chip does something. Two of the ones here before were decoration, and
   // a control that looks live and is not is worse than no control.
   const autoAllow = session && session.auto_allow === 1;
-  // "Ask first" is the honest label for Delphi's own chat, where a refused tool
+  // "Ask first" is the honest label for Vesra's own chat, where a refused tool
   // comes back and can be allowed. A harness runs headless: there is nobody to
   // ask, so the same switch is the difference between an agent that can only
   // read and one that can change the folder. Saying "ask first" there would be
@@ -14440,7 +14446,7 @@ function renderChat(root) {
       );
       if (!ok) return;
     }
-    await window.delphi.sessions.update(session.id, { auto_allow: autoAllow ? 0 : 1 });
+    await window.vesra.sessions.update(session.id, { auto_allow: autoAllow ? 0 : 1 });
     await refresh();
   };
   model.append(tools);
@@ -14459,7 +14465,7 @@ function renderChat(root) {
         label: `${a.label}  ${a.blurb}`,
         run: async () => {
           if (!session) return;
-          await window.delphi.sessions.update(session.id, { agent: a.id });
+          await window.vesra.sessions.update(session.id, { agent: a.id });
           await refresh();
         },
       })));
@@ -14476,7 +14482,7 @@ function renderChat(root) {
       label,
       run: async () => {
         if (!session) return;
-        await window.delphi.sessions.update(session.id, { model: value });
+        await window.vesra.sessions.update(session.id, { model: value });
         await refresh();
       },
     })));
@@ -14527,7 +14533,7 @@ function providerMenu(x, y) {
         await askText({ title: p.label, label: p.detail, value: "", allowEmpty: true, confirmLabel: "Close" });
         return;
       }
-      if (session) await window.delphi.sessions.update(session.id, { provider: p.id });
+      if (session) await window.vesra.sessions.update(session.id, { provider: p.id });
       await refresh();
     },
   }));
@@ -14556,14 +14562,14 @@ async function sendMessage() {
     : state.providers.filter((p) => p.ready);
   if (!ready.length) {
     state.draft = "";
-    await window.delphi.messages.append({ sessionId, role: "user", content: text });
+    await window.vesra.messages.append({ sessionId, role: "user", content: text });
     const harness = harnessKey ? state.harnesses.find((h) => h.key === harnessKey) : null;
     const why = harness
       ? `${harness.label}: ${harness.enabled ? harness.detail : "turned off in Settings"}`
       : state.providers.length
       ? state.providers.map((p) => `${p.label}: ${p.detail}`).join("\n")
       : "Nothing was found on this machine.";
-    await window.delphi.messages.append({
+    await window.vesra.messages.append({
       sessionId, role: "assistant", content: "",
       error: (harness
         ? `${harness.label} cannot run, so there is nothing to answer.`
@@ -14571,30 +14577,30 @@ async function sendMessage() {
              `\n\n${why}\n\n` +
              "Set one up in All Work, then Settings, then AI.",
     });
-    state.messages = await window.delphi.messages.list(sessionId);
-    state.sessions = await window.delphi.sessions.list(state.projectId);
+    state.messages = await window.vesra.messages.list(sessionId);
+    state.sessions = await window.vesra.sessions.list(state.projectId);
     render();
     return;
   }
 
   state.draft = "";
   resetHistory();
-  await window.delphi.messages.append({ sessionId, role: "user", content: text });
+  await window.vesra.messages.append({ sessionId, role: "user", content: text });
 
   // The first thing said names the session, so the list reads as a set of
   // topics rather than a column of "New session".
   const session = currentSession();
   if (session && (!session.title || session.title === "New session")) {
     const title = text.length > 48 ? `${text.slice(0, 45)}…` : text;
-    await window.delphi.sessions.update(sessionId, { title });
+    await window.vesra.sessions.update(sessionId, { title });
   }
 
-  state.messages = await window.delphi.messages.list(sessionId);
-  state.sessions = await window.delphi.sessions.list(state.projectId);
+  state.messages = await window.vesra.messages.list(sessionId);
+  state.sessions = await window.vesra.sessions.list(state.projectId);
 
   // The assistant's row is created empty and grown as the reply arrives, so an
   // interrupted stream leaves what it managed to say rather than nothing.
-  const reply = await window.delphi.messages.append({ sessionId, role: "assistant", content: "" });
+  const reply = await window.vesra.messages.append({ sessionId, role: "assistant", content: "" });
   state.messages.push(reply);
   streamingMessageId = reply.id;
   state.streaming = true;
@@ -14613,19 +14619,19 @@ async function sendMessage() {
       // prompt and a resumed conversation already has one. A harness whose
       // template has no {system} placeholder drops it, which is why the pill is
       // hidden for those.
-      await window.delphi.harnesses.start({
+      await window.vesra.harnesses.start({
         sessionId,
         prompt: text,
         system: open && open.native_id ? null : [
           agentById(open && open.agent).prompt,
           folder
-            ? `You are working on the project "${project.name}", in ${folder}. Delphi's MCP server is connected: keep your working document there with write_scratchpad, and its checkbox lines become tasks on the board.`
+            ? `You are working on the project "${project.name}", in ${folder}. Vesra's MCP server is connected: keep your working document there with write_scratchpad, and its checkbox lines become tasks on the board.`
             : `You are working on the project "${project.name}".`,
         ].join("\n\n"),
       });
       return;
     }
-    await window.delphi.ai.send({
+    await window.vesra.ai.send({
       sessionId,
       provider: open && open.provider ? open.provider : "claude-cli",
       model: open && open.model ? open.model : null,
@@ -14642,10 +14648,10 @@ async function sendMessage() {
       autoAllow: open ? open.auto_allow === 1 : false,
     });
   } catch (error) {
-    await window.delphi.messages.update(reply.id, { error: String(error.message || error) });
+    await window.vesra.messages.update(reply.id, { error: String(error.message || error) });
     state.streaming = false;
     streamingMessageId = null;
-    state.messages = await window.delphi.messages.list(sessionId);
+    state.messages = await window.vesra.messages.list(sessionId);
     render();
   }
 }
@@ -14725,20 +14731,20 @@ async function finishStream() {
   streamDone = false;
   state.streaming = false;
 
-  if (streamBuffer) await window.delphi.messages.update(id, { content: streamBuffer });
+  if (streamBuffer) await window.vesra.messages.update(id, { content: streamBuffer });
   if (streamUsage.input || streamUsage.output) {
-    await window.delphi.sessions.addUsage(state.sessionId, streamUsage);
+    await window.vesra.sessions.addUsage(state.sessionId, streamUsage);
   }
   streamBuffer = "";
   streamShown = "";
   streamUsage = { input: 0, output: 0 };
 
-  state.messages = await window.delphi.messages.list(state.sessionId);
-  state.sessions = await window.delphi.sessions.list(state.projectId);
+  state.messages = await window.vesra.messages.list(state.sessionId);
+  state.sessions = await window.vesra.sessions.list(state.projectId);
   render();
 }
 
-window.delphi.onAiEvent(async (event) => {
+window.vesra.onAiEvent(async (event) => {
   if (!streamingMessageId || event.sessionId !== state.sessionId) return;
 
   if (event.type === "text") {
@@ -14788,7 +14794,7 @@ window.delphi.onAiEvent(async (event) => {
   if (event.type === "session") return;
 
   if (event.type === "error") {
-    await window.delphi.messages.update(streamingMessageId, { error: event.message });
+    await window.vesra.messages.update(streamingMessageId, { error: event.message });
     return;
   }
 
@@ -14839,7 +14845,7 @@ async function createProject(workspace) {
     let key = base || `p${Date.now()}`;
     for (let n = 2; state.projects.some((p) => p.key === key); n += 1) key = `${base}-${n}`;
     try {
-      const created = await window.delphi.projects.create({
+      const created = await window.vesra.projects.create({
         key, name, colour: PROJECT_COLOURS[state.projects.length % PROJECT_COLOURS.length],
       });
       $("search").value = "";
@@ -14868,12 +14874,12 @@ async function createProject(workspace) {
   }
 
   try {
-    const created = await window.delphi.projects.create({
+    const created = await window.vesra.projects.create({
       key,
       name,
       colour: PROJECT_COLOURS[state.projects.length % PROJECT_COLOURS.length],
     });
-    await window.delphi.workspaces.link(created.id, ws.id, { primary: true });
+    await window.vesra.workspaces.link(created.id, ws.id, { primary: true });
     state.projectId = created.id;
     state.view = "chat";
     await refresh();
@@ -14923,7 +14929,7 @@ document.addEventListener("keydown", (e) => {
       refresh();
       return;
     }
-    window.delphi.hide();
+    window.vesra.hide();
   }
   // Only where there are two panes to flip between.
   if ((e.metaKey || e.ctrlKey) && e.key === "j" && state.view === "chat") {
@@ -14946,7 +14952,7 @@ document.addEventListener("keydown", (e) => {
 // "overlay": that is the dialog backdrop's class, and on the body it made the
 // whole window a fixed, centred, padded grid, which is how 1.7.5 shipped a
 // Windows layout floating in the middle of an empty window.
-window.delphi.onMode(({ panelMode, platform, overlay }) => {
+window.vesra.onMode(({ panelMode, platform, overlay }) => {
   document.body.classList.toggle("panel", panelMode);
   document.body.classList.toggle("mac", platform === "darwin");
   document.body.classList.toggle("win-controls", overlay === true);
@@ -14992,7 +14998,7 @@ function goTo(next) {
 /** Notes and dashboards belong to a project, so the menu needs one to open. */
 const someProjectId = () => state.projectId || (state.projects[0] && state.projects[0].id) || null;
 
-window.delphi.onMenu(async ({ action, view, theme }) => {
+window.vesra.onMenu(async ({ action, view, theme }) => {
   switch (action) {
     case "search":
       $("search").focus();
@@ -15038,7 +15044,7 @@ window.delphi.onMenu(async ({ action, view, theme }) => {
 
     case "undo-last": {
       try {
-        const { undone, stopped } = await window.delphi.audit.undoLast(1);
+        const { undone, stopped } = await window.vesra.audit.undoLast(1);
         if (stopped) alert(stopped);
         else if (!undone) alert("Nothing to undo.");
       } catch (error) {
@@ -15064,21 +15070,21 @@ window.delphi.onMenu(async ({ action, view, theme }) => {
   }
 });
 
-window.delphi.onShown(() => { refresh(); $("search").focus(); });
+window.vesra.onShown(() => { refresh(); $("search").focus(); });
 // A job moved. Only the list of runs is asked for again, throttled; see runsChanged.
-window.delphi.onRunsChanged(() => runsChanged());
+window.vesra.onRunsChanged(() => runsChanged());
 // A flag changed, here or by an agent: Needs you, the sidebar's count and
 // any "from" marks are read again. Moves made from here fire it too.
-if (window.delphi.onFlagsChanged) window.delphi.onFlagsChanged(() => flagsChanged());
-window.delphi.onAlertsChanged(() => refresh());
+if (window.vesra.onFlagsChanged) window.vesra.onFlagsChanged(() => flagsChanged());
+window.vesra.onAlertsChanged(() => refresh());
 // Subscribed once, here, because preload has no way to unsubscribe: an open
 // task panel exposes live() and anything else open ignores it.
-window.delphi.onDbChanged(() => { if (openSheet && openSheet.live) openSheet.live(); });
+window.vesra.onDbChanged(() => { if (openSheet && openSheet.live) openSheet.live(); });
 // Coming back to the window is when someone has been editing in the
 // Workbench, so its status words are asked again then. The module caches each
 // answer for ten seconds, so this never turns into git in a loop.
 window.addEventListener("focus", () => { if (openSheet && openSheet.live) openSheet.live(); });
-window.delphi.onFocusTask(({ projectId }) => {
+window.vesra.onFocusTask(({ projectId }) => {
   if (projectId) { state.projectId = projectId; state.view = "tasks"; }
   refresh();
 });
@@ -15094,18 +15100,18 @@ async function boot() {
   // Asked once, here. Probing spawns login shells, so it cannot be done per
   // render, and leaving it to the settings page meant the chat reported "not
   // connected" until someone happened to open settings.
-  window.delphi.ai.providers()
+  window.vesra.ai.providers()
     .then((p) => { state.providers = p; if (state.view === "chat") render(); })
     .catch(() => {});
   // Same reason, same once: resolving a binary through a login shell is far too
   // slow to do on a render, and the strip needs to know which agents exist
   // before it can draw a tab for each of them.
-  window.delphi.harnesses.list()
+  window.vesra.harnesses.list()
     .then((h) => { state.harnesses = h; if (state.view === "chat" || onHomeView()) render(); })
     .catch(() => {});
 
   try {
-    const settings = await window.delphi.settings.get();
+    const settings = await window.vesra.settings.get();
     state.settings = settings || {};
     state.pinned = readPins(settings);
     state.hidden = cleanHidden(settings.hiddenFromActive);

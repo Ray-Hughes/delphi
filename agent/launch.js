@@ -2,7 +2,7 @@
  * Starting other programs safely: argv from a command line, finding a binary,
  * and whether agent/guard.py is wired in.
  *
- * Shared by the queue runner, `delphi chat` and sheet/run.js, which all spawn
+ * Shared by the queue runner, `vesra chat` and sheet/run.js, which all spawn
  * something on a person's behalf and all have to get the same three things
  * right. Lifted out of queue_runner.js unchanged. No dependencies, because the
  * runner and the command line run under a plain Node.

@@ -93,7 +93,7 @@ function exportAll(db, vaultPath = DEFAULT_VAULT) {
   let pads = 0;
   let sheets = 0;
   // Reads only: the store is used for its view of a Sheet, the same one
-  // delphi cat prints, and nothing here writes through it.
+  // vesra cat prints, and nothing here writes through it.
   const sheetStore = db.sqlP ? makeSheetStore({ sql: db.sqlP, actor: "vault" }) : null;
 
   const allTitles = [];
@@ -161,7 +161,7 @@ function exportAll(db, vaultPath = DEFAULT_VAULT) {
       }
     }
 
-    // Each task's Sheet, clean, the way `delphi cat 42 | pbcopy` gives it: no
+    // Each task's Sheet, clean, the way `vesra cat 42 | pbcopy` gives it: no
     // ids, no {} metadata, so it reads as the conversation it was and greps
     // as text. Done tasks too, since that is when a Sheet is most worth
     // having. A task with nothing on its Sheet gets no file. Named by id

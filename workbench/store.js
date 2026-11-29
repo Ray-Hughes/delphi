@@ -8,7 +8,7 @@
  * two calls.
  *
  * Nothing here runs git. Whether a folder is a repository, and which branch is
- * where, is workbench.js's business; this only knows what Delphi recorded.
+ * where, is workbench.js's business; this only knows what Vesra recorded.
  */
 
 const { makeAuditor } = require("../agent/audit");
@@ -322,7 +322,7 @@ function makeWorkbenchStore({ sql, actor = "agent", who = null, step = null } = 
       if (v && (v.length > 1000 || /[\r\n]/.test(v))) throw new Error("The setup command must be one line, under 1000 characters. Put anything longer in a script.");
       params.push(v); sets.push(`setup_cmd = :p${params.length}`);
       // Whoever sets it through here is a person, unless the caller says it
-      // is Delphi filling in what it detected (workbench.js start).
+      // is Vesra filling in what it detected (workbench.js start).
       sets.push(`setup_cmd_detected = ${fields.setup_cmd_detected === true ? 1 : 0}`);
     }
     if (fields.copy_files !== undefined) {

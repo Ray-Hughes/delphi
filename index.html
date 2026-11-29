@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; frame-src delphi-ext:" />
-<title>Delphi</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; frame-src vesra-ext:" />
+<title>Vesra</title>
 <link rel="stylesheet" href="assets/fonts.css" />
 <style>
   /* Tokens ---------------------------------------------------------------
@@ -2003,7 +2003,7 @@
 
   /* Sheet entries. Three columns: the ledger gutter, the sigil, the entry. The
      gutter is always there, empty or not, so promoting an entry never shifts
-     the text. The sigils are the text format's, so the rail and `delphi cat`
+     the text. The sigils are the text format's, so the rail and `vesra cat`
      read the same way. */
   .ts-entry {
     position: relative; display: grid; grid-template-columns: 12px 18px minmax(0, 1fr);
@@ -4157,7 +4157,7 @@
   <header class="titlebar">
     <!-- The name sits with the window chrome now. The mark went to the rail,
          where it is the way back to everything rather than decoration. -->
-    <span class="wordmark">Delphi<span class="sub">Oracle</span></span>
+    <span class="wordmark">Vesra<span class="sub">Oracle</span></span>
     <div class="tb-nav" role="group" aria-label="History">
       <button class="tb-nav-btn" id="tb-back" type="button" title="Back" aria-label="Back" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>
       <button class="tb-nav-btn" id="tb-fwd" type="button" title="Forward" aria-label="Forward" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
@@ -4206,7 +4206,7 @@
     <nav class="irail" id="irail" aria-label="Tools"></nav>
   </div>
 
-  <!-- Before app.js, which reads window.delphiTime at load. Its own file so
+  <!-- Before app.js, which reads window.vesraTime at load. Its own file so
        tools/time_test.js can require the same code under Node. -->
   <script src="timefmt.js"></script>
   <script src="shell-ui.js"></script>

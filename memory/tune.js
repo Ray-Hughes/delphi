@@ -1,7 +1,7 @@
 // Ranking-weight tuning from the feedback log. No model, no learning library:
 // it nudges two of the five recall weights by a small step in the direction the
 // feedback points, and writes the result to tuning.json in the bundle (the
-// server never rewrites delphi.toml).
+// server never rewrites vesra.toml).
 //
 // What it looks at: do memories agents marked used or helpful tend to be newer
 // and more confident than the ones marked wrong or ignored? If so, recency and

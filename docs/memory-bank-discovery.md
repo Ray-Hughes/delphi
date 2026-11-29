@@ -2,7 +2,7 @@
 
 Branch `memory-bank`. Scope: where memory is written today, what exists to migrate,
 which SQLite library is in use, and whether sqlite-vec can be loaded. Written
-against the build plan in `Delphi Memory Bank Build Plan.md`.
+against the build plan in `Vesra Memory Bank Build Plan.md`.
 
 ## Stack
 
@@ -13,7 +13,7 @@ against the build plan in `Delphi Memory Bank Build Plan.md`.
   binary with `ELECTRON_RUN_AS_NODE=1`.
 - MCP: `agent/mcp_server.js`, hand-written JSON-RPC 2.0 over stdio, no SDK. It
   uses `node:sqlite` when the launching Node has it and otherwise shells out to
-  the `sqlite3` binary. The `delphi` CLI (`bin/delphi`) drives that server.
+  the `sqlite3` binary. The `vesra` CLI (`bin/vesra`) drives that server.
 - Shared-module rule (CLAUDE.md): a module both the app and the server need must
   load under a plain Node and be listed in `files` (electron-builder.config.js)
   and `OUTSIDE_TOO` (tools/after-pack.js).
@@ -60,7 +60,7 @@ Migrated: every row of `notes`. Mapping:
 Each imported item gets a provenance row (`source = legacy:note:<kind>`,
 `source_ref = <notes.id>`), which is also what makes the import idempotent.
 
-The developer database at `%APPDATA%\Delphi\delphi.db` was inspected read only:
+The developer database at `%APPDATA%\Vesra\vesra.db` was inspected read only:
 it has 0 notes, 0 pads, 0 comments, 0 entities and 0 embeddings, so there is
 nothing to migrate on this machine. The import is exercised against a fixture
 built from `schema.sql` in `tools/memory_store_test.js`.
@@ -86,9 +86,9 @@ built from `schema.sql` in `tools/memory_store_test.js`.
 
 ## Collisions to avoid
 
-The tracker's `delphi.db` already has `meta`, `entities`, `edges`, `embeddings`
-and `audit`. The plan's `meta` and the bundle's own `delphi.db` would collide
+The tracker's `vesra.db` already has `meta`, `entities`, `edges`, `embeddings`
+and `audit`. The plan's `meta` and the bundle's own `vesra.db` would collide
 with them if the memory tables lived in the tracker database. So the bank is its
 own database in its own bundle folder (`<data dir>/memory/` by default, or
-`DELPHI_MEMORY_DIR`), which is also what makes "copy the folder, move the
+`VESRA_MEMORY_DIR`), which is also what makes "copy the folder, move the
 memories" true without carrying every task and note.

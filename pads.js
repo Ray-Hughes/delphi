@@ -33,7 +33,7 @@
 //
 // Invisible everywhere markdown is rendered, survives rewording the line around
 // it, and readable from both directions with no guessing. The cost is that
-// Delphi writes to a document a person may have open, which is why the anchor is
+// Vesra writes to a document a person may have open, which is why the anchor is
 // the only thing it ever adds unasked.
 
 // A checkbox line. The bullet may be any of the three markdown allows, and the
@@ -153,7 +153,7 @@ function writeLine(body, entry, fields = {}) {
 /**
  * Puts a task id into a line that did not have one.
  *
- * Separate from writeLine because this is the one edit Delphi makes to a pad
+ * Separate from writeLine because this is the one edit Vesra makes to a pad
  * nobody asked it to make, and it should be findable by name when someone asks
  * why their document changed.
  */

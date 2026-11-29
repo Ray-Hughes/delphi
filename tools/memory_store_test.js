@@ -14,7 +14,7 @@ const { DatabaseSync } = require("node:sqlite");
 const { openMemoryStore, ulid } = require("../memory/store");
 const schema = require("../memory/schema");
 
-const root = fs.mkdtempSync(path.join(os.tmpdir(), "delphi-membank-"));
+const root = fs.mkdtempSync(path.join(os.tmpdir(), "vesra-membank-"));
 let failures = 0;
 let checks = 0;
 function check(what, got, want) {
@@ -43,8 +43,8 @@ console.log("layout and schema");
 {
   const dir = bundle();
   const store = openMemoryStore(dir);
-  check("bundle has delphi.db, vectors/ and blobs/",
-    [fs.existsSync(path.join(dir, "delphi.db")), fs.statSync(path.join(dir, "vectors")).isDirectory(), fs.statSync(path.join(dir, "blobs")).isDirectory()],
+  check("bundle has vesra.db, vectors/ and blobs/",
+    [fs.existsSync(path.join(dir, "vesra.db")), fs.statSync(path.join(dir, "vectors")).isDirectory(), fs.statSync(path.join(dir, "blobs")).isDirectory()],
     [true, true, true]);
   const names = store.db.prepare("SELECT name FROM sqlite_master WHERE name LIKE 'memory_%' OR name IN ('curation_jobs', 'meta')").all().map((r) => r.name);
   for (const t of ["memory_items", "memory_anchors", "memory_entities", "memory_edges", "memory_provenance",
@@ -167,7 +167,7 @@ console.log("legacy import");
   tracker.exec(fs.readFileSync(path.join(__dirname, "..", "schema.sql"), "utf8"));
   const project = tracker.prepare("INSERT INTO projects (key, name) VALUES ('p', 'P') RETURNING id").get().id;
   const add = tracker.prepare("INSERT INTO notes (project_id, title, body, kind, pinned, created_at) VALUES (?, ?, ?, ?, ?, ?)");
-  add.run(project, "Use WAL", "Checkpoint before committing delphi.db", "decision", 1, "2026-01-02 03:04:05");
+  add.run(project, "Use WAL", "Checkpoint before committing vesra.db", "decision", 1, "2026-01-02 03:04:05");
   add.run(project, "Beware of X", "It bites", "gotcha", 0, "2026-01-03 00:00:00");
   add.run(null, "Title only", "", "note", 0, "2026-01-04 00:00:00");
 
@@ -179,7 +179,7 @@ console.log("legacy import");
   check("kind maps to type, pin to confidence", items.map((i) => [i.type, i.confidence]), [["decision", 0.9], ["fact", 0.7], ["fact", 0.7]]);
   check("content, project and time carried over",
     [items[0].content, items[0].project_id, items[0].created_at, items[2].content, items[2].project_id],
-    ["Use WAL\n\nCheckpoint before committing delphi.db", String(project), "2026-01-02T03:04:05Z", "Title only", null]);
+    ["Use WAL\n\nCheckpoint before committing vesra.db", String(project), "2026-01-02T03:04:05Z", "Title only", null]);
   check("each carries provenance back to its note",
     store.db.prepare("SELECT source, source_ref FROM memory_provenance ORDER BY source_ref").all().map((r) => [r.source, r.source_ref]),
     [["legacy:note:decision", "1"], ["legacy:note:gotcha", "2"], ["legacy:note:note", "3"]]);

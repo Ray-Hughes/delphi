@@ -116,4 +116,17 @@ function satisfies(version, range) {
     (!ver.pre.length || all.some(([, o]) => o.pre.length && o.major === ver.major && o.minor === ver.minor && o.patch === ver.patch)));
 }
 
-module.exports = { parse, valid, compare, satisfies, validRange };
+/**
+ * Whether an app version meets an extension's engine range. A range written for
+ * Delphi 1.x (the old `delphi` field) still counts when it allows any 1.x, so an
+ * extension built before the rename keeps loading in 2.x until it is rebuilt.
+ */
+function engineOk(app, range, legacy = false) {
+  if (satisfies(app, range)) return true;
+  const ver = parse(app);
+  if (!legacy || !ver || ver.major !== 2) return false; // legacy: delphi, remove in 2.2
+  for (let minor = 0; minor <= 11; minor++) if (satisfies(`1.${minor}.0`, range)) return true;
+  return false;
+}
+
+module.exports = { parse, valid, compare, satisfies, engineOk, validRange };

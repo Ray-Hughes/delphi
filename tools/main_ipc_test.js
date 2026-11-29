@@ -9,28 +9,29 @@
 // folder, with the electron module replaced by a stub that records handlers
 // and every message sent to the window. No window opens and no hotkey is taken.
 
+const { env: getEnv } = require("../env");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const Module = require("module");
 const { execFileSync } = require("child_process");
 
-const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "delphi-main-ipc-")));
-process.env.DELPHI_DATA_DIR = path.join(dir, "data");
+const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "vesra-main-ipc-")));
+process.env.VESRA_DATA_DIR = path.join(dir, "data");
 // An agent session carries the id of its own database, and every server this
 // starts would inherit it and refuse the temp one.
-delete process.env.DELPHI_DB_ID;
-process.env.DELPHI_DB = path.join(dir, "data", "delphi.db");
-fs.mkdirSync(process.env.DELPHI_DATA_DIR);
-for (const real of [path.join(os.homedir(), "va", "delphi", "delphi.db"),
-                    path.join(os.homedir(), "Library", "Application Support", "Delphi", "delphi.db")]) {
-  if (path.resolve(process.env.DELPHI_DB) === real) { console.error("refusing to run against a real database"); process.exit(1); }
+delete process.env.VESRA_DB_ID;
+process.env.VESRA_DB = path.join(dir, "data", "vesra.db");
+fs.mkdirSync(getEnv("DATA_DIR"));
+for (const real of [path.join(os.homedir(), "va", "vesra", "vesra.db"),
+                    path.join(os.homedir(), "Library", "Application Support", "Vesra", "vesra.db")]) {
+  if (path.resolve(getEnv("DB")) === real) { console.error("refusing to run against a real database"); process.exit(1); }
 }
 const home = path.join(dir, "home");
 fs.mkdirSync(home);
 fs.writeFileSync(path.join(home, ".gitconfig"), "[user]\n\tname = T\n\temail = t@example.invalid\n[init]\n\tdefaultBranch = main\n");
-Object.assign(process.env, { HOME: home, GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: path.join(home, ".gitconfig"), DELPHI_GH: "none" });
-delete process.env.DELPHI_WORKBENCH_DIR;
+Object.assign(process.env, { HOME: home, GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: path.join(home, ".gitconfig"), VESRA_GH: "none" });
+delete process.env.VESRA_WORKBENCH_DIR;
 
 let failures = 0;
 let checks = 0;
@@ -238,7 +239,7 @@ async function main() {
   let notRun = null;
   try { await call("sheet:log", say.id); } catch (e) { notRun = e.message; }
   check("a say has no log", /not a run/.test(notRun || ""), true);
-  const logFile = path.join(process.env.DELPHI_DATA_DIR, "sheets", String(runTask.id), `${started.id}.log`);
+  const logFile = path.join(getEnv("DATA_DIR"), "sheets", String(runTask.id), `${started.id}.log`);
   await call("tasks:uncomment", started.id);
   check("deleting a run deletes its log", fs.existsSync(logFile), false);
 
@@ -248,7 +249,7 @@ async function main() {
     const agentSheet = makeSheetStore({ sql: db.sqlP, actor: "claude-code:1", authorType: "agent" });
     const script = "set -e\nnpm ci\nnpm test";
     const multi = agentSheet.append({ taskId: runTask.id, kind: "run", body: "set -e ...", meta: { state: "ok", code: 0, script } });
-    const logPath = path.join(process.env.DELPHI_DATA_DIR, "sheets", String(runTask.id), `${multi.id}.log`);
+    const logPath = path.join(getEnv("DATA_DIR"), "sheets", String(runTask.id), `${multi.id}.log`);
     fs.mkdirSync(path.dirname(logPath), { recursive: true });
     fs.writeFileSync(logPath, "all green\n");
     check("copy gives the whole script", await call("sheet:copy", multi.id), script);
@@ -303,19 +304,19 @@ async function main() {
     check("archived, it is listed apart", [(await call("sessions:list", sp.id)).length, (await call("sessions:archived", sp.id)).map((x) => x.id)], [0, [busy.id]]);
     check("and restore brings it back", [(await call("sessions:restore", busy.id)).status, (await call("sessions:list", sp.id)).map((x) => x.id), (await call("sessions:archived", sp.id)).length], ["active", [busy.id], 0]);
   }
-  check("and the dispatcher reads them on its next pass", JSON.parse(fs.readFileSync(path.join(process.env.DELPHI_DATA_DIR, "settings.json"), "utf8")).jobHarnessLimits, { codex: 0, "claude-code": 2 });
+  check("and the dispatcher reads them on its next pass", JSON.parse(fs.readFileSync(path.join(getEnv("DATA_DIR"), "settings.json"), "utf8")).jobHarnessLimits, { codex: 0, "claude-code": 2 });
   await call("settings:set", { jobConcurrency: 3, jobHarnessLimits: {}, pinnedProjects: [] });
 
   section("where the data lives");
   const info = await call("app:dataInfo");
   const locate = require("../agent/locate");
   check("app:dataInfo names the database this process really opened, and its folder",
-    [info.path, info.dataDir, info.resolvedBy], [process.env.DELPHI_DB, process.env.DELPHI_DATA_DIR, "DELPHI_DB"]);
+    [info.path, info.dataDir, info.resolvedBy], [getEnv("DB"), getEnv("DATA_DIR"), "VESRA_DB"]);
   check("and its id, the same one the file holds", info.dbId, db.identity().db_id);
   check("the id is a uuid", /^[0-9a-f-]{36}$/.test(String(info.dbId)), true);
   check("an ignored checkout database is a path or null, never a boolean",
     info.checkoutDbIgnored, locate.resolve().checkoutDbIgnored);
-  check("preload exposes it as delphi.app.dataInfo", /app: \{[\s\S]*?dataInfo: \(\) => call\("app:dataInfo"\)/.test(preload), true);
+  check("preload exposes it as vesra.app.dataInfo", /app: \{[\s\S]*?dataInfo: \(\) => call\("app:dataInfo"\)/.test(preload), true);
   const notShown = await handlers.get("settings:set")({}, { checkoutNoticeSeen: "/somewhere/else.db" });
   check("acknowledging a notice nobody was shown is refused", notShown.ok, false);
   if (info.checkoutDbIgnored) {

@@ -10,17 +10,18 @@
 // previous state, so it could not be undone, on a database where all 113 of
 // them were like that.
 
+const { env: getEnv } = require("../env");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
 
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), "delphi-attribution-"));
-process.env.DELPHI_DATA_DIR = dir;
-delete process.env.DELPHI_DB_ID;
-process.env.DELPHI_DB = path.join(dir, "delphi.db");
-for (const real of [path.join(os.homedir(), "va", "delphi", "delphi.db"),
-                    path.join(os.homedir(), "Library", "Application Support", "Delphi", "delphi.db")]) {
-  if (path.resolve(process.env.DELPHI_DB) === real) { console.error("refusing to run against a real database"); process.exit(1); }
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), "vesra-attribution-"));
+process.env.VESRA_DATA_DIR = dir;
+delete process.env.VESRA_DB_ID;
+process.env.VESRA_DB = path.join(dir, "vesra.db");
+for (const real of [path.join(os.homedir(), "va", "vesra", "vesra.db"),
+                    path.join(os.homedir(), "Library", "Application Support", "Vesra", "vesra.db")]) {
+  if (path.resolve(getEnv("DB")) === real) { console.error("refusing to run against a real database"); process.exit(1); }
 }
 
 const db = require("../db");
@@ -54,18 +55,18 @@ async function client(actor, env) {
 section("identity, from the environment");
 {
   const id = (env) => auditLib.identity(env, { inferType: () => "agent" });
-  check("a tab's agent is its session", [id({ DELPHI_ACTOR: "claude-code:7" }).session_id, id({ DELPHI_ACTOR: "claude-code:7" }).job_id], [7, null]);
-  check("the Sheet chat names a task, not a session", id({ DELPHI_ACTOR: "claude-code:chat-9" }).session_id, null);
-  check("a job is its job, not a session", [id({ DELPHI_ACTOR: "codex:job-12" }).session_id, id({ DELPHI_ACTOR: "codex:job-12" }).job_id], [null, 12]);
-  check("a second opinion is neither", [id({ DELPHI_ACTOR: "copilot:second-opinion" }).session_id, id({ DELPHI_ACTOR: "copilot:second-opinion" }).job_id], [null, null]);
-  check("DELPHI_SESSION and DELPHI_JOB win over the name", [id({ DELPHI_ACTOR: "claude-code:7", DELPHI_SESSION: "3", DELPHI_JOB: "4" }).session_id, id({ DELPHI_ACTOR: "x", DELPHI_JOB: "4" }).job_id], [3, 4]);
-  check("a declared type is kept", id({ DELPHI_ACTOR: "ray", DELPHI_AUTHOR_TYPE: "human" }).actor_type, "human");
+  check("a tab's agent is its session", [id({ VESRA_ACTOR: "claude-code:7" }).session_id, id({ VESRA_ACTOR: "claude-code:7" }).job_id], [7, null]);
+  check("the Sheet chat names a task, not a session", id({ VESRA_ACTOR: "claude-code:chat-9" }).session_id, null);
+  check("a job is its job, not a session", [id({ VESRA_ACTOR: "codex:job-12" }).session_id, id({ VESRA_ACTOR: "codex:job-12" }).job_id], [null, 12]);
+  check("a second opinion is neither", [id({ VESRA_ACTOR: "copilot:second-opinion" }).session_id, id({ VESRA_ACTOR: "copilot:second-opinion" }).job_id], [null, null]);
+  check("VESRA_SESSION and VESRA_JOB win over the name", [id({ VESRA_ACTOR: "claude-code:7", VESRA_SESSION: "3", VESRA_JOB: "4" }).session_id, id({ VESRA_ACTOR: "x", VESRA_JOB: "4" }).job_id], [3, 4]);
+  check("a declared type is kept", id({ VESRA_ACTOR: "ray", VESRA_AUTHOR_TYPE: "human" }).actor_type, "human");
 }
 
 async function route(name, routeEnv) {
   const tag = name.replace(/[^a-z]/g, "");
   const P = db.createProject({ key: `p-${tag}`, name: `P ${tag}` });
-  const agent = await client("claude-code:7", { DELPHI_AUTHOR_TYPE: "agent", ...routeEnv });
+  const agent = await client("claude-code:7", { VESRA_AUTHOR_TYPE: "agent", ...routeEnv });
   // Each row an agent call wrote: by it, in its session, sharing one step.
   const attributed = (what, rows) => {
     check(`${what}: wrote History`, rows.length > 0, true);
@@ -214,7 +215,7 @@ async function route(name, routeEnv) {
   }
 
   section(`${name}: a chat and a job are not sessions`);
-  const chat = await client("claude-code:chat-9", { DELPHI_AUTHOR_TYPE: "agent", ...routeEnv });
+  const chat = await client("claude-code:chat-9", { VESRA_AUTHOR_TYPE: "agent", ...routeEnv });
   try {
     const mark = lastId();
     await chat.call("add_task", { title: "from a chat", project_id: P.id });
@@ -223,7 +224,7 @@ async function route(name, routeEnv) {
   } finally { chat.close(); }
   const asker = db.createSession({ projectId: P.id, title: "asker", harness: "claude-code" });
   const job = db.handle().prepare(`INSERT INTO handoffs (project_id, from_session_id, to_harness, request) VALUES (?, ?, 'codex', 'look') RETURNING id`).get(P.id, asker.id);
-  const worker = await client(`codex:job-${job.id}`, { DELPHI_AUTHOR_TYPE: "agent", ...routeEnv });
+  const worker = await client(`codex:job-${job.id}`, { VESRA_AUTHOR_TYPE: "agent", ...routeEnv });
   try {
     const mark = lastId();
     await worker.call("add_task", { title: "from a job", project_id: P.id });
@@ -243,7 +244,7 @@ section("the window");
 
 (async () => {
   await route("node:sqlite", {});
-  await route("sqlite3 binary", { DELPHI_SQLITE_ROUTE: "binary" });
+  await route("sqlite3 binary", { VESRA_SQLITE_ROUTE: "binary" });
   console.log(`\n${checks - failures}/${checks} checks passed`);
   fs.rmSync(dir, { recursive: true, force: true });
   process.exit(failures ? 1 : 0);
