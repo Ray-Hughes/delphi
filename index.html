@@ -4094,6 +4094,10 @@
   .drawer-grip:hover { background: var(--raised); color: var(--ink); }
   .sheet:focus { outline: none; }
   .overlay.drawer { background: var(--scrim); }
+  /* The Windows caption buttons float over the top-right of the window, so a
+     panel that reaches the top edge puts its own buttons underneath them. */
+  body.win-controls .overlay { padding-top: 40px; }
+  body.win-controls .overlay.drawer > .sheet { border-top: 1px solid var(--line); border-radius: var(--r-lg) 0 0 0; }
 
   /* Page transitions and skeletons ------------------------------------------
      A page fades up when you arrive on it from another page. Staying on the
