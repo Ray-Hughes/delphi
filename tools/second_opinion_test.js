@@ -299,7 +299,7 @@ section("the environment");
     COPILOT_GITHUB_TOKEN: "a", GH_TOKEN: "b", GITHUB_TOKEN: "c", NPM_TOKEN: "d", SLACK_BOT_TOKEN: "e", tokenish_thing: "f", GH_HOST: "va.ghe.com",
   });
   check("only what Copilot signs in with, and the rest of the caller's environment",
-        Object.keys(env).sort(), ["COPILOT_GH_HOST", "COPILOT_GITHUB_TOKEN", "COPILOT_HOME", "VESRA_DB", "GH_HOST", "GH_TOKEN", "GITHUB_TOKEN", "HOME", "PATH"]);
+        Object.keys(env).sort(), ["COPILOT_GH_HOST", "COPILOT_GITHUB_TOKEN", "COPILOT_HOME", "GH_HOST", "GH_TOKEN", "GITHUB_TOKEN", "HOME", "PATH", "VESRA_DB"]);
 }
 
 section("where it may read");

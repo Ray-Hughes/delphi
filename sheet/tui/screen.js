@@ -24,7 +24,7 @@ const fs = require("fs");
 // dim --ink-faint. If those tokens move, move these.
 const PALETTE = {
   light: {
-    say: "#5f6156", agent: "#7b4bd1", run: "#0f7a80", ask: "#8a6a00", decide: "#2f8757",
+    say: "#5f6156", agent: "#6a3cc0", run: "#0d6f75", ask: "#7d5f00", decide: "#26774b",
     note: "#c2410c", ledger: "#c2410c", ok: "#1a7a48", fail: "#b4283f", running: "#a8700f",
     dim: "#8e9086", accent: "#c2410c",
   },

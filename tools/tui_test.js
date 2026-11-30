@@ -272,7 +272,7 @@ async function main() {
   check("empty NO_COLOR is not set", scr.colorDepth({ NO_COLOR: "", COLORTERM: "truecolor" }), "truecolor");
   check("256 by default", scr.colorDepth({}), "256");
   check("truecolor agent in dark is the app's purple", scr.makePainter({ theme: "dark", depth: "truecolor" })("agent", "@"), "\x1b[38;2;180;139;240m@\x1b[0m");
-  check("light run is the app's teal", scr.makePainter({ theme: "light", depth: "truecolor" })("run", "$"), "\x1b[38;2;15;122;128m$\x1b[0m");
+  check("light run is the app's teal", scr.makePainter({ theme: "light", depth: "truecolor" })("run", "$"), "\x1b[38;2;13;111;117m$\x1b[0m");
   check("256 colour fallback", /^\x1b\[38;5;\d+m\$\x1b\[0m$/.test(scr.makePainter({ depth: "256" })("run", "$")), true);
   check("NO_COLOR paints no colour", scr.makePainter({ depth: "none" })("agent", "@"), "@");
   check("palettes have the same roles", Object.keys(scr.PALETTE.light), Object.keys(scr.PALETTE.dark));
