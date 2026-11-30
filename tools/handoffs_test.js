@@ -47,6 +47,7 @@ check("by status", attempt(() => db.listHandoffs({ status: "pending" }).length) 
 check("every filter at once", attempt(() => db.listHandoffs({ projectId: p.id, sessionId: 999, status: "pending", limit: 3 }).length), 0);
 check("a limit is honoured", attempt(() => db.listHandoffs({ limit: 1 }).length), 1);
 
-fs.rmSync(dir, { recursive: true, force: true });
+// Windows will not delete a database file this process still has open.
+try { fs.rmSync(dir, { recursive: true, force: true }); } catch (error) { if (process.platform !== "win32") throw error; }
 console.log(`${checks - failures}/${checks} checks passed`);
 process.exit(failures ? 1 : 0);

@@ -16,6 +16,7 @@ const { env: getEnv } = require("../env");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
+const { binaryRoute } = require("./sqlite_binary");
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "vesra-undo-conflict-"));
 process.env.VESRA_DATA_DIR = dir;
@@ -175,9 +176,10 @@ section("the window: legacy rows, a handoff, and undoLast");
   check("undoLast follows the rule too, and says why it stopped", [stopped.undone, /has changed since \(title\)/.test(stopped.stopped || "")], [0, true]);
 
   await route("node:sqlite", {});
-  await route("sqlite3 binary", { VESRA_SQLITE_ROUTE: "binary" });
+  if (binaryRoute()) await route("sqlite3 binary", { VESRA_SQLITE_ROUTE: "binary" });
   console.log(`\n${checks - failures}/${checks} checks passed`);
-  fs.rmSync(dir, { recursive: true, force: true });
+  // Windows will not delete a database file this process still has open.
+  try { fs.rmSync(dir, { recursive: true, force: true }); } catch (error) { if (process.platform !== "win32") throw error; }
   process.exit(failures ? 1 : 0);
 })().catch((error) => {
   console.error(error);

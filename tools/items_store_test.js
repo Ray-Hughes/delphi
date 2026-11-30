@@ -15,6 +15,7 @@ const { env: getEnv } = require("../env");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
+const { sqliteBinary, binaryRoute } = require("./sqlite_binary");
 const { execFileSync } = require("child_process");
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "vesra-items-"));
@@ -60,13 +61,7 @@ const W = (store, id, opts) => store.decide(id, { via: "window", entryId: store.
 
 // --- the sqlite3 route, as agent/mcp_server.js does it -------------------------------
 
-function findSqlite() {
-  for (const candidate of [getEnv("SQLITE"), "/usr/bin/sqlite3", "/opt/homebrew/bin/sqlite3", "/usr/local/bin/sqlite3"]) {
-    if (candidate && fs.existsSync(candidate)) return candidate;
-  }
-  return "sqlite3";
-}
-const SQLITE = findSqlite();
+const SQLITE = sqliteBinary();
 const literal = (v) => {
   if (v === null || v === undefined) return "NULL";
   if (typeof v === "number") return Number.isFinite(v) ? String(v) : "NULL";
@@ -96,7 +91,7 @@ const binaryBatch = (statements) => script([".timeout 5000", ".bail on", "BEGIN 
 
 const ROUTES = [
   ["node:sqlite", { sql: db.sqlP, batch: db.batchP }],
-  ["sqlite3 binary", { sql: binarySql, batch: binaryBatch }],
+  ...(binaryRoute() ? [["sqlite3 binary", { sql: binarySql, batch: binaryBatch }]] : []),
 ];
 
 const q = (text, ...params) => db.handle().prepare(text).all(...params);
@@ -534,5 +529,6 @@ reviewed();
 reviewedAgain();
 
 console.log(`\n${checks - failures}/${checks} checks passed`);
-fs.rmSync(dir, { recursive: true, force: true });
+// Windows will not delete a database file this process still has open.
+try { fs.rmSync(dir, { recursive: true, force: true }); } catch (error) { if (process.platform !== "win32") throw error; }
 process.exit(failures ? 1 : 0);

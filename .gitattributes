@@ -1,0 +1,3 @@
+# Test fixtures compared byte for byte keep LF on every checkout, so a Windows
+# clone with core.autocrlf does not turn every golden comparison into a diff.
+tools/fixtures/** text eol=lf

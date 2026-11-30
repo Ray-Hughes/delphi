@@ -146,6 +146,7 @@ section("G4: a vault file imports back exactly, with --clean");
   check("and its clean text is the vault file's", back, fs.readFileSync(file, "utf8").split("\n").slice(6).join("\n"));
 }
 
-fs.rmSync(dir, { recursive: true, force: true });
+// Windows will not delete a database file this process still has open.
+try { fs.rmSync(dir, { recursive: true, force: true }); } catch (error) { if (process.platform !== "win32") throw error; }
 console.log(`\n${checks - failures}/${checks} checks passed`);
 process.exit(failures ? 1 : 0);

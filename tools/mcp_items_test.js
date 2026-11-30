@@ -13,6 +13,7 @@ const { env: getEnv } = require("../env");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
+const { binaryRoute } = require("./sqlite_binary");
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "vesra-mcp-items-"));
 process.env.VESRA_DATA_DIR = dir;
@@ -227,10 +228,11 @@ function cli() {
 
 async function main() {
   await route("node:sqlite", {});
-  await route("sqlite3 binary", { VESRA_SQLITE_ROUTE: "binary" });
+  if (binaryRoute()) await route("sqlite3 binary", { VESRA_SQLITE_ROUTE: "binary" });
   cli();
   console.log(`\n${checks - failures}/${checks} checks passed`);
-  fs.rmSync(dir, { recursive: true, force: true });
+  // Windows will not delete a database file this process still has open.
+  try { fs.rmSync(dir, { recursive: true, force: true }); } catch (error) { if (process.platform !== "win32") throw error; }
   process.exit(failures ? 1 : 0);
 }
 

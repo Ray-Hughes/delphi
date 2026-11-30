@@ -15,6 +15,7 @@ const { env: getEnv } = require("../env");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
+const { binaryRoute } = require("./sqlite_binary");
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "vesra-mcp-sheet-"));
 process.env.VESRA_DATA_DIR = dir;
@@ -330,16 +331,17 @@ function splitWrite(env) {
 
 async function main() {
   await route("node:sqlite", {});
-  await route("sqlite3 binary", { VESRA_SQLITE_ROUTE: "binary" });
+  if (binaryRoute()) await route("sqlite3 binary", { VESRA_SQLITE_ROUTE: "binary" });
 
   section("a multibyte character split across two reads");
-  for (const [name, env] of [["node:sqlite", {}], ["sqlite3 binary", { VESRA_SQLITE_ROUTE: "binary" }]]) {
+  for (const [name, env] of [["node:sqlite", {}], ...(binaryRoute("sqlite3 binary split write") ? [["sqlite3 binary", { VESRA_SQLITE_ROUTE: "binary" }]] : [])]) {
     const entry = await splitWrite(env);
     check(`${name}: stored whole`, entry && entry.body, "caf\u00e9 \u{1F680} done");
   }
   console.log(`\n${checks - failures}/${checks} checks passed`);
   db.close && db.close();
-  fs.rmSync(dir, { recursive: true, force: true });
+  // Windows will not delete a database file this process still has open.
+  try { fs.rmSync(dir, { recursive: true, force: true }); } catch (error) { if (process.platform !== "win32") throw error; }
   process.exit(failures ? 1 : 0);
 }
 
