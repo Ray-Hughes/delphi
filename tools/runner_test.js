@@ -20,6 +20,7 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const { spawnSync } = require("child_process");
+const { binaryRoute } = require("./sqlite_binary");
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "vesra-runner-"));
 process.env.VESRA_DATA_DIR = dir;
@@ -106,10 +107,11 @@ db.setQueue(first.id, "ready");
 db.setQueue(second.id, "ready");
 db.handle().exec("PRAGMA wal_checkpoint(TRUNCATE)");
 
+const ROUTES = [["node:sqlite", {}], ...(binaryRoute() ? [["sqlite3 binary", { VESRA_SQLITE_ROUTE: "binary" }]] : [])];
 const golden = fs.readFileSync(path.join(__dirname, "fixtures", "runner", "dry_run.txt"), "utf8");
 const agentPath = launch.resolveBinary("cat");
 
-for (const [route, env] of [["node:sqlite", {}], ["sqlite3 binary", { VESRA_SQLITE_ROUTE: "binary" }]]) {
+for (const [route, env] of ROUTES) {
   section(`dry run, ${route}`);
   const result = runRunner(["--dry-run", "--agent", "cat -n", "--cwd", cwd, "--project", "run-test"], env);
   check("exits cleanly", result.status, 0);
@@ -144,7 +146,7 @@ fs.writeFileSync(agent, [
 ].join("\n"));
 const agentCmd = `"${process.execPath}" "${agent}"`;
 
-for (const [route, env] of [["node:sqlite", {}], ["sqlite3 binary", { VESRA_SQLITE_ROUTE: "binary" }]]) {
+for (const [route, env] of ROUTES) {
   const task = db.createTask({ projectId: project.id, title: `real run on ${route}`, priority: "high" });
   // Alone in the queue, so --max 1 can only take this one.
   db.sqlP("UPDATE tasks SET queue = NULL");

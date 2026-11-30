@@ -265,5 +265,6 @@ check("and nothing changed: the flag, its thread, the other note",
   ["proposed", entriesBefore, offer.id]);
 
 console.log(`\n${checks - failures}/${checks} checks passed`);
-fs.rmSync(dir, { recursive: true, force: true });
+// Windows will not delete a database file this process still has open.
+try { fs.rmSync(dir, { recursive: true, force: true }); } catch (error) { if (process.platform !== "win32") throw error; }
 process.exit(failures ? 1 : 0);

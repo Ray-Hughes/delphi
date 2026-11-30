@@ -16,6 +16,7 @@ const { env: getEnv } = require("../env");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
+const { sqliteBinary, binaryRoute } = require("./sqlite_binary");
 const { execFileSync } = require("child_process");
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "vesra-store-"));
@@ -63,13 +64,7 @@ function section(name) { console.log(`\n${name}`); }
 
 // The binary route, as the MCP server does it: values rendered as literals in
 // one pass, the statement written to a file, sqlite3 asked for JSON.
-function findSqlite() {
-  for (const candidate of [getEnv("SQLITE"), "/usr/bin/sqlite3", "/opt/homebrew/bin/sqlite3", "/usr/local/bin/sqlite3"]) {
-    if (candidate && fs.existsSync(candidate)) return candidate;
-  }
-  return "sqlite3";
-}
-const SQLITE = findSqlite();
+const SQLITE = sqliteBinary();
 const literal = (v) => {
   if (v === null || v === undefined) return "NULL";
   if (typeof v === "number") return Number.isFinite(v) ? String(v) : "NULL";
@@ -118,7 +113,8 @@ check("sqlP binds a repeated placeholder", db.sqlP("SELECT :p1 AS a, :p1 AS b", 
 
 const shapes = {};
 
-for (const [route, sql, batch] of [["sqlP", db.sqlP, db.batchP], ["sqlite3 binary", binarySql, binaryBatch]]) {
+const BINARY = binaryRoute();
+for (const [route, sql, batch] of [["sqlP", db.sqlP, db.batchP], ...(BINARY ? [["sqlite3 binary", binarySql, binaryBatch]] : [])]) {
   const store = makeSheetStore({ sql, batch, actor: "claude-code:7" });
   const task = db.createTask({ projectId: project.id, title: `sheet on ${route}` });
   const auditFrom = Number(db.sqlP("SELECT COALESCE(MAX(id), 0) AS n FROM audit")[0].n);
@@ -325,9 +321,11 @@ for (const [route, sql, batch] of [["sqlP", db.sqlP, db.batchP], ["sqlite3 binar
   check("prunable leaves undone tasks", store.prunable(0).includes(task.id), false);
 }
 
-section("both routes agree");
-check("the same Entry shape", shapes["sqlite3 binary"].entry, shapes.sqlP.entry);
-check("the same ledger", shapes["sqlite3 binary"].ledger, shapes.sqlP.ledger);
+if (BINARY) {
+  section("both routes agree");
+  check("the same Entry shape", shapes["sqlite3 binary"].entry, shapes.sqlP.entry);
+  check("the same ledger", shapes["sqlite3 binary"].ledger, shapes.sqlP.ledger);
+}
 
 section("prunable");
 const done = db.createTask({ projectId: project.id, title: "long done" });
@@ -342,5 +340,6 @@ throws("days that are not a number", () => store.prunable("soon"), /days must be
 // ---------------------------------------------------------------------------
 
 console.log(`\n${checks - failures}/${checks} checks passed`);
-fs.rmSync(dir, { recursive: true, force: true });
+// Windows will not delete a database file this process still has open.
+try { fs.rmSync(dir, { recursive: true, force: true }); } catch (error) { if (process.platform !== "win32") throw error; }
 process.exit(failures ? 1 : 0);

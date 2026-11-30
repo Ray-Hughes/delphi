@@ -18,6 +18,7 @@ const { env: getEnv } = require("../env");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
+const { sqliteBinary, binaryRoute } = require("./sqlite_binary");
 const { spawnSync, execFileSync } = require("child_process");
 
 const ROOT = path.resolve(__dirname, "..");
@@ -53,22 +54,31 @@ function section(name) { console.log(`\n${name}`); }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
-function findSqlite() {
-  for (const candidate of ["/usr/bin/sqlite3", "/opt/homebrew/bin/sqlite3", "/usr/local/bin/sqlite3"]) {
-    if (fs.existsSync(candidate)) return candidate;
-  }
-  return "sqlite3";
+// Fixtures are made and read with the sqlite3 command, outside both routes under
+// test. Without one, node:sqlite does it, and the binary route is skipped.
+const SQLITE = sqliteBinary();
+const ROUTES = ["node:sqlite", ...(binaryRoute() ? ["binary"] : [])];
+function exec(file, statements) {
+  if (SQLITE) return void execFileSync(SQLITE, [file], { input: statements, encoding: "utf8" });
+  const { DatabaseSync } = require("node:sqlite");
+  const handle = new DatabaseSync(file);
+  try { handle.exec(statements); } finally { handle.close(); }
 }
-const SQLITE = findSqlite();
 const q = (file, statement) => {
-  const out = execFileSync(SQLITE, ["-json", guard(file), statement], { encoding: "utf8" }).trim();
+  guard(file);
+  if (!SQLITE) {
+    const { DatabaseSync } = require("node:sqlite");
+    const handle = new DatabaseSync(file);
+    try { return handle.prepare(statement).all().map((row) => ({ ...row })); } finally { handle.close(); }
+  }
+  const out = execFileSync(SQLITE, ["-json", file, statement], { encoding: "utf8" }).trim();
   return out ? JSON.parse(out) : [];
 };
 function fixture(file) {
   guard(file);
   fs.mkdirSync(path.dirname(file), { recursive: true });
   for (const s of ["", "-wal", "-shm"]) fs.rmSync(file + s, { force: true });
-  execFileSync(SQLITE, [file], { input: FIXTURE, encoding: "utf8" });
+  exec(file, FIXTURE);
   return file;
 }
 
@@ -233,7 +243,7 @@ check("and a created_at", typeof fresh.created_at === "string" && !Number.isNaN(
 check("reopening keeps the same id", withApp({ VESRA_DATA_DIR: freshDir }, "db.handle(); return db.identity().db_id;"), fresh.db_id);
 check("the server reads the id the app minted", rpc(cleanEnv({ VESRA_DB: path.join(freshDir, "vesra.db") }), [["whoami"]]).results[0].db_id, fresh.db_id);
 
-for (const route of ["node:sqlite", "binary"]) {
+for (const route of ROUTES) {
   const file = fixture(path.join(dir, `old-${route.replace(":", "")}`, "vesra.db"));
   check(`${route}: an old database has no meta table before`, q(file, "SELECT name FROM sqlite_master WHERE name = 'meta'").length, 0);
   const env = cleanEnv({ VESRA_DB: file, VESRA_SQLITE_ROUTE: route === "binary" ? "binary" : "" });
@@ -250,7 +260,7 @@ for (const route of ["node:sqlite", "binary"]) {
 {
   const empty = guard(path.join(dir, "empty", "vesra.db"));
   fs.mkdirSync(path.dirname(empty), { recursive: true });
-  execFileSync(SQLITE, [empty, "CREATE TABLE unrelated (x);"]);
+  exec(empty, "CREATE TABLE unrelated (x);");
   const r = rpc(cleanEnv({ VESRA_DB: empty }), [["whoami"]]);
   check("a file that is not a Vesra database gets no id", r.results[0] && r.results[0].db_id, null);
   check("and no meta table is put in it", q(empty, "SELECT name FROM sqlite_master WHERE name = 'meta'").length, 0);
@@ -264,7 +274,7 @@ const WRONG = "00000000-0000-4000-8000-000000000000";
 // empty -wal and -shm it cannot remove, so a check of the main file alone
 // passed while every refusal on Linux left two files behind.
 const snapshot = (file) => ["", "-wal", "-shm"].map((s) => (fs.existsSync(file + s) ? fs.readFileSync(file + s).toString("base64") : null));
-for (const route of ["node:sqlite", "binary"]) {
+for (const route of ROUTES) {
   const base = (file) => ({ VESRA_DB: file, VESRA_SQLITE_ROUTE: route === "binary" ? "binary" : "", VESRA_ACTOR: "codex:9" });
   // An old file nothing has migrated: a refusal that ran schema_later or
   // minted an id first would leave meta and the later columns behind. Set up
@@ -385,7 +395,7 @@ const PS_ONLY_SERVERS = JSON.stringify([
   fs.rmSync(aliveAt, { force: true });
 }
 
-for (const route of ["node:sqlite", "binary"]) {
+for (const route of ROUTES) {
   const env = (ps) => cleanEnv({ VESRA_DB: whoFile, VESRA_ACTOR: "claude-code:4", VESRA_AUTHOR_TYPE: "agent",
     VESRA_PROJECT: "scope", VESRA_SQLITE_ROUTE: route === "binary" ? "binary" : "", VESRA_PS_FIXTURE: ps });
   fs.rmSync(aliveAt, { force: true });
@@ -449,7 +459,7 @@ section("an ignored checkout database is mentioned once, and never opened");
     },
   });
   const stale = path.join(tree, "vesra.db");
-  execFileSync(SQLITE, [stale, "CREATE TABLE stale (x); INSERT INTO stale VALUES (1);"]);
+  exec(stale, "CREATE TABLE stale (x); INSERT INTO stale VALUES (1);");
   const staleBefore = fs.readFileSync(stale);
   const fakeHome = path.join(dir, "home2");
   const env = cleanEnv({ HOME: fakeHome, XDG_CONFIG_HOME: path.join(fakeHome, ".config"), APPDATA: path.join(fakeHome, "AppData") });

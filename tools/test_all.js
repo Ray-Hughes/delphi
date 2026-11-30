@@ -153,7 +153,12 @@ function main() {
 
     let outcome;
     const started = Date.now();
-    if (how.skip) {
+    if (how.skip && process.env.CI) {
+      // The workflow installs every tool these need, so a skip there is a
+      // broken runner, not a choice.
+      console.log(`  failed on CI, where it would be skipped: ${how.skip}`);
+      outcome = "fail";
+    } else if (how.skip) {
       console.log(`  skipped: ${how.skip}`);
       outcome = "skip";
     } else if (how.fail) {

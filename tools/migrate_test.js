@@ -27,6 +27,7 @@ const { env: getEnv } = require("../env");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
+const { sqliteBinary, binaryRoute } = require("./sqlite_binary");
 const { execFileSync, spawn, spawnSync } = require("child_process");
 const { openServer } = require("../sheet/client");
 const { resolveBinary } = require("../agent/launch");
@@ -63,25 +64,35 @@ function check(what, got, want) {
 
 function section(name) { console.log(`\n${name}`); }
 
-function findSqlite() {
-  for (const candidate of ["/usr/bin/sqlite3", "/opt/homebrew/bin/sqlite3", "/usr/local/bin/sqlite3"]) {
-    if (fs.existsSync(candidate)) return candidate;
-  }
-  return resolveBinary("sqlite3") || "sqlite3";
-}
-const SQLITE = findSqlite();
+const SQLITE = sqliteBinary();
 
-/** Reads a database with the sqlite3 binary, independent of either route under test. */
+/**
+ * Reads a database with the sqlite3 binary, independent of either route under
+ * test, or with node:sqlite when there is no binary (and so no binary route).
+ */
 function q(file, statement) {
-  const out = execFileSync(SQLITE, ["-json", guardPath(file), statement], { encoding: "utf8" }).trim();
+  guardPath(file);
+  if (!SQLITE) {
+    const handle = new (require("node:sqlite").DatabaseSync)(file);
+    try { return handle.prepare(statement).all().map((row) => ({ ...row })); } finally { handle.close(); }
+  }
+  const out = execFileSync(SQLITE, ["-json", file, statement], { encoding: "utf8" }).trim();
   return out ? JSON.parse(out) : [];
+}
+
+/** Runs a statement that may be refused, quietly, on whichever of the two q uses. */
+function write(file, statement) {
+  if (SQLITE) return void execFileSync(SQLITE, [guardPath(file), statement], { stdio: "pipe" });
+  q(file, statement);
 }
 
 function freshFixture(file) {
   guardPath(file);
   fs.mkdirSync(path.dirname(file), { recursive: true });
   for (const suffix of ["", "-wal", "-shm"]) fs.rmSync(file + suffix, { force: true });
-  execFileSync(SQLITE, [file], { input: FIXTURE, encoding: "utf8" });
+  if (SQLITE) return void execFileSync(SQLITE, [file], { input: FIXTURE, encoding: "utf8" });
+  const handle = new (require("node:sqlite").DatabaseSync)(file);
+  try { handle.exec(FIXTURE); } finally { handle.close(); }
 }
 
 const columns = (file, table) => q(file, `PRAGMA table_info(${table})`).map((c) => c.name);
@@ -182,18 +193,18 @@ async function exercise(label, command, extraEnv, expectBinary) {
   q(file, "INSERT INTO workbenches (task_id, repo_id, path, branch, base) VALUES (1, 1, '/w/one', 'ray/1-one', 'main')");
   let refused = false;
   try {
-    execFileSync(SQLITE, [file, "INSERT INTO workbenches (task_id, repo_id, path, branch, base) VALUES (1, 1, '/w/two', 'ray/1-two', 'main')"], { stdio: "pipe" });
+    write(file, "INSERT INTO workbenches (task_id, repo_id, path, branch, base) VALUES (1, 1, '/w/two', 'ray/1-two', 'main')");
   } catch { refused = true; }
   check("a second live Workbench for one task and repo is refused", refused, true);
   refused = false;
   try {
-    execFileSync(SQLITE, [file, "INSERT INTO workbenches (task_id, repo_id, path, branch, base) VALUES (2, 1, '/w/one', 'ray/2-x', 'main')"], { stdio: "pipe" });
+    write(file, "INSERT INTO workbenches (task_id, repo_id, path, branch, base) VALUES (2, 1, '/w/one', 'ray/2-x', 'main')");
   } catch { refused = true; }
   check("two live rows cannot claim one folder", refused, true);
   q(file, "UPDATE workbenches SET state = 'missing' WHERE task_id = 1");
   refused = false;
   try {
-    execFileSync(SQLITE, [file, "INSERT INTO workbenches (task_id, repo_id, path, branch, base) VALUES (1, 1, '/w/three', 'ray/1-three', 'main')"], { stdio: "pipe" });
+    write(file, "INSERT INTO workbenches (task_id, repo_id, path, branch, base) VALUES (1, 1, '/w/three', 'ray/1-three', 'main')");
   } catch { refused = true; }
   check("missing still counts as live", refused, true);
   q(file, "UPDATE workbenches SET state = 'finished' WHERE task_id = 1");
@@ -288,9 +299,15 @@ function openWithApp(dataDir) {
 
 (async () => {
   const electronFile = await exercise("electron, node:sqlite", ELECTRON, {}, false);
-  await exercise("electron, sqlite3 binary", ELECTRON, { VESRA_SQLITE_ROUTE: "binary" }, true);
-  const node = resolveBinary("node");
-  if (node) {
+  // The wrapper that counts binary calls is a POSIX shell script.
+  const binary = process.platform === "win32"
+    ? (console.log("\nSKIP sqlite3 binary routes: the wrapper that proves which route ran is a POSIX shell script"), false)
+    : binaryRoute("sqlite3 binary routes");
+  if (binary) await exercise("electron, sqlite3 binary", ELECTRON, { VESRA_SQLITE_ROUTE: "binary" }, true);
+  const node = binary && resolveBinary("node");
+  if (!binary) {
+    // Said above.
+  } else if (node) {
     await exercise("plain node, sqlite3 binary", node, { VESRA_SQLITE_ROUTE: "binary" }, true);
   } else {
     console.log("\n(no node on PATH: the plain node route was not run)");

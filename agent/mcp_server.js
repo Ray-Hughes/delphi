@@ -33,12 +33,11 @@ const locate = require("./locate");
 const RESOLVED = locate.resolve();
 const DB = RESOLVED.dbPath;
 
-// Which extensions are on. Seeded before anything below creates the database, so
-// an existing install keeps what it had switched on. See src/extensions/state.js.
+// Which extensions are on. Seeded below, after the identity check and before the
+// database is opened. See src/extensions/state.js.
 const extensionsLib = require("../src/extensions");
 const extensionState = require("../src/extensions/state");
 const EXT_DIRS = extensionState.resolveDirs({ dataDir: RESOLVED.dataDir });
-extensionState.seed(EXT_DIRS, { dbPath: DB });
 
 const directives = require("./directives");
 // settings.json lives in the data folder, which is the database's own folder
@@ -339,6 +338,11 @@ if (getEnv("DB_ID")) {
     process.exit(1);
   }
 }
+
+// Seeded before anything below creates the database, so an existing install
+// keeps what it had switched on, and after the identity check, so a refused
+// start leaves no extensions.json behind.
+extensionState.seed(EXT_DIRS, { dbPath: DB });
 
 const DATABASE = openDatabase();
 

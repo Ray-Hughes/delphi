@@ -24,6 +24,7 @@
 const { env: getEnv } = require("./env");
 const { spawn, execFileSync } = require("child_process");
 const fs = require("fs");
+const path = require("path");
 
 // A read finishes in milliseconds on any repo this app will see, so ten seconds
 // only ever fires when something is wrong: a stale index.lock, a network
@@ -56,13 +57,24 @@ let gitPathCache;
 
 function usable(candidate) {
   try {
-    if (!candidate.includes("/")) return false;
+    if (!candidate.includes("/") && !path.isAbsolute(candidate)) return false;
     if (!fs.existsSync(candidate)) return false;
     execFileSync(candidate, ["--version"], { timeout: 5000, stdio: "ignore" });
     return true;
   } catch {
     return false;
   }
+}
+
+// Git for Windows: git.exe on PATH, then where its installer puts it for all
+// users or for one. None of the Unix paths above exist there.
+function windowsCandidates() {
+  if (process.platform !== "win32") return [];
+  const onPath = (process.env.PATH || "").split(path.delimiter).filter(Boolean).map((dir) => path.join(dir, "git.exe"));
+  const installed = [process.env.ProgramFiles, process.env["ProgramFiles(x86)"],
+                     process.env.LOCALAPPDATA && path.join(process.env.LOCALAPPDATA, "Programs")]
+    .filter(Boolean).map((base) => path.join(base, "Git", "cmd", "git.exe"));
+  return [...onPath, ...installed];
 }
 
 function findGit() {
@@ -73,6 +85,7 @@ function findGit() {
     "/opt/homebrew/bin/git",       // Homebrew on Apple silicon
     "/usr/local/bin/git",          // Homebrew on Intel, and the official installer
     "/usr/bin/git",                // Apple's shim, which may or may not be real git
+    ...windowsCandidates(),
   ].filter(Boolean);
 
   for (const candidate of candidates) {
@@ -80,6 +93,12 @@ function findGit() {
       gitPathCache = candidate;
       return gitPathCache;
     }
+  }
+
+  // Windows has no login shell to ask; PATH and the installer's folders were it.
+  if (process.platform === "win32") {
+    gitPathCache = null;
+    return gitPathCache;
   }
 
   // Nothing where it should be, so ask a login shell, the same way ai.js finds
