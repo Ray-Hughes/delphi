@@ -112,6 +112,7 @@ function railPlaces() {
     { key: "today", icon: "house", label: "Home", run: go("today") },
     { key: "inbox", icon: "inbox", label: "Needs you", badge: waiting ? { text: String(waiting), hot: true } : null, run: go("inbox") },
     { key: "runs", icon: "runs", label: "Runs", badge: running ? { text: String(running), hot: false } : null, run: go("runs") },
+    { key: "projects", icon: "folder", label: "Projects", run: go("projects") },
     { key: "all", icon: "list", label: "All work", run: go("new") },
     { key: "memory", icon: "memory", label: "Memory", run: go("memory") },
   ];
@@ -138,7 +139,7 @@ function railArrows(e) {
 function paintPlacesRail() {
   const rail = document.getElementById("rail");
   if (!rail) return;
-  const place = typeof sidebarPlace === "function" ? sidebarPlace() : null;
+  const place = (typeof sidebarPlace === "function" ? sidebarPlace() : null) || (state.projectId && !state.query ? "projects" : null);
   const places = railPlaces();
   const sig = JSON.stringify([places.map((p) => [p.key, p.label, p.badge]), place, state.theme]);
   if (sig === CH.railSig && rail.childNodes.length) return;
@@ -182,7 +183,7 @@ function crumbTrail() {
   if (state.query) {
     trail.push(["Search", null], [`\u201c${state.query}\u201d`, null]);
   } else if (p) {
-    trail.push(["Projects", () => navigate({ projectId: null, view: "new", query: "" })]);
+    trail.push(["Projects", () => navigate({ projectId: null, view: "projects", query: "" })]);
     trail.push([p.name, state.view === "overview" ? null : () => navigate({ projectId: p.id, view: "overview", query: "" }), safeColour(p.colour)]);
     if (state.view !== "overview") trail.push([CRUMB_VIEWS[state.view] || state.view, null]);
   } else if (typeof HOME_PAGES !== "undefined" && HOME_PAGES[state.view]) {

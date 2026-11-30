@@ -107,7 +107,7 @@ async function main() {
   const railKeys = () => js(`[...document.querySelectorAll("#rail .rail-btn")].map((b) => b.dataset.rail)`);
   const railLit = () => js(`[...document.querySelectorAll("#rail .rail-btn.active")].map((b) => b.dataset.rail)`);
   check("it has every place, with theme and Settings at the foot", await railKeys(),
-    ["today", "inbox", "runs", "all", "memory", "extensions", "theme", "settings"]);
+    ["today", "inbox", "runs", "projects", "all", "memory", "extensions", "theme", "settings"]);
   check("every button is named for a screen reader", await js(`[...document.querySelectorAll("#rail .rail-btn")].every((b) => b.tagName === "BUTTON" && b.getAttribute("aria-label") && b.querySelector("svg"))`), true);
   check("exactly one place is lit", (await railLit()).length, 1);
   const places = [["inbox", "inbox", "Inbox"], ["runs", "runs", "Agents"], ["all", "new", "All work"], ["memory", "memory", "Memory"],

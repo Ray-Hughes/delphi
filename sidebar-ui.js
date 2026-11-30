@@ -108,6 +108,7 @@ const SB_TITLES = {
   extensions: ["puzzle", "Extensions", "Add-ons and their views"],
   settings: ["gear", "Settings", "How Vesra behaves"],
   project: ["folder", "Projects", "Open a project"],
+  projects: ["folder", "Projects", "Open a project"],
 };
 
 /** The settings sections, in the order the page lists them. */

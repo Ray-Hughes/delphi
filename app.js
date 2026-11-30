@@ -1299,6 +1299,7 @@ function render() {
     settings: renderSettings,
     runs: renderRuns,
     inbox: renderInbox,
+    projects: renderProjectsPage,
     today: renderHome,
     memory: renderMemoryPage,
     extensions: renderExtensionsPage,
@@ -10319,8 +10320,9 @@ async function openTaskSheet(taskId) {
 
 // The places that are not a project and have no tabs of their own.
 // Each is a destination in the sidebar with its own header, never a tab of All work.
-const HOME_VIEWS = ["today", "inbox", "runs", "memory", "extensions", "settings"];
+const HOME_VIEWS = ["today", "inbox", "runs", "projects", "memory", "extensions", "settings"];
 const HOME_PAGES = {
+  projects: ["Projects", "Every project in one place: what is open, what is late, and who is working. Open one to get to its tasks, chat and notes"],
   today: ["Home", "What is late, who is working, what waits on you, and how the memory is doing"],
   inbox: ["Needs you", "What waits on you, across all projects: agents paused until you answer, finished runs to review, and proposals about where an item belongs. Answering here clears it everywhere."],
   runs: ["Runs", "Agents working for you, across every project. Each run has its own Workbench and its own live Sheet; open one to watch it."],
@@ -11196,6 +11198,44 @@ function paintRuns(root) {
   if (showLeft) cols.append(left);
   if (showRight) cols.append(right);
   page.append(cols);
+  root.append(page);
+}
+
+function renderProjectsPage(root) {
+  const page = el("div", { className: "home-page" });
+  const { late, touched } = projectPulse();
+  const working = new Map();
+  for (const r of state.runs) if (r.state === "running") working.set(r.project_id, (working.get(r.project_id) || 0) + 1);
+
+  const bar = el("div", { className: "chips" });
+  bar.append(el("span", { className: "grow" }));
+  const add = el("button", { className: "btn primary", type: "button", textContent: "New project" });
+  add.onclick = () => createProject();
+  bar.append(add);
+  page.append(bar);
+
+  if (!state.projects.length) {
+    page.append(emptyState("No projects yet", "Make one with New project, or file a task from an agent and it will create one."));
+    root.append(page);
+    return;
+  }
+  const projects = [...state.projects].sort((a, b) => String(touched.get(b.id) || "").localeCompare(String(touched.get(a.id) || "")));
+  const grid = el("div", { className: "proj-grid" });
+  for (const p of projects) {
+    const card = el("button", { className: "proj-card", type: "button" });
+    card.style.setProperty("--pc", safeColour(p.colour));
+    const stats = [plural(p.open_count || 0, "open task", "open tasks")];
+    if (late.get(p.id)) stats.push(`${late.get(p.id)} late`);
+    if (working.get(p.id)) stats.push(plural(working.get(p.id), "agent working", "agents working"));
+    card.append(
+      el("span", { className: "proj-card-head" }, el("span", { className: "dot", style: `background:${safeColour(p.colour)}` }), el("strong", { textContent: p.name })),
+      el("span", { className: "proj-card-stats", textContent: stats.join(" \u00b7 ") }),
+      el("span", { className: "proj-card-path", textContent: p.path || "No folder linked" }));
+    card.onclick = () => { $("search").value = ""; navigate({ projectId: p.id, view: "overview", query: "" }); };
+    card.oncontextmenu = (e) => { e.preventDefault(); projectMenu(p, e.clientX, e.clientY, card); };
+    grid.append(card);
+  }
+  page.append(grid);
   root.append(page);
 }
 
